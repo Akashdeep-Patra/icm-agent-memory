@@ -46,7 +46,7 @@ After completing each ICM stage, the agent automatically saves a lesson via `gra
 - **icm-guide**: `./icm-guide.sh` reads folders in order and auto-saves a lesson after each stage
 - **Manual**: `python3 graphify/auto_memory.py "lesson text" [stage]`
 
-**Real Graphify**: If `graphifyy` is installed, `real_integration.py` also indexes the lesson in the Graphify knowledge graph.
+**Real Graphify**: If `graphifyy` is installed (requires Python 3.11.5+), `real_integration.py` also runs `graphify update --no-cluster` to refresh the code graph in `graphify-out/graph.json`.
 
 ## Auto-cleanup
 
@@ -91,8 +91,8 @@ Agent-triggered: The agent calls `graphify/auto_cleanup.py` automatically after 
 
 | Feature | Real Graphify (`graphifyy`) | Local Fallback |
 |---------|----------------------------|----------------|
-| Lesson saving | Indexes in knowledge graph + saves to LESSONS.md | Saves to LESSONS.md only |
-| Artifact cleanup | Runs `graphify clean` + local removal | Local removal only |
+| Lesson saving | Saves to LESSONS.md + refreshes code graph (`graphify update`) | Saves to LESSONS.md only |
+| Artifact cleanup | Local removal (graphifyy 0.9.x has no `clean` command) | Local removal only |
 | Cross-session recall | Graphify persistent storage | File-based LESSONS.md |
 | Availability check | `command -v graphify` | Same check; falls back gracefully |
 | User experience | Identical | Identical (user doesn't notice) |

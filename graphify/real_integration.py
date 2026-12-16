@@ -35,13 +35,17 @@ def save_lesson(lesson_text, stage=None):
     with open(lessons_file, "a", encoding="utf-8") as f:
         f.write(entry)
 
-    # If graphifyy available, also try to index with Graphify
+    # If graphifyy available, refresh the code graph (valid CLI: `graphify update <path>`)
     if graphify_available():
         try:
             import subprocess
-            subprocess.run(["graphify", "ingest", str(lessons_file)], capture_output=True)
+            subprocess.run(
+                ["graphify", "update", str(base), "--no-cluster"],
+                capture_output=True,
+                cwd=str(base),
+            )
         except Exception:
-            pass  # Graphify ingest optional; local save is primary
+            pass  # Graphify update optional; local save is primary
 
     return str(lessons_file)
 
@@ -84,12 +88,5 @@ def remove_artifacts(base_path="."):
             except (OSError, StopIteration):
                 pass
 
-    # If graphifyy available, also run graphify cleanup
-    if graphify_available():
-        try:
-            import subprocess
-            subprocess.run(["graphify", "clean"], capture_output=True)
-        except Exception:
-            pass  # Graphify cleanup optional; local cleanup is primary
-
+    # Graphify 0.9.x has no `clean` command; local removal is the full cleanup.
     return removed

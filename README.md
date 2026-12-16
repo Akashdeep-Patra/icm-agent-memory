@@ -51,8 +51,8 @@ Each folder contains a `CONTEXT.md` file that defines the role and context at th
 
 ### 2. Graphify Knowledge Graph — Auto-Persistent Memory
 
-- **Real Graphify**: If `graphifyy` is installed (`pip3 install graphifyy`), the system integrates with the real knowledge graph, indexing lessons and code structure.
-- **Local fallback**: If Graphify is unavailable, the system simulates the same behaviors using local files. All functionality works identically either way.
+- **Real Graphify**: If `graphifyy` is installed (`pip3 install graphifyy`, requires Python 3.11.5 or newer), `real_integration.py` also runs `graphify update --no-cluster` to refresh the code graph at `graphify-out/graph.json`.
+- **Local fallback**: If Graphify is unavailable (or on Python < 3.11.5), the system uses plain local files only. Lesson saving and cleanup work the same either way.
 - **Auto-lesson persistence**: After each ICM stage, agents automatically append timestamped lessons to `graphify-out/memory/LESSONS.md`. No manual `/graphify remember` command needed.
 - **Cross-session recall**: Lessons from previous sessions are recalled automatically when the agent starts.
 
@@ -138,7 +138,7 @@ This runs the full workflow: reads ICM folders, auto-saves lessons, auto-cleans 
 python3 graphify/auto_memory.py "My lesson text" "01-problem"
 
 # With real Graphify integration (if graphifyy installed)
-python3 -c "import sys; sys.path.insert(0, '.'); from graphify.real_integration import save_lesson; save_lesson('My lesson text', '01-problem')"
+python3 -c "import sys; sys.path.insert(0, 'graphify'); from real_integration import save_lesson; save_lesson('My lesson text', '01-problem')"
 ```
 
 ### Manual Cleanup
@@ -148,7 +148,7 @@ python3 -c "import sys; sys.path.insert(0, '.'); from graphify.real_integration 
 python3 graphify/auto_cleanup.py
 
 # With real Graphify cleanup (if graphifyy installed)
-python3 -c "import sys; sys.path.insert(0, '.'); from graphify.real_integration import remove_artifacts; remove_artifacts()"
+python3 -c "import sys; sys.path.insert(0, 'graphify'); from real_integration import remove_artifacts; remove_artifacts()"
 ```
 
 ### Background Loop Control

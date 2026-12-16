@@ -9,8 +9,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Determine which Python integration to use
-if python3 -c "import sys; sys.path.insert(0, '$PROJECT_DIR'); from graphify.real_integration import save_lesson, remove_artifacts" 2>/dev/null; then
-    INTEGRATION="real"
+if python3 -c "import sys; sys.path.insert(0, '$PROJECT_DIR/graphify'); from real_integration import graphify_available; raise SystemExit(0 if graphify_available() else 1)" 2>/dev/null; then
+    INTEGRATION="graphify"
 else
     INTEGRATION="local"
 fi
@@ -32,10 +32,13 @@ start_bg_loop() {
             # Single Python call handles both cleanup and state-aware lesson saving
             python3 -c "
 import sys, os, time
-sys.path.insert(0, '$PROJECT_DIR')
+sys.path.insert(0, '$PROJECT_DIR/graphify')
 from pathlib import Path
-from graphify.auto_cleanup import auto_cleanup
-from graphify.auto_memory import auto_save_lesson
+if '$INTEGRATION' == 'graphify':
+    from real_integration import save_lesson as auto_save_lesson, remove_artifacts as auto_cleanup
+else:
+    from auto_cleanup import auto_cleanup
+    from auto_memory import auto_save_lesson
 
 # Auto-cleanup
 removed = auto_cleanup('$PROJECT_DIR')
