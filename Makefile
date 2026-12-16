@@ -1,7 +1,6 @@
 .PHONY: setup graphify icm remember clean help
 
 setup: ## One-click setup: ICM folders + Graphify + agent skills
-	setup:
 	@bash install.sh
 
 graphify: ## Build/rebuild Graphify knowledge graph
@@ -15,8 +14,8 @@ icm: ## Show ICM folder structure and CONTEXT.md
 	@find icm -name "CONTEXT.md" -exec echo "--- {} ---" \; -exec cat {} \;
 
 remember: ## Save a lesson to Graphify memory
-	@echo "Usage: /graphify remember \"lesson text\""
-	@echo "Or: graphify remember \"lesson text\" via MCP endpoint
+	@echo "Usage: /graphify remember 'lesson text'"
+	@echo "Or: python3 graphify/auto_memory.py 'lesson text' [stage]"
 
 clean: ## Auto-cleanup: remove stale artifacts, pycache, temp files
 	@echo "🧹 Cleaning stale artifacts..."

@@ -5,7 +5,8 @@
 
 set -e
 
-PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 # Determine which Python integration to use
 if python3 -c "import sys; sys.path.insert(0, '$PROJECT_DIR'); from graphify.real_integration import save_lesson, remove_artifacts" 2>/dev/null; then
@@ -74,7 +75,7 @@ state_file.write_text(__import__('json').dumps(current_mtimes))
 
             sleep 60
         done
-    ) &
+    ) >/dev/null 2>&1 &
     local new_pid=$!
     echo "$new_pid" > "$BG_PID_FILE"
     disown "$new_pid" 2>/dev/null || true

@@ -121,8 +121,8 @@ if [ -f "$BG_FILE" ]; then
   # Source and start background loop in current shell
   source "$BG_FILE" >/dev/null 2>&1 || true
   echo "   Auto-trigger background loop started"
-  echo "   • Auto-cleanup: runs on each shell prompt (every prompt refresh)"
-  echo "   • Auto-lesson check: runs every 30 seconds"
+  echo "   • Auto-cleanup: runs every 60 seconds in the background loop"
+  echo "   • Auto-lesson check: runs every 60 seconds (state-aware)"
 else
   echo "   (auto_trigger.sh not found - skipping)"
 fi
@@ -143,7 +143,7 @@ echo "   icm/03-implementation/ - Code structure, functions"
 echo "   icm/04-testing/    - Test strategy, test files"
 echo "   icm/05-reflection/ - Learnings, what worked"
 echo ""
-echo "🧠 Graphify memory graph built"
+echo "🧠 Graphify memory setup done"
 echo "   Auto-memory: lessons saved automatically after each stage"
 echo "   Auto-cleanup: stale artifacts removed on install"
 echo ""

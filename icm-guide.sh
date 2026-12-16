@@ -5,24 +5,14 @@
 set -e
 
 # Auto-start the background trigger if not already running
-if [ -z "${AUTO_TRIGGER_ACTIVE:-}" ]; then
+BG_PID_FILE="$HOME/.icm_agent_bg.pid"
+if [ -f "$BG_PID_FILE" ] && kill -0 "$(cat "$BG_PID_FILE" 2>/dev/null)" 2>/dev/null; then
+  echo "[i] Auto-trigger already running (PID $(cat "$BG_PID_FILE"))"
+elif [ -f "graphify/auto_trigger.sh" ]; then
   echo "[i] Starting auto-trigger background loop..."
-  # Start background loop that runs auto-cleanup + auto-lesson check
-  (
-    while true; do
-      # Auto-cleanup: remove stale artifacts
-      python3 graphify/auto_cleanup.py 2>/dev/null || true
-      # Auto-lesson check: check ICM CONTEXT.md modifications
-      for folder in icm/01-problem icm/02-planning icm/03-implementation icm/04-testing icm/05-reflection; do
-        if [ -f "$folder/CONTEXT.md" ]; then
-          python3 graphify/auto_memory.py "Completed ICM stage $(basename $folder)" "$(basename $folder)" 2>/dev/null || true
-        fi
-      done
-      sleep 30
-    done &
-  )
-  export AUTO_TRIGGER_ACTIVE=1
-  echo "   Auto-trigger started"
+  source "graphify/auto_trigger.sh"
+else
+  echo "[i] auto_trigger.sh not found - skipping background loop"
 fi
 
 echo "=== ICM GUIDE: Normal workflow with auto-memory and auto-cleanup ==="
@@ -43,7 +33,7 @@ python3 graphify/auto_memory.py "Read ICM 01-problem: defined goal and constrain
 
 # Step 3: Auto-save lesson for planning stage
 echo ""
-echo "[3] Auto-saving lesson for 02-planning stage..."
+echo "[3] Auto-save lesson for 02-planning stage..."
 python3 graphify/auto_memory.py "Read ICM 02-planning: chose numbered folder approach" "02-planning"
 
 # Step 4: Auto-cleanup stale artifacts (NO make clean)

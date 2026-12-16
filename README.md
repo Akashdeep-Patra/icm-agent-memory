@@ -17,7 +17,7 @@ This repo solves both: lessons persist automatically, and stale artifacts vanish
 Clone this repo and run:
 
 ```bash
-git clone https://github.com/your-username/icm-agent-memory.git
+git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
 cd icm-agent-memory
 ./install.sh
 ```
@@ -29,7 +29,7 @@ cd icm-agent-memory
 - ✅ Creates ICM numbered folders (01-problem through 05-reflection) with CONTEXT.md
 - ✅ Configures Graphify knowledge graph (real `graphifyy` if installed, else local simulation)
 - ✅ Sets up auto-memory: lessons saved to `graphify-out/memory/LESSONS.md` without manual command
-- ✅ Sets up auto-cleanup: stale artifacts removed on each shell prompt
+- ✅ Sets up auto-cleanup: stale artifacts removed by the background loop every 60s
 - ✅ Auto-starts background trigger loop (60s interval, optimized) for continuous operation
 - ✅ Installs agent skills format (SKILL.md) compatible with Claude Code, Codex, Gemini CLI
 
@@ -101,7 +101,7 @@ Compatible with: Claude Code, Codex, Gemini CLI.
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/your-username/icm-agent-memory.git
+git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
 cd icm-agent-memory
 
 # 2. Run one-command setup
@@ -177,6 +177,18 @@ kill $(cat $HOME/.icm_agent_bg.pid) 2>/dev/null; rm -f $HOME/.icm_agent_bg.pid
 
 ## Optimal Use in Your System
 
+### Recommended Cadence
+
+- Run `./install.sh` once per machine (or after cloning). It is safe to re-run.
+- Run `./icm-guide.sh` at the start of each ICM stage, or let the agent do it.
+- Let the background loop run every 60s while you work. It keeps lessons and cleanup current.
+- Add a git `post-commit` hook if you want cleanup on every commit (optional):
+
+```bash
+printf '#!/bin/sh\npython3 graphify/auto_cleanup.py >/dev/null 2>&1 || true\n' > .git/hooks/post-commit
+chmod +x .git/hooks/post-commit
+```
+
 ### For Individual Developers
 
 1. **Clone once, use everywhere**: Copy this repo to any machine. `./install.sh` configures everything.
@@ -212,15 +224,38 @@ cd icm-agent-memory
 # Next session: just cd and start the agent.
 ```
 
+## How It Compares
+
+Many open-source projects now give coding agents memory. Most are database-backed memory servers with MCP tools. This repo takes a different path: plain files, no database, no setup dependencies.
+
+| Project | Approach | Storage | MCP required | Setup |
+|---------|----------|---------|--------------|-------|
+| **icm-agent-memory** (this repo) | ICM stage folders + auto-lesson file + auto-cleanup | Plain `LESSONS.md` file | No | `./install.sh` |
+| [rtk-ai/icm](https://github.com/rtk-ai/icm) | Infinite Context Memory, 32 MCP tools, graph memoirs | SQLite | Yes | Binary + MCP config |
+| [mironmax/kg-memory](https://github.com/mironmax/kg-memory) | Knowledge graph memory for Claude Code / Codex | Graph files | Plugin | Install script |
+| [ClickHouse/loom](https://github.com/ClickHouse/loom) | Shared team memory linked to code index | ClickHouse | Yes | Self-hosted server |
+| [topoteretes/cognee](https://github.com/topoteretes/cognee) | AI memory platform with knowledge graph engine | Vector + graph DB | Yes | Python package |
+| [harshsinghmp/musememory](https://github.com/harshsinghmp/musememory) | Local-first memory with Graphify integration | SQLite + files | Optional | Installer |
+| [luchasarie/agent-cleanup](https://github.com/luchasarie/agent-cleanup) | Cleanup skill for worktrees, caches, logs | N/A | No | Skill install |
+| [s4msky/broom](https://github.com/s4msky/broom) | Safe disk cleanup skill; moves files to Trash | N/A | No | Skill install |
+| [Ar9av/wtclean](https://github.com/Ar9av/wtclean) | Removes stale git worktrees from agents | N/A | No | CLI |
+
+**What makes this repo different:**
+
+1. **Plain files, no database** — lessons live in `graphify-out/memory/LESSONS.md`. You can read, grep, and commit them with any tool.
+2. **Zero setup dependencies** — works with or without `graphifyy`. The local fallback gives the same behavior. No MCP config, no server, no API key.
+3. **Both problems, one install** — memory persistence and stale-artifact cleanup ship together behind one `./install.sh`. Other projects cover one or the other.
+
 ## Repository Structure
 
 ```
 icm-agent-memory/
 ├── install.sh              # One-click setup, auto-starts background loop
 ├── icm-guide.sh            # Workflow entry point, auto-starts trigger
+├── workflow.sh             # Demo: shows auto-memory + auto-cleanup in action
 ├── README.md              # This documentation
 ├── SKILL.md              # Agent skill format
-├── Makefile              # Convenience targets
+├── Makefile              # Convenience targets (help, setup, clean, icm)
 ├── graphify/
 │   ├── config.json        # Graphify configuration
 │   ├── auto_memory.py     # Auto-save lessons (local fallback, dedup + size limit)
@@ -235,7 +270,7 @@ icm-agent-memory/
 │   ├── 03-implementation/CONTEXT.md
 │   ├── 04-testing/CONTEXT.md
 │   └── 05-reflection/CONTEXT.md
-└── graphify-out/
+└── graphify-out/           # Created locally (gitignored)
     └── memory/
         └── LESSONS.md      # Auto-persisted lessons (created on first save)
 ```

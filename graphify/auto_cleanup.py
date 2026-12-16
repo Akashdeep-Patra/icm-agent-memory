@@ -33,11 +33,12 @@ def auto_cleanup(base_path="."):
         removed.append(str(dc))
 
     # Remove stale files in single pass
+    import fnmatch
     stale_patterns = ["*.pyc", "*.pyo", "*.bak", ".DS_Store", ".graphify_learning.json.bak"]
     seen_files = set()
     for pattern in stale_patterns:
         for f in all_files:
-            if f.name == pattern and f not in seen_files:
+            if fnmatch.fnmatch(f.name, pattern) and f not in seen_files:
                 try:
                     f.unlink()
                     removed.append(str(f))
