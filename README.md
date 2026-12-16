@@ -144,7 +144,7 @@ python3 -c "import sys; sys.path.insert(0, '.'); from graphify.real_integration 
 ### Manual Cleanup
 
 ```bash
-# Auto-cleanup (also runs automatically every 30s)
+# Auto-cleanup (also runs automatically every 60s)
 python3 graphify/auto_cleanup.py
 
 # With real Graphify cleanup (if graphifyy installed)
@@ -170,7 +170,7 @@ kill $(cat $HOME/.icm_agent_bg.pid) 2>/dev/null; rm -f $HOME/.icm_agent_bg.pid
 |-----------|----------|---------|
 | Lessons lost between sessions | Auto-persistence to LESSONS.md | Recall context instantly next session |
 | Forgetting `make clean` / `/graphify remember` | Background loop runs automatically | No manual commands ever needed |
-| Code clutter from `*pycache__`, `.pyc`, `.DS_Store` | Auto-cleanup every 30s | Clean workspace always |
+| Code clutter from `*pycache__`, `.pyc`, `.DS_Store` | Auto-cleanup every 60s | Clean workspace always |
 | Graphify unavailable on target machine | Graceful local fallback | Same experience everywhere |
 | Agent can't find code structure | Graphify knowledge graph | Query graph instead of grepping files |
 | Manual trigger required | Auto-starts on install/icm-guide | Set once, forget it |

@@ -42,7 +42,7 @@ After completing each ICM stage, the agent automatically saves a lesson via `gra
 
 **Trigger points:**
 
-- **Auto-trigger**: After `source $(pwd)/graphify/auto_trigger.sh`, the background loop saves lessons every 30 seconds
+- **Auto-trigger**: After `source $(pwd)/graphify/auto_trigger.sh`, the background loop saves lessons every 60 seconds
 - **icm-guide**: `./icm-guide.sh` reads folders in order and auto-saves a lesson after each stage
 - **Manual**: `python3 graphify/auto_memory.py "lesson text" [stage]`
 
@@ -74,7 +74,7 @@ Agent-triggered: The agent calls `graphify/auto_cleanup.py` automatically after 
 
 | Trigger | Method | Description |
 |---------|--------|-------------|
-| **Auto-trigger loop** | Background loop (30s interval) | Runs `auto_memory.py` / `real_integration.py` on each prompt; persists via PID file |
+| **Auto-trigger loop** | Background loop (60s interval) | Runs `auto_memory.py` / `real_integration.py` on each prompt; persists via PID file |
 | **icm-guide** | `./icm-guide.sh` | Reads ICM folders in order; auto-saves lesson after each stage |
 | **Manual** | `python3 graphify/auto_memory.py "text" [stage]` | Explicit save; auto-creates LESSONS.md if missing |
 
@@ -82,7 +82,7 @@ Agent-triggered: The agent calls `graphify/auto_cleanup.py` automatically after 
 
 | Trigger | Method | Description |
 |---------|--------|-------------|
-| **Background loop** | Every 30s poll | Runs `auto_cleanup.py` / `real_integration.py`; removes stale artifacts |
+| **Background loop** | Every 60s poll | Runs `auto_cleanup.py` / `real_integration.py`; removes stale artifacts |
 | **Git commit** | `.git/hooks/post-commit` | Auto-cleans on every commit (optional) |
 | **icm-guide** | `./icm-guide.sh` | Auto-cleans after workflow execution |
 | **Manual** | `python3 graphify/auto_cleanup.py` | Explicit cleanup; returns list of removed items |
