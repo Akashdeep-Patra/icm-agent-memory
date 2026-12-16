@@ -4,7 +4,7 @@
 
 | Layer | Technology | Notes |
 |-------|------------|-------|
-| Core CLI | Go 1.22 | Static binaries, production uses only the standard library |
+| Core CLI | Go 1.24 | Static binaries, production uses only the standard library |
 | Embedded files | Go `embed` | Rule files, guides, license, stage templates |
 | Tests | Go `testing`, `testify`, `afero` | Test-only dependencies; not linked into the binary |
 | Legacy workflow | Bash + Python 3 | `install.sh`, `icm-memory.sh`, `graphify/*.py` |

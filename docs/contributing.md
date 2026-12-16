@@ -6,7 +6,7 @@ Thanks for improving `icm-agent-memory`. The project favors small, portable, wel
 
 Requirements:
 
-- Go 1.22 or newer
+- Go 1.24 or newer
 - Git
 - `make` (optional; you can run the Go commands directly)
 - Python 3 is only needed if you work on the legacy shell scripts

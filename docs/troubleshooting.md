@@ -126,7 +126,7 @@ Install Python 3 and make sure `python3` is on PATH, or switch to the binary.
 
 ## Tests or build fail locally
 
-- Check Go version: `go version` must be 1.22 or newer.
+- Check Go version: `go version` must be 1.24 or newer. Go 1.24+ is also required on macOS 26, where older Go toolchains fail with `missing LC_UUID load command`.
 - Run `go mod tidy` and `go test ./...` from the repo root.
 - If integration tests fail to build the binary, make sure `go` is on PATH.
 - See [Testing](../TESTING.md) for test commands and [Contributing](contributing.md).

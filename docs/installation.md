@@ -76,7 +76,7 @@ Release binaries are not code-signed. macOS Gatekeeper and Windows SmartScreen m
 
 ## Install with Go
 
-Requires Go 1.22 or newer.
+Requires Go 1.24 or newer.
 
 ```bash
 go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest
@@ -92,7 +92,7 @@ icm version
 
 ## Build from source
 
-Requires Go 1.22 or newer.
+Requires Go 1.24 or newer.
 
 ```bash
 git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git

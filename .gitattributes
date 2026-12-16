@@ -1,0 +1,2 @@
+# Keep text files checked out with LF line endings on every OS.
+* text=auto eol=lf

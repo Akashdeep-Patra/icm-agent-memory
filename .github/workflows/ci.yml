@@ -26,7 +26,14 @@ jobs:
           cache: true
       - name: Check formatting
         shell: bash
-        run: test -z "$(gofmt -l cmd embed.go)"
+        run: |
+          unformatted="$(gofmt -l cmd embed.go)"
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            gofmt -d cmd embed.go
+            exit 1
+          fi
       - name: Vet
         run: go vet ./...
       - name: Test with coverage

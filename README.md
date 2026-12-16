@@ -3,7 +3,7 @@
 [![CI](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/ci.yml)
 [![Release](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/release.yml/badge.svg)](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Go 1.22+](https://img.shields.io/badge/Go-1.22%2B-00ADD8?logo=go)](go.mod)
+[![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go)](go.mod)
 
 Portable memory and safe cleanup for coding agents. Keep lessons in plain files inside your repository and share them across sessions, agents, operating systems, and teammates.
 
@@ -294,7 +294,7 @@ See [TESTING.md](TESTING.md) and [RELEASING.md](RELEASING.md).
 
 ## Tech Stack
 
-- **Go 1.22+** with standard library only for the production binary
+- **Go 1.24+** with standard library only for the production binary
 - **Go `embed`** for bundled rule files and templates
 - **Go testing + `afero` + `testify`** for tests
 - **Bash + Python 3** for the legacy scripts and optional background loop

@@ -5,7 +5,7 @@ This guide takes you from zero to a working agent memory setup in one repository
 ## What you need
 
 - **Recommended binary path**: nothing else. The `icm` binary is self-contained. It needs no Python, no Graphify, no bash, and no repository clone.
-- **Go install path**: Go 1.22 or newer.
+- **Go install path**: Go 1.24 or newer.
 - **Clone + scripts path**: bash and Python 3. This is the legacy workflow.
 
 You can use any coding agent: Claude Code, Cursor, Codex, Gemini CLI, or any tool that reads files or runs shell commands.
