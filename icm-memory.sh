@@ -230,9 +230,6 @@ case "$cmd" in
     check "cleanup refuses unsafe base path" "python3 -c \"import sys; sys.path.insert(0,'$PROJECT_DIR/graphify'); import auto_cleanup as a; sys.exit(0 if a._is_safe_base('/') is False else 1)\""
     check "project root is set from script path" "test -f '$PROJECT_DIR/icm-memory.sh' && test -d '$PROJECT_DIR/icm'"
     echo ""
-    if [ -f "$PROJECT_DIR/git-hooks/post-commit" ]; then
-      echo "info - hook template: git-hooks/post-commit (install with ./icm-memory.sh hook install)"
-    fi
     if [ "$fail" -ne 0 ]; then
       echo "doctor: some checks failed"
       exit 1

@@ -71,9 +71,6 @@ The cloned repo keeps the shell and Python implementation:
 | `graphify/auto_cleanup.py` | Remove stale artifacts with path guardrails |
 | `graphify/real_integration.py` | Detect Graphify and call it when available; otherwise use local files |
 | `graphify/auto_trigger.sh` | Background loop every 60 seconds (lessons + cleanup) |
-| `graphify/auto_watcher.py` | File watcher helper |
-| `graphify/ingest.py` | Context ingestion helper |
-| `graphify/config.json` | Graphify configuration |
 
 The legacy scripts require bash and Python 3. They run against the repository they live in.
 

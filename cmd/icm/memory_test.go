@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -64,7 +65,7 @@ func TestSaveLesson(t *testing.T) {
 		var b strings.Builder
 		b.WriteString("# Lessons Learned\n\n")
 		for i := 0; i < 120; i++ {
-			b.WriteString("- old-" + itoa(i) + "\n")
+			b.WriteString("- old-" + strconv.Itoa(i) + "\n")
 		}
 		te.write("graphify-out/memory/LESSONS.md", b.String())
 

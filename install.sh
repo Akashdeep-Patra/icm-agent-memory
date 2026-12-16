@@ -94,7 +94,7 @@ cat > icm/05-reflection/CONTEXT.md << 'EOF'
 
 ## Improvements
 - Add more CONTEXT.md details for specific project types
-- Customize Graphify ingest for project doc types
+- Add project-specific details to each CONTEXT.md
 
 ## Lessons learned
 First session: index codebase with Graphify. Subsequent sessions: recall lessons automatically.

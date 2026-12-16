@@ -106,7 +106,7 @@ The repo still contains the original shell and Python workflow:
 - `install.sh` sets up folders and starts the background loop.
 - `icm-memory.sh` wraps commands and detects harnesses.
 - `icm-guide.sh` runs the guided workflow.
-- `graphify/*.py` handles lesson saving, cleanup, Graphify detection, ingestion, and watching.
+- `graphify/*.py` handles lesson saving, cleanup, and optional Graphify detection.
 
 The Go binary and the scripts share the same file formats: `icm/*/CONTEXT.md` and `graphify-out/memory/LESSONS.md`.
 
@@ -138,11 +138,9 @@ icm-agent-memory/
 ├── .github/workflows/         CI and release workflows
 ├── graphify/                  Legacy Python helpers
 ├── icm/                       Stage templates
-├── git-hooks/                 Hook template
 ├── install.sh                 Legacy setup script
 ├── icm-memory.sh              Legacy wrapper
-├── icm-guide.sh               Legacy guide script
-└── workflow.sh                Demo script
+└── icm-guide.sh               Legacy guide script
 ```
 
 ## Extension points

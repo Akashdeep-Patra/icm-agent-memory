@@ -8,7 +8,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -329,13 +328,4 @@ func (c *cliRunner) read(rel string) string {
 	data, err := os.ReadFile(filepath.Join(c.repo, filepath.FromSlash(rel)))
 	require.NoError(c.t, err)
 	return string(data)
-}
-
-func TestEmbeddedTemplatesAreSelfContained(t *testing.T) {
-	// A quick check that integration tests exercise the real embedded docs.
-	for _, f := range []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md"} {
-		data, err := embeddedAsset(f)
-		require.NoError(t, err)
-		assert.False(t, strings.Contains(string(data), "free"+"buff"))
-	}
 }

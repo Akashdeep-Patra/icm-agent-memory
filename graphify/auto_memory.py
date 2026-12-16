@@ -4,7 +4,6 @@ Called by the agent during normal workflow after completing a stage.
 Appends a lesson to graphify-out/memory/LESSONS.md automatically.
 """
 
-import os
 import sys
 from datetime import datetime
 from pathlib import Path

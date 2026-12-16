@@ -1,3 +1,0 @@
-#!/bin/sh
-# icm-agent-memory post-commit cleanup
-python3 graphify/auto_cleanup.py >/dev/null 2>&1 || true
