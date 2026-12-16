@@ -23,13 +23,16 @@ This repo has no hard dependency on any one harness. Every harness can use the s
 | Gemini CLI | `GEMINI.md` | Shell commands |
 | Any other harness | `AGENTS.md` | Shell commands via `./icm-memory.sh` |
 
-No MCP server, database, API key, or network access is needed.
+No MCP server, database, API key, or network access is needed. Full per-harness steps are in `HARNESSES.md`.
 
 ## Harness-neutral CLI
 
 `./icm-memory.sh` finds the repo root from its own path, so it works from any directory:
 
 ```bash
+./icm-memory.sh session                         # detect harness, show rules and lessons
+./icm-memory.sh detect                          # print detected harness
+./icm-memory.sh connect [harness]               # connect to claude, cursor, codex, gemini, agents, or auto
 ./icm-memory.sh recall                          # load earlier lessons
 ./icm-memory.sh guide                           # full ICM workflow
 ./icm-memory.sh remember "lesson text" 05-reflection

@@ -7,6 +7,7 @@ This repo stores agent memory in plain files. It works with any harness that can
 Run these from any directory. The wrapper finds the repo root itself.
 
 ```bash
+./icm-memory.sh session                         # start of session: detect harness, show rules and lessons
 ./icm-memory.sh recall                          # load earlier lessons at session start
 ./icm-memory.sh guide                           # run the ICM workflow
 ./icm-memory.sh remember "lesson text" 05-reflection   # save a lesson
@@ -32,4 +33,5 @@ Run these from any directory. The wrapper finds the repo root itself.
 - `GEMINI.md` — Gemini CLI entry point
 - `.cursor/rules/icm-agent-memory.mdc` — Cursor rule
 - `SKILL.md` — skill format and details
+- `HARNESSES.md` — setup steps for each harness (Claude Code, Cursor, Codex, Gemini CLI, others)
 - `icm/01-problem` … `icm/05-reflection` — stage context

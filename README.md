@@ -98,7 +98,7 @@ The `SKILL.md` file documents an agent skill that any coding agent can read. It 
 
 ## Works With Any Agent Harness
 
-The system does not depend on one harness. It uses plain files, shell commands, and Python. Any harness that can read a rule file or run a shell command can use it.
+The system does not depend on one harness. It uses plain files, shell commands, and Python. Any harness that can read a rule file or run a shell command can use it. Full per-harness steps are in [HARNESSES.md](HARNESSES.md).
 
 | Harness | What it reads automatically | Notes |
 |---------|-----------------------------|-------|
@@ -113,14 +113,23 @@ The system does not depend on one harness. It uses plain files, shell commands, 
 `./icm-memory.sh` finds the repo root from its own path, so it works from any directory:
 
 ```bash
+./icm-memory.sh session                          # start of session: detect harness, show rules and lessons
+./icm-memory.sh detect                           # print detected harness (claude, cursor, codex, gemini, unknown)
+./icm-memory.sh connect [harness]                # connect to claude, cursor, codex, gemini, agents, or auto
 ./icm-memory.sh recall                           # load earlier lessons
 ./icm-memory.sh guide                            # full ICM workflow
 ./icm-memory.sh remember "lesson text" 05-reflection
 ./icm-memory.sh clean                            # stale artifact cleanup
-./icm-memory.sh status                           # show setup state
+./icm-memory.sh status                           # show setup state and detected harness
 ./icm-memory.sh doctor                           # check guardrails
 ./icm-memory.sh hook install                     # optional git post-commit cleanup
 ```
+
+### Auto-detect and connect
+
+- **Auto-detect**: `./icm-memory.sh detect` checks environment variables and parent process names. `./icm-memory.sh session` uses that result, prints the matching rule file, and shows recent lessons. If no harness is detected, it falls back to `AGENTS.md` and the same shell commands.
+- **Connect**: `./icm-memory.sh connect <harness>` connects this repo to one harness. For Claude Code it copies `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md`. For Cursor, Codex, Gemini CLI, and generic harnesses it confirms the matching rule file.
+- **Manual connect**: if a harness reads no rule file, paste the content of `AGENTS.md` into its instructions, or give it the command list from [HARNESSES.md](HARNESSES.md).
 
 ### Guardrails
 
@@ -303,6 +312,7 @@ icm-agent-memory/
 ├── AGENTS.md              # Rule file for any harness (Codex, Cursor, others)
 ├── CLAUDE.md              # Rule file for Claude Code
 ├── GEMINI.md              # Rule file for Gemini CLI
+├── HARNESSES.md           # Per-harness setup, auto-detect, and manual connect guide
 ├── .cursor/rules/
 │   └── icm-agent-memory.mdc # Rule file for Cursor
 ├── git-hooks/
