@@ -46,9 +46,37 @@ AI coding agents (Claude Code, Cursor, Codex, Gemini CLI, or any harness) face t
 
 This repo solves both: lessons persist automatically, and stale artifacts vanish during normal operation.
 
+## Install as a Binary (No Clone, No Python)
+
+The core system also ships as a single static Go binary. It needs no Python, no Graphify, no bash, and no clone. The rule files, guides, and ICM templates are embedded in the binary.
+
+**Build or install with Go:**
+
+```bash
+go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest
+# or, from a clone:
+make build   # writes bin/icm
+```
+
+**Download a release binary:** pick `icm-darwin-arm64`, `icm-darwin-amd64`, `icm-linux-arm64`, `icm-linux-amd64`, `icm-windows-amd64.exe`, or `icm-windows-arm64.exe` from the GitHub Releases page.
+
+**Use it in any project:**
+
+```bash
+cd your-project
+icm init --harness auto    # creates ICM folders, rule files, LESSONS.md (never overwrites existing files)
+icm doctor                 # checks guardrails
+icm session                # start of session: detect harness, show rules and lessons
+```
+
+The binary supports the same commands as `./icm-memory.sh`: `init`, `guide`, `remember`, `recall`, `clean`, `status`, `doctor`, `detect`, `session`, `connect`, `hook`, `version`.
+- `icm remember` also runs `graphify update` when the `graphify` command is on PATH. Without it, the local fallback runs.
+- `icm clean` uses only the Go standard library. It refuses `/` and the home directory, skips `.git`, and removes only generated artifacts.
+- The shell + Python scripts stay in the repo for users who prefer them.
+
 ## One-Click Setup
 
-Clone this repo and run:
+This path clones the repo and uses the shell + Python scripts. Clone this repo and run:
 
 ```bash
 git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
@@ -144,7 +172,7 @@ The system does not depend on one harness. It uses plain files, shell commands, 
 
 ### Harness-neutral CLI
 
-`./icm-memory.sh` finds the repo root from its own path, so it works from any directory:
+With the binary installed, run `icm <command>` (for example `icm init`, `icm session`, `icm guide`). In a cloned repo without the binary, `./icm-memory.sh` runs the same commands and finds the repo root from its own path:
 
 ```bash
 ./icm-memory.sh session                          # start of session: detect harness, show rules and lessons
@@ -344,7 +372,13 @@ icm-agent-memory/
 ├── workflow.sh             # Demo: shows auto-memory + auto-cleanup in action
 ├── README.md              # This documentation
 ├── SKILL.md              # Agent skill format
-├── icm-memory.sh          # Harness-neutral CLI (guide, remember, recall, clean, status, doctor, hook)
+├── icm-memory.sh          # Harness-neutral shell CLI (guide, remember, recall, clean, status, doctor, hook)
+├── go.mod                 # Go module for the self-contained binary
+├── embed.go               # Embeds rule files, docs, and ICM templates into the binary
+├── cmd/icm/               # Go CLI: init, guide, remember, recall, clean, status, doctor, detect, session, connect, hook
+├── .github/workflows/
+│   └── release.yml        # Cross-compiles and publishes releases for 6 OS/arch targets
+├── bin/                   # Local Go build output (gitignored)
 ├── AGENTS.md              # Rule file for any harness (Codex, Cursor, others)
 ├── CLAUDE.md              # Rule file for Claude Code
 ├── GEMINI.md              # Rule file for Gemini CLI

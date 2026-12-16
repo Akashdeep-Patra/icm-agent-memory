@@ -20,5 +20,9 @@ Thumbs.db
 # local state
 .freebuff/
 
+# Go build outputs
+/bin/
+/dist/
+
 # Install scripts
 *.sh.e

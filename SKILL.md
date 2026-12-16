@@ -27,7 +27,9 @@ No MCP server, database, API key, or network access is needed. Full per-harness 
 
 ## Harness-neutral CLI
 
-`./icm-memory.sh` finds the repo root from its own path, so it works from any directory:
+The self-contained Go binary uses the same commands: `icm init`, `icm session`, `icm guide`, `icm remember`, `icm clean`, `icm connect`, `icm doctor`. Install it with `go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest` or from GitHub Releases. It needs no Python or bash.
+
+In a clone without the binary, `./icm-memory.sh` finds the repo root from its own path, so it works from any directory:
 
 ```bash
 ./icm-memory.sh session                         # detect harness, show rules and lessons

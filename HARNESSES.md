@@ -64,6 +64,19 @@ If the harness reads `AGENTS.md`, no extra step is needed. If it reads no rule f
 2. Or paste the content of `AGENTS.md` into the agent's system prompt or project instructions.
 3. The agent only needs to run shell commands. Nothing else is required.
 
+## Self-contained binary
+
+The Go binary `icm` has the same commands and embedded templates. It needs no Python or bash, so it works on Windows too.
+
+```bash
+icm init --harness auto    # set up this repo (writes only missing files)
+icm connect auto           # connect to the detected harness
+icm session                # start of session
+icm doctor
+```
+
+Each `./icm-memory.sh <command>` below also works as `icm <command>` when the binary is installed.
+
 ## Commands every harness can use
 
 ```bash

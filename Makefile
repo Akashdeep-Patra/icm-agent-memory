@@ -1,6 +1,24 @@
-.PHONY: setup graphify icm remember clean help
+.PHONY: build test vet release setup graphify icm remember clean help
 
-setup: ## One-click setup: ICM folders + Graphify + agent skills
+build: ## Build the self-contained icm binary for this OS
+	go build -o bin/icm ./cmd/icm
+
+test: ## Run Go unit tests
+	go test ./...
+
+vet: ## Run go vet
+	go vet ./...
+
+release: ## Cross-compile icm for all targets into dist/
+	@mkdir -p dist
+	CGO_ENABLED=0 GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/icm-darwin-amd64 ./cmd/icm
+	CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o dist/icm-darwin-arm64 ./cmd/icm
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/icm-linux-amd64 ./cmd/icm
+	CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o dist/icm-linux-arm64 ./cmd/icm
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o dist/icm-windows-amd64.exe ./cmd/icm
+	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o dist/icm-windows-arm64.exe ./cmd/icm
+
+setup: ## One-click setup: ICM folders + Graphify + agent skills (script version)
 	@bash install.sh
 
 graphify: ## Build/rebuild Graphify knowledge graph

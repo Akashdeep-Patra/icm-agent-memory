@@ -4,7 +4,9 @@ This repo stores agent memory in plain files. It works with any harness that can
 
 ## Commands
 
-Run these from any directory. The wrapper finds the repo root itself.
+Run these from any directory. The wrapper finds the repo root itself. If the `icm` binary is installed, every command also works as `icm <command>` (for example `icm session`, `icm init`, `icm remember`).
+
+New repo setup with the binary: `icm init --harness auto` creates ICM folders, rule files, and the lessons file without cloning this repo.
 
 ```bash
 ./icm-memory.sh session                         # start of session: detect harness, show rules and lessons
