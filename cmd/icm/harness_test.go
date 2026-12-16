@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -113,9 +114,12 @@ func TestDetectProcessHintNoMatchAndStops(t *testing.T) {
 				}
 				return []byte("sh\n"), nil
 			}
-			var pid int
-			_, _ = fmtSscanfSuffix(joined, &pid)
-			return []byte(itoa(pid-1) + "\n"), nil
+			fields := strings.Fields(joined)
+			pid, err := strconv.Atoi(fields[len(fields)-1])
+			if err != nil {
+				return nil, err
+			}
+			return []byte(strconv.Itoa(pid-1) + "\n"), nil
 		}
 		assert.Equal(t, "", te.app.detectProcessHint())
 	})
@@ -437,7 +441,7 @@ func TestCmdSession(t *testing.T) {
 		te.env["CURSOR_TRACE_ID"] = "x"
 		var b strings.Builder
 		for i := 0; i < 40; i++ {
-			b.WriteString("line-" + itoa(i) + "\n")
+			b.WriteString("line-" + strconv.Itoa(i) + "\n")
 		}
 		te.write("graphify-out/memory/LESSONS.md", b.String())
 		require.Equal(t, 0, te.app.cmdSession(te.root))
@@ -480,43 +484,4 @@ func TestCmdStatus(t *testing.T) {
 		assert.Contains(t, out, "graphify: installed (/usr/local/bin/graphify)")
 		assert.Contains(t, out, "(2 lessons)")
 	})
-}
-
-// Small helpers to avoid importing fmt/strconv in many files.
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var buf [20]byte
-	i := len(buf)
-	for n > 0 {
-		i--
-		buf[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		buf[i] = '-'
-	}
-	return string(buf[i:])
-}
-
-func fmtSscanfSuffix(s string, out *int) (int, error) {
-	fields := strings.Fields(s)
-	if len(fields) == 0 {
-		return 0, errors.New("empty")
-	}
-	n := 0
-	for _, r := range fields[len(fields)-1] {
-		if r < '0' || r > '9' {
-			return 0, errors.New("bad number")
-		}
-		n = n*10 + int(r-'0')
-	}
-	*out = n
-	return 1, nil
 }

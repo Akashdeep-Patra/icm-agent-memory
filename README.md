@@ -325,11 +325,9 @@ icm-agent-memory/
 ├── .github/workflows/         CI and release workflows
 ├── icm/                       Stage templates
 ├── graphify/                  Legacy Python helpers
-├── git-hooks/                 Optional git hook template
 ├── install.sh                 Legacy setup script
 ├── icm-memory.sh              Legacy wrapper
 ├── icm-guide.sh               Legacy guide script
-├── workflow.sh                Demo script
 └── graphify-out/              Local generated output (gitignored)
 ```
 
