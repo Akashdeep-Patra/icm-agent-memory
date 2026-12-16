@@ -14,38 +14,47 @@ def auto_cleanup(base_path="."):
     base = Path(base_path).resolve()
     removed = []
 
-    # Directories to remove
+    # Walk tree once, collect all paths
+    all_dirs = []
+    all_files = []
     for root, dirs, files in os.walk(base):
-        for d in list(dirs):
-            if d == "__pycache__":
-                pycache_path = Path(root) / d
-                import shutil
-                shutil.rmtree(pycache_path, ignore_errors=True)
-                removed.append(str(pycache_path))
-                dirs.remove(d)
-
-    # Files to remove
-    stale_patterns = ["*.pyc", "*.pyo", "*.bak", ".DS_Store", ".graphify_learning.json.bak"]
-    for pattern in stale_patterns:
-        for f in base.rglob(pattern):
-            try:
-                f.unlink()
-                removed.append(str(f))
-            except OSError:
-                pass
-
-    # Remove empty directories (except .git)
-    for root, dirs, files in os.walk(base, topdown=False):
+        # Skip .git
+        if ".git" in dirs:
+            dirs.remove(".git")
         for d in dirs:
-            dir_path = Path(root) / d
-            if dir_path.name == ".git":
-                continue
-            try:
-                if not any(dir_path.iterdir()):
-                    dir_path.rmdir()
-                    removed.append(str(dir_path) + " (empty)")
-            except (OSError, StopIteration):
-                pass
+            all_dirs.append(Path(root) / d)
+        for f in files:
+            all_files.append(Path(root) / f)
+
+    # Remove __pycache__ directories
+    for dc in [d for d in all_dirs if d.name == "__pycache__"]:
+        import shutil
+        shutil.rmtree(dc, ignore_errors=True)
+        removed.append(str(dc))
+
+    # Remove stale files in single pass
+    stale_patterns = ["*.pyc", "*.pyo", "*.bak", ".DS_Store", ".graphify_learning.json.bak"]
+    seen_files = set()
+    for pattern in stale_patterns:
+        for f in all_files:
+            if f.name == pattern and f not in seen_files:
+                try:
+                    f.unlink()
+                    removed.append(str(f))
+                    seen_files.add(f)
+                except OSError:
+                    pass
+
+    # Remove empty directories (except .git) - bottom-up
+    for d in sorted(all_dirs, key=lambda p: len(p.parts), reverse=True):
+        if d.name == ".git":
+            continue
+        try:
+            if not any(d.iterdir()):
+                d.rmdir()
+                removed.append(str(d) + " (empty)")
+        except (OSError, StopIteration):
+            pass
 
     return removed
 

@@ -9,8 +9,10 @@ from pathlib import Path
 
 
 def graphify_available():
-    """Check if graphifyy package is installed."""
-    return os.system("command -v graphify >/dev/null 2>&1") == 0
+    """Check if graphifyy package is installed. Cached after first call."""
+    if not hasattr(graphify_available, "_cached"):
+        graphify_available._cached = os.system("command -v graphify >/dev/null 2>&1") == 0
+    return graphify_available._cached
 
 
 def save_lesson(lesson_text, stage=None):

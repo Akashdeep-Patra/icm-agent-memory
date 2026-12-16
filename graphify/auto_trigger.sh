@@ -14,9 +14,9 @@ else
     INTEGRATION="local"
 fi
 
-# Start background poll loop that persists across commands
-# This loop runs auto-cleanup and auto-lesson check every 30 seconds
 BG_PID_FILE="$HOME/.icm_agent_bg.pid"
+STATE_FILE="$HOME/.icm_agent_state"
+
 start_bg_loop() {
     # Kill any existing loop first
     if [ -f "$BG_PID_FILE" ]; then
@@ -28,40 +28,58 @@ start_bg_loop() {
     # Start new background loop
     (
         while true; do
-            # Auto-cleanup: remove stale artifacts
-            if [ "$INTEGRATION" = "real" ]; then
-                python3 -c "import sys; sys.path.insert(0, '$PROJECT_DIR'); from graphify.real_integration import remove_artifacts; remove_artifacts()" 2>/dev/null || true
-            else
-                python3 "$PROJECT_DIR/graphify/auto_cleanup.py" 2>/dev/null || true
-            fi
+            # Single Python call handles both cleanup and state-aware lesson saving
+            python3 -c "
+import sys, os, time
+sys.path.insert(0, '$PROJECT_DIR')
+from pathlib import Path
+from graphify.auto_cleanup import auto_cleanup
+from graphify.auto_memory import auto_save_lesson
 
-            # Auto-lesson check: check ICM CONTEXT.md modifications
-            local icm_dir="$PROJECT_DIR/icm"
-            if [ -d "$icm_dir" ]; then
-                for folder in "$icm_dir"/[0-9]*-*; do
-                    if [ -d "$folder" ]; then
-                        ctx="$folder/CONTEXT.md"
-                        if [ -f "$ctx" ]; then
-                            local lesson_text="Completed ICM stage $(basename "$folder")"
-                            local stage_name="$(basename "$folder")"
-                            if [ "$INTEGRATION" = "real" ]; then
-                                python3 -c "import sys; sys.path.insert(0, '$PROJECT_DIR'); from graphify.real_integration import save_lesson; save_lesson('$lesson_text', '$stage_name')" 2>/dev/null || true
-                            else
-                                python3 "$PROJECT_DIR/graphify/auto_memory.py" "$lesson_text" "$stage_name" 2>/dev/null || true
-                            fi
-                        fi
-                    fi
-                done
-            fi
+# Auto-cleanup
+removed = auto_cleanup('$PROJECT_DIR')
+if removed:
+    print(f'Cleaned {len(removed)} artifacts')
 
-            sleep 30
+# State-aware lesson saving: only when CONTEXT.md changed
+state_file = Path('$STATE_FILE')
+icm_dir = Path('$PROJECT_DIR') / 'icm'
+current_mtimes = {}
+if icm_dir.exists():
+    for folder in sorted(icm_dir.iterdir()):
+        if folder.is_dir():
+            ctx = folder / 'CONTEXT.md'
+            if ctx.exists():
+                current_mtimes[folder.name] = ctx.stat().st_mtime
+
+# Read last known state
+last_mtimes = {}
+if state_file.exists():
+    try:
+        import json
+        last_mtimes = json.loads(state_file.read_text())
+    except Exception:
+        pass
+
+# Only save lessons for changed stages
+for stage, mtime in current_mtimes.items():
+    if stage not in last_mtimes or mtime > last_mtimes.get(stage, 0):
+        lesson_text = f'Completed ICM stage {stage}'
+        auto_save_lesson(lesson_text, stage)
+        print(f'Saved lesson for {stage}')
+
+# Persist state
+state_file.write_text(__import__('json').dumps(current_mtimes))
+" 2>/dev/null || true
+
+            sleep 60
         done
     ) &
     local new_pid=$!
     echo "$new_pid" > "$BG_PID_FILE"
     disown "$new_pid" 2>/dev/null || true
     echo "🎯 Auto-trigger started (PID $new_pid, integration: $INTEGRATION)"
-    echo "   • Background loop: auto-cleanup + auto-lesson every 30s"
+    echo "   • Background loop: auto-cleanup + state-aware lesson saving every 60s"
     echo "   • Manual: use './icm-guide.sh' for full workflow"
 }
 

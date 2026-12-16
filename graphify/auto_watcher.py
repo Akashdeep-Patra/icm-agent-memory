@@ -13,7 +13,7 @@ from pathlib import Path
 from datetime import datetime
 
 
-PROJECT_ROOT = Path(".").resolve
+PROJECT_ROOT = Path(".").resolve()
 INTERVAL_SECONDS = 30
 
 # Track last-known state for change detection
@@ -49,29 +49,23 @@ def detect_context_changes(current_mtimes):
 def detect_stale_artifacts():
     """Detect if any stale artifacts exist in the project."""
     global _artifact_checked
-    stale_patterns = ["__pycache__", "*.pyc", "*.pyo", "*.bak", ".DS_Store"]
+    stale_patterns = {"__pycache__", "*.pyc", "*.pyo", "*.bak", ".DS_Store"}
     found_any = False
-    for pattern in stale_patterns:
-        for f in PROJECT_ROOT.rglob(pattern):
-            if f.is_file() and f.name not in [".graphify_learning.json", "icm-context-index.json"]:
+    for root, dirs, files in os.walk(PROJECT_ROOT):
+        if ".git" in dirs:
+            dirs.remove(".git")
+        for d in dirs:
+            if d == "__pycache__":
                 found_any = True
                 break
         if found_any:
             break
-    # Also check for empty directories (except .git)
-    if not found_any:
-        try:
-            for d in PROJECT_ROOT.rglob("*/"):
-                if d.name == ".git":
-                    continue
-                try:
-                    if not any(d.iterdir()):
-                        found_any = True
-                        break
-                except (PermissionError, OSError):
-                    pass
-        except (PermissionError, OSError):
-            pass
+        for f in files:
+            if f in ("*.pyc", "*.pyo", "*.bak", ".DS_Store") or f.endswith((".pyc", ".pyo", ".bak")) or f == ".DS_Store":
+                found_any = True
+                break
+        if found_any:
+            break
     _artifact_checked = True
     return found_any
 
@@ -87,10 +81,26 @@ def auto_save_lesson(lesson_text, stage=None):
 
     timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     stage_label = f" [{stage}]" if stage else ""
-    entry = f"- [{timestamp}{stage_label}] {lesson_text}\n"
+    entry = f"- [{timestamp}]{stage_label} {lesson_text}\n"
 
-    with open(lessons_file, "a", encoding="utf-8") as f:
-        f.write(entry)
+    # Deduplication: read existing entries and avoid exact duplicates
+    existing_lines = []
+    if lessons_file.stat().st_size > 0:
+        with open(lessons_file, "r", encoding="utf-8") as f:
+            existing_lines = f.read().split("\n")
+    new_entry = f"- [{timestamp}]{stage_label} {lesson_text}"
+    if new_entry not in existing_lines:
+        with open(lessons_file, "a", encoding="utf-8") as f:
+            f.write(entry)
+
+    # Size limit: keep last 100 lines
+    with open(lessons_file, "r", encoding="utf-8") as f:
+        all_lines = f.readlines()
+    if len(all_lines) > 100:
+        header = all_lines[:2]
+        tail = all_lines[-98:]
+        with open(lessons_file, "w", encoding="utf-8") as f:
+            f.writelines(header + tail)
 
     return str(lessons_file)
 
