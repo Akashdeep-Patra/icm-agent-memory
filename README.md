@@ -10,6 +10,7 @@ Start here. Every document in this repo is linked from this README.
 |----------|----------------|
 | [README.md](README.md) | Overview, setup, workflow, benefits, and comparison (this file) |
 | [HARNESSES.md](HARNESSES.md) | Per-harness setup: Claude Code, Cursor, Codex, Gemini CLI, and any other harness |
+| [RELEASING.md](RELEASING.md) | Release pipeline: CI on main, release cut branches, tags, and artifacts |
 | [SKILL.md](SKILL.md) | Skill format, trigger points, real Graphify vs local fallback |
 | [AGENTS.md](AGENTS.md) | Rule file and guardrails any harness can read |
 | [CLAUDE.md](CLAUDE.md) | Rule file for Claude Code |
@@ -28,6 +29,7 @@ Start here. Every document in this repo is linked from this README.
 - [One-Click Setup](#one-click-setup)
 - [How It Works](#how-it-works)
 - [Works With Any Agent Harness](#works-with-any-agent-harness)
+- [Release Pipeline](#release-pipeline)
 - [Quick Start](#quick-start)
 - [Usage Modes](#usage-modes)
 - [How This Helps](#how-this-helps)
@@ -58,7 +60,7 @@ go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest
 make build   # writes bin/icm
 ```
 
-**Download a release binary:** pick `icm-darwin-arm64`, `icm-darwin-amd64`, `icm-linux-arm64`, `icm-linux-amd64`, `icm-windows-amd64.exe`, or `icm-windows-arm64.exe` from the GitHub Releases page.
+**Download a release binary:** pick `icm-darwin-arm64`, `icm-darwin-amd64`, `icm-linux-arm64`, `icm-linux-amd64`, `icm-windows-amd64.exe`, or `icm-windows-arm64.exe` from the GitHub Releases page. Each release also includes `SHA256SUMS`.
 
 **Use it in any project:**
 
@@ -201,6 +203,15 @@ With the binary installed, run `icm <command>` (for example `icm init`, `icm ses
 - **No global edits**: scripts never edit shell profiles. Only `install.sh` copies `SKILL.md` into `~/.claude/skills/icm-guide/` when `~/.claude` exists.
 - **No network or keys**: the local fallback runs when `graphifyy` is missing.
 - **No false claims**: a lesson is saved or cleanup ran only if the command exits 0.
+
+## Release Pipeline
+
+- **CI on main**: every push to `main` and every pull request runs formatting, `go vet`, `go test`, and builds all 6 binaries as artifacts. CI does not publish a release.
+- **Release cut branch**: push a branch named `release/v1.2.3`. The release workflow runs tests, builds all 6 binaries, creates the `v1.2.3` tag, and publishes a GitHub Release with the binaries and `SHA256SUMS`.
+- **Tags and manual runs**: pushing a `v*` tag or running the `release` workflow manually also publishes a release.
+- **Version stamp**: release builds set `icm version` from the tag (`v1.2.3` gives `icm 1.2.3`). Local builds use `make release VERSION=1.2.3`.
+
+Full steps, merge-back, and rollback are in [RELEASING.md](RELEASING.md).
 
 ## Quick Start
 
@@ -372,12 +383,14 @@ icm-agent-memory/
 ├── workflow.sh             # Demo: shows auto-memory + auto-cleanup in action
 ├── README.md              # This documentation
 ├── SKILL.md              # Agent skill format
+├── RELEASING.md          # Release pipeline and release cut branch steps
 ├── icm-memory.sh          # Harness-neutral shell CLI (guide, remember, recall, clean, status, doctor, hook)
 ├── go.mod                 # Go module for the self-contained binary
 ├── embed.go               # Embeds rule files, docs, and ICM templates into the binary
 ├── cmd/icm/               # Go CLI: init, guide, remember, recall, clean, status, doctor, detect, session, connect, hook
 ├── .github/workflows/
-│   └── release.yml        # Cross-compiles and publishes releases for 6 OS/arch targets
+│   ├── ci.yml             # CI on main: format, vet, test, cross-compile artifacts
+│   └── release.yml        # Release on release/v* branches, v* tags, and manual runs
 ├── bin/                   # Local Go build output (gitignored)
 ├── AGENTS.md              # Rule file for any harness (Codex, Cursor, others)
 ├── CLAUDE.md              # Rule file for Claude Code

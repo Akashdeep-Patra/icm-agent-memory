@@ -6,7 +6,8 @@ import (
 	"path/filepath"
 )
 
-const version = "1.0.0"
+// version is set at build time with -ldflags "-X main.version=...".
+var version = "0.0.0-dev"
 
 func usage() {
 	fmt.Print(`icm - self-contained agent memory (ICM folders + lessons + cleanup)
