@@ -30,7 +30,7 @@ cd icm-agent-memory
 - ✅ Configures Graphify knowledge graph (real `graphifyy` if installed, else local simulation)
 - ✅ Sets up auto-memory: lessons saved to `graphify-out/memory/LESSONS.md` without manual command
 - ✅ Sets up auto-cleanup: stale artifacts removed on each shell prompt
-- ✅ Auto-starts background trigger loop (30s interval) for continuous operation
+- ✅ Auto-starts background trigger loop (60s interval, optimized) for continuous operation
 - ✅ Installs agent skills format (SKILL.md) compatible with Claude Code, Codex, Gemini CLI, Gemini CLI
 
 ## How It Works
@@ -65,14 +65,14 @@ During normal operation (not just at install), the system automatically removes:
 - `.DS_Store` files
 - Empty directories (except `.git`)
 
-**Triggers**: Every 30s background poll loop; after `/icm-guide.sh` execution; on `make clean` (optional).
+**Triggers**: Every 60s background poll loop (optimized); after `/icm-guide.sh` execution; on `make clean` (optional).
 
 ### 4. Background Trigger Loop — Continuous Automatic Operation
 
-The core innovation: a background loop that starts on `./install.sh` and runs forever (or until the terminal closes). On each 30s cycle, it:
+The core innovation: a background loop that starts on `./install.sh` and runs forever (or until the terminal closes). On each 60s cycle (optimized), it:
 
-1. **Auto-cleans** stale artifacts from the project
-2. **Auto-checks** for ICM stage completions and saves lessons
+1. **Auto-cleans** stale artifacts from the project (single-pass file scan)
+2. **Auto-checks** for ICM stage completions and saves lessons (only when CONTEXT.md changes)
 
 The loop integrates with `real_integration.py` when Graphify is available, or uses local scripts (`auto_memory.py`, `auto_cleanup.py`) as fallback. The loop persists via PID file + `disown`.
 
@@ -112,7 +112,7 @@ cd icm-agent-memory
 #   - Read ICM folders in order
 #   - Query Graphify graph for code structure
 #   - Auto-save lessons after each stage
-#   - Auto-clean stale artifacts every 30s
+#   - Auto-clean stale artifacts every 60s (optimized)
 ```
 
 ## Usage Modes
@@ -182,8 +182,8 @@ kill $(cat $HOME/.icm_agent_bg.pid) 2>/dev/null; rm -f $HOME/.icm_agent_bg.pid
 1. **Clone once, use everywhere**: Copy this repo to any machine. `./install.sh` configures everything.
 2. **Start your agent**: Claude Code, Gemini CLI, Codex, or Gemini CLI. The agent reads `SKILL.md` automatically.
 3. **Work normally**: Complete ICM stages (problem → planning → implementation → testing → reflection).
-4. **Lessons persist**: After each stage, lessons auto-save to `graphify-out/memory/LESSONS.md`.
-5. **Workspace stays clean**: Stale artifacts auto-remove on each 30s poll cycle.
+4. **Lessons persist**: After each stage, lessons auto-save to `graphify-out/memory/LESSONS.md` (deduplication enabled).
+5. **Workspace stays clean**: Stale artifacts auto-remove on each 60s poll cycle (optimized for resource usage).
 6. **Next session**: Recall all previous lessons automatically. Resume from where you left off.
 
 ### For Teams / Multiple Agents
@@ -205,7 +205,7 @@ cd icm-agent-memory
 #   → Reads ICM folders in order
 #   → Shows CONTEXT.md for current step
 #   → Queries Graphify graph for code structure
-#   → After each stage: auto-saves lesson, auto-cleans artifacts
+#   → After each stage: auto-saves lesson (state-aware, only when stage completes), auto-cleans artifacts
 
 # End session
 # Lessons are already saved. Artifacts are already cleaned.
@@ -223,10 +223,11 @@ icm-agent-memory/
 ├── Makefile              # Convenience targets
 ├── graphify/
 │   ├── config.json        # Graphify configuration
-│   ├── auto_memory.py     # Auto-save lessons (local fallback)
-│   ├── auto_cleanup.py    # Auto-remove stale artifacts (local fallback)
-│   ├── real_integration.py # Real Graphify detection + fallback
-│   ├── auto_trigger.sh   # Background poll loop (30s interval)
+│   ├── auto_memory.py     # Auto-save lessons (local fallback, dedup + size limit)
+│   ├── auto_cleanup.py    # Auto-remove stale artifacts (local fallback, single-pass)
+│   ├── real_integration.py # Real Graphify detection + fallback (cached)
+│   ├── auto_trigger.sh   # Background poll loop (60s interval, state-aware)
+│   ├── auto_watcher.py   # Background watcher (optimized file scanning)
 │   └── ingest.py          # Custom ICM context ingestion
 ├── icm/
 │   ├── 01-problem/CONTEXT.md
