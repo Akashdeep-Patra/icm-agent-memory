@@ -1,0 +1,244 @@
+# icm-agent-memory
+
+A single GitHub repo that sets up reproducible AI agent memory with ICM folder structure and Graphify knowledge graph.
+
+## Problem it Solves
+
+AI coding agents (Claude Code, Gemini CLI, Codex, Gemini CLI) face two persistent challenges:
+
+1. **Lesson amnesia**: After each coding task, agents forget what they learned. Without manual `/graphify remember` commands, lessons are lost between sessions. Grepping code files is slow and imprecise.
+
+2. **Artifact accumulation**: `__pycache__`, `*.pyc`, `*.bak`, `.DS_Store` files accumulate silently. Manual `make clean` or `/graphify cleanup` is easy to forget, cluttering the workspace and slowing down agents.
+
+This repo solves both: lessons persist automatically, and stale artifacts vanish during normal operation.
+
+## One-Click Setup
+
+Clone this repo and run:
+
+```bash
+git clone https://github.com/your-username/icm-agent-memory.git
+cd icm-agent-memory
+./install.sh
+```
+
+`install.sh` auto-starts the background trigger loop. No manual `source` needed — the loop runs automatically.
+
+### What `install.sh` does:
+
+- ✅ Creates ICM numbered folders (01-problem through 05-reflection) with CONTEXT.md
+- ✅ Configures Graphify knowledge graph (real `graphifyy` if installed, else local simulation)
+- ✅ Sets up auto-memory: lessons saved to `graphify-out/memory/LESSONS.md` without manual command
+- ✅ Sets up auto-cleanup: stale artifacts removed on each shell prompt
+- ✅ Auto-starts background trigger loop (30s interval) for continuous operation
+- ✅ Installs agent skills format (SKILL.md) compatible with Claude Code, Codex, Gemini CLI, Gemini CLI
+
+## How It Works
+
+### 1. ICM Folders — Numbered Sequencing
+
+Five numbered folders carry the agent workflow in order:
+
+| Folder | Stage | Purpose |
+|--------|-------|---------|
+| `icm/01-problem/` | Problem | Goal, constraints, starting point |
+| `icm/02-planning/` | Planning | Approach, steps, trade-offs |
+| `icm/03-implementation/` | Implementation | Code structure, function organization |
+| `icm/04-testing/` | Testing | Test strategy, test files |
+| `icm/05-reflection/` | Reflection | What worked, improvements, lessons learned |
+
+Each folder contains a `CONTEXT.md` file that defines the role and context at that stage.
+
+### 2. Graphify Knowledge Graph — Auto-Persistent Memory
+
+- **Real Graphify**: If `graphifyy` is installed (`pip3 install graphifyy`), the system integrates with the real knowledge graph, indexing lessons and code structure.
+- **Local fallback**: If Graphify is unavailable, the system simulates the same behaviors using local files. All functionality works identically either way.
+- **Auto-lesson persistence**: After each ICM stage, agents automatically append timestamped lessons to `graphify-out/memory/LESSONS.md`. No manual `/graphify remember` command needed.
+- **Cross-session recall**: Lessons from previous sessions are recalled automatically when the agent starts.
+
+### 3. Auto-Cleanup — Stale Artifact Removal
+
+During normal operation (not just at install), the system automatically removes:
+
+- `__pycache__` directories
+- `*.pyc`, `*.pyo`, `*.bak` files
+- `.DS_Store` files
+- Empty directories (except `.git`)
+
+**Triggers**: Every 30s background poll loop; after `/icm-guide.sh` execution; on `make clean` (optional).
+
+### 4. Background Trigger Loop — Continuous Automatic Operation
+
+The core innovation: a background loop that starts on `./install.sh` and runs forever (or until the terminal closes). On each 30s cycle, it:
+
+1. **Auto-cleans** stale artifacts from the project
+2. **Auto-checks** for ICM stage completions and saves lessons
+
+The loop integrates with `real_integration.py` when Graphify is available, or uses local scripts (`auto_memory.py`, `auto_cleanup.py`) as fallback. The loop persists via PID file + `disown`.
+
+### 5. ICM Guide — Workflow Entry Point
+
+`./icm-guide.sh` (or `/icm-guide` in agent) is the normal workflow entry point. It:
+
+1. Auto-starts the background trigger if not already running
+2. Reads ICM folders in order, showing CONTEXT.md for each
+3. Auto-saves a lesson after each stage
+4. Auto-cleans stale artifacts
+5. No manual commands needed
+
+### 6. Agent Skills — SKILL.md Format
+
+The `SKILL.md` file documents an agent skill that any coding agent can read. It describes:
+
+- How to read ICM folders and CONTEXT.md
+- How to query the Graphify knowledge graph
+- How auto-memory and auto-cleanup work
+- Trigger points for automatic behavior
+
+Compatible with: Claude Code, Codex, Gemini CLI, Gemini CLI.
+
+## Quick Start
+
+```bash
+# 1. Clone the repo
+git clone https://github.com/your-username/icm-agent-memory.git
+cd icm-agent-memory
+
+# 2. Run one-command setup
+./install.sh
+
+# 3. Start your coding agent
+# The agent will:
+#   - Read ICM folders in order
+#   - Query Graphify graph for code structure
+#   - Auto-save lessons after each stage
+#   - Auto-clean stale artifacts every 30s
+```
+
+## Usage Modes
+
+### Normal Workflow (recommended)
+
+```bash
+/icm-guide
+```
+
+or
+
+```bash
+./icm-guide.sh
+```
+
+This runs the full workflow: reads ICM folders, auto-saves lessons, auto-cleans artifacts.
+
+### Manual Lesson Saving
+
+```bash
+# Append a lesson (auto-creates LESSONS.md if missing)
+python3 graphify/auto_memory.py "My lesson text" "01-problem"
+
+# With real Graphify integration (if graphifyy installed)
+python3 -c "import sys; sys.path.insert(0, '.'); from graphify.real_integration import save_lesson; save_lesson('My lesson text', '01-problem')"
+```
+
+### Manual Cleanup
+
+```bash
+# Auto-cleanup (also runs automatically every 30s)
+python3 graphify/auto_cleanup.py
+
+# With real Graphify cleanup (if graphifyy installed)
+python3 -c "import sys; sys.path.insert(0, '.'); from graphify.real_integration import remove_artifacts; remove_artifacts()"
+```
+
+### Background Loop Control
+
+```bash
+# Start the background trigger loop manually
+source $(pwd)/graphify/auto_trigger.sh
+
+# Check if running
+cat $HOME/.icm_agent_bg.pid
+
+# Kill the background loop
+kill $(cat $HOME/.icm_agent_bg.pid) 2>/dev/null; rm -f $HOME/.icm_agent_bg.pid
+```
+
+## How This Helps
+
+| Challenge | Solution | Benefit |
+|-----------|----------|---------|
+| Lessons lost between sessions | Auto-persistence to LESSONS.md | Recall context instantly next session |
+| Forgetting `make clean` / `/graphify remember` | Background loop runs automatically | No manual commands ever needed |
+| Code clutter from `*pycache__`, `.pyc`, `.DS_Store` | Auto-cleanup every 30s | Clean workspace always |
+| Graphify unavailable on target machine | Graceful local fallback | Same experience everywhere |
+| Agent can't find code structure | Graphify knowledge graph | Query graph instead of grepping files |
+| Manual trigger required | Auto-starts on install/icm-guide | Set once, forget it |
+
+## Optimal Use in Your System
+
+### For Individual Developers
+
+1. **Clone once, use everywhere**: Copy this repo to any machine. `./install.sh` configures everything.
+2. **Start your agent**: Claude Code, Gemini CLI, Codex, or Gemini CLI. The agent reads `SKILL.md` automatically.
+3. **Work normally**: Complete ICM stages (problem → planning → implementation → testing → reflection).
+4. **Lessons persist**: After each stage, lessons auto-save to `graphify-out/memory/LESSONS.md`.
+5. **Workspace stays clean**: Stale artifacts auto-remove on each 30s poll cycle.
+6. **Next session**: Recall all previous lessons automatically. Resume from where you left off.
+
+### For Teams / Multiple Agents
+
+1. **Single source of truth**: One repo, one Graphify knowledge graph, one LESSONS.md.
+2. **Onboard new agents**: Share the repo URL. Run `./install.sh`. Agent is configured instantly.
+3. **Cross-session continuity**: Any agent that reads this repo recovers previous lessons automatically.
+4. **Consistent ICM workflow**: All agents follow the same numbered folder sequence.
+5. **Real or local Graphify**: Team machines with `graphifyy` get real knowledge graph indexing. Machines without it get identical local simulation.
+
+### Recommended Daily Workflow
+
+```bash
+# Start session
+cd icm-agent-memory
+./install.sh    # ensures trigger loop is running
+
+# Agent: /icm-guide
+#   → Reads ICM folders in order
+#   → Shows CONTEXT.md for current step
+#   → Queries Graphify graph for code structure
+#   → After each stage: auto-saves lesson, auto-cleans artifacts
+
+# End session
+# Lessons are already saved. Artifacts are already cleaned.
+# Next session: just cd and start the agent.
+```
+
+## Repository Structure
+
+```
+icm-agent-memory/
+├── install.sh              # One-click setup, auto-starts background loop
+├── icm-guide.sh            # Workflow entry point, auto-starts trigger
+├── README.md              # This documentation
+├── SKILL.md              # Agent skill format
+├── Makefile              # Convenience targets
+├── graphify/
+│   ├── config.json        # Graphify configuration
+│   ├── auto_memory.py     # Auto-save lessons (local fallback)
+│   ├── auto_cleanup.py    # Auto-remove stale artifacts (local fallback)
+│   ├── real_integration.py # Real Graphify detection + fallback
+│   ├── auto_trigger.sh   # Background poll loop (30s interval)
+│   └── ingest.py          # Custom ICM context ingestion
+├── icm/
+│   ├── 01-problem/CONTEXT.md
+│   ├── 02-planning/CONTEXT.md
+│   ├── 03-implementation/CONTEXT.md
+│   ├── 04-testing/CONTEXT.md
+│   └── 05-reflection/CONTEXT.md
+└── graphify-out/
+    └── memory/
+        └── LESSONS.md      # Auto-persisted lessons (created on first save)
+```
+
+## License
+
+MIT License. See LICENSE file for details.

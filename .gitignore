@@ -1,0 +1,24 @@
+# Graphify output
+graphify-out/
+.graphify_learning.json
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environments
+.env/
+venv/
+.env.local/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# local state
+.freebuff/
+
+# Install scripts
+*.sh.e
