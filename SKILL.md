@@ -11,17 +11,48 @@ Agent skill that reads ICM folder structure and queries Graphify knowledge graph
 - **Auto-cleans**: Removes stale artifacts and temp files automatically
 - Provides `/icm-guide` slash command for coding agents
 
-## Compatible agents
+## Compatible agents (any harness)
 
-- Claude Code: reads SKILL.md, runs `/icm-guide`
-- Codex: reads SKILL.md format, same experience
-- Other agents: connect via MCP, read ICM + Graphify
-- Gemini CLI: reads SKILL.md, same experience
+This repo has no hard dependency on any one harness. Every harness can use the same shell commands:
+
+| Harness | Rule file it reads | Also available |
+|---------|--------------------|----------------|
+| Claude Code | `CLAUDE.md` | Skill copied to `~/.claude/skills/icm-guide/SKILL.md` by `install.sh` when `~/.claude` exists |
+| Cursor | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | Shell commands |
+| Codex | `AGENTS.md` | Shell commands |
+| Gemini CLI | `GEMINI.md` | Shell commands |
+| Any other harness | `AGENTS.md` | Shell commands via `./icm-memory.sh` |
+
+No MCP server, database, API key, or network access is needed.
+
+## Harness-neutral CLI
+
+`./icm-memory.sh` finds the repo root from its own path, so it works from any directory:
+
+```bash
+./icm-memory.sh recall                          # load earlier lessons
+./icm-memory.sh guide                           # full ICM workflow
+./icm-memory.sh remember "lesson text" 05-reflection
+./icm-memory.sh clean                           # stale artifact cleanup
+./icm-memory.sh status                          # show setup state
+./icm-memory.sh doctor                          # check guardrails
+./icm-memory.sh hook install                    # optional git post-commit cleanup
+```
+
+## Guardrails
+
+- **Plain files only**: `graphify-out/memory/LESSONS.md` and `icm/*/CONTEXT.md` are the source of truth.
+- **Safe cleanup**: `clean` removes only `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, and empty directories inside this repo. It skips `.git` and refuses to run on `/` or on the home directory.
+- **No clobber**: `hook install` refuses to overwrite a post-commit hook not managed by this repo.
+- **No global edits**: scripts never edit shell profiles. Only `install.sh` copies `SKILL.md` into `~/.claude/skills/icm-guide/` when `~/.claude` exists.
+- **No network or keys**: local fallback runs when `graphifyy` is missing.
+- **No false claims**: a lesson is saved or cleanup ran only if the command exits 0.
 
 ## Usage
 
 ```bash
-/icm-guide
+/icm-guide        # if your harness has slash commands
+./icm-memory.sh guide   # works with any harness
 ```
 
 Agent will:

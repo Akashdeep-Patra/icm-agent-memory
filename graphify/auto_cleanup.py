@@ -9,8 +9,23 @@ import sys
 from pathlib import Path
 
 
+def _is_safe_base(base_path):
+    """Guardrail: refuse unsafe cleanup roots (filesystem root or home directory)."""
+    base = Path(base_path).resolve()
+    if base == Path(base.anchor):
+        return False
+    try:
+        if base == Path.home().resolve():
+            return False
+    except RuntimeError:
+        pass
+    return base.is_dir()
+
+
 def auto_cleanup(base_path="."):
     """Remove stale artifacts automatically. Returns list of removed items."""
+    if not _is_safe_base(base_path):
+        raise ValueError(f"auto_cleanup: refusing unsafe cleanup path: {base_path}")
     base = Path(base_path).resolve()
     removed = []
 
@@ -61,7 +76,11 @@ def auto_cleanup(base_path="."):
 
 
 def main():
-    removed = auto_cleanup()
+    try:
+        removed = auto_cleanup()
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(1)
     if removed:
         print(f"Auto-cleanup removed {len(removed)} stale artifact(s):")
         for r in removed:

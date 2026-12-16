@@ -134,6 +134,40 @@ else
   echo "   Install graphifyy first: pip3 install graphifyy"
 fi
 
+echo ""
+echo "🧭 Configuring harness rule files..."
+# Harness rule files ship with the repo and are read automatically by each harness.
+for f in CLAUDE.md AGENTS.md GEMINI.md .cursor/rules/icm-agent-memory.mdc; do
+  if [ -f "$f" ]; then
+    echo "   present: $f"
+  else
+    echo "   missing: $f"
+  fi
+done
+if [ -d "$HOME/.claude" ]; then
+  mkdir -p "$HOME/.claude/skills/icm-guide"
+  if [ ! -f "$HOME/.claude/skills/icm-guide/SKILL.md" ]; then
+    cp SKILL.md "$HOME/.claude/skills/icm-guide/SKILL.md"
+    echo "   installed Claude skill: ~/.claude/skills/icm-guide/SKILL.md"
+  else
+    echo "   Claude skill already present: ~/.claude/skills/icm-guide/SKILL.md"
+  fi
+else
+  echo "   ~/.claude not found - skipped Claude skill copy (project CLAUDE.md still applies)"
+fi
+detected=""
+for d in .claude .cursor .codex .gemini; do
+  [ -d "$d" ] && detected="$detected ${d#.}"
+done
+for c in claude cursor codex gemini; do
+  command -v "$c" >/dev/null 2>&1 && detected="$detected ${c}-cli"
+done
+if [ -n "$detected" ]; then
+  echo "   detected harness hints:$detected"
+else
+  echo "   no harness detected - AGENTS.md and ./icm-memory.sh work with any harness"
+fi
+
 echo "✅ ALL SETUP COMPLETE!"
 echo ""
 echo "📁 ICM folders ready (numbered sequence):"
@@ -147,8 +181,9 @@ echo "🧠 Graphify memory setup done"
 echo "   Auto-memory: lessons saved automatically after each stage"
 echo "   Auto-cleanup: stale artifacts removed on install"
 echo ""
-echo "🤖 Agent skills installed (Claude, Codex, Gemini CLI)"
-echo "   Start your coding agent and it will guide you"
+echo "🤖 Harness rule files ready (Claude Code, Cursor, Codex, Gemini CLI, any harness)"
+echo "   Start your agent and it will read its rule file (CLAUDE.md, AGENTS.md, GEMINI.md, Cursor rule)"
+echo "   Harness-neutral commands: ./icm-memory.sh status | doctor | recall | remember | clean | guide"
 echo ""
 echo "💡 Ongoing workflow:"
 echo "   1. Read ICM folders in order"

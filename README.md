@@ -4,7 +4,7 @@ A single GitHub repo that sets up reproducible AI agent memory with ICM folder s
 
 ## Problem it Solves
 
-AI coding agents (Claude Code, Codex, Gemini CLI) face two persistent challenges:
+AI coding agents (Claude Code, Cursor, Codex, Gemini CLI, or any harness) face two persistent challenges:
 
 1. **Lesson amnesia**: After each coding task, agents forget what they learned. Without manual `/graphify remember` commands, lessons are lost between sessions. Grepping code files is slow and imprecise.
 
@@ -31,7 +31,8 @@ cd icm-agent-memory
 - ✅ Sets up auto-memory: lessons saved to `graphify-out/memory/LESSONS.md` without manual command
 - ✅ Sets up auto-cleanup: stale artifacts removed by the background loop every 60s
 - ✅ Auto-starts background trigger loop (60s interval, optimized) for continuous operation
-- ✅ Installs agent skills format (SKILL.md) compatible with Claude Code, Codex, Gemini CLI
+- ✅ Ships harness rule files (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `.cursor/rules/icm-agent-memory.mdc`) and the harness-neutral CLI `./icm-memory.sh`
+- ✅ Copies `SKILL.md` to `~/.claude/skills/icm-guide/` when `~/.claude` exists (Claude Code)
 
 ## How It Works
 
@@ -95,7 +96,40 @@ The `SKILL.md` file documents an agent skill that any coding agent can read. It 
 - How auto-memory and auto-cleanup work
 - Trigger points for automatic behavior
 
-Compatible with: Claude Code, Codex, Gemini CLI.
+## Works With Any Agent Harness
+
+The system does not depend on one harness. It uses plain files, shell commands, and Python. Any harness that can read a rule file or run a shell command can use it.
+
+| Harness | What it reads automatically | Notes |
+|---------|-----------------------------|-------|
+| Claude Code | `CLAUDE.md`, `~/.claude/skills/icm-guide/SKILL.md` | `install.sh` copies the skill when `~/.claude` exists |
+| Cursor | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | Repo-level rule; applies to every session |
+| Codex | `AGENTS.md` | Universal rule file |
+| Gemini CLI | `GEMINI.md` | Points to `AGENTS.md` |
+| Any other harness | `AGENTS.md` or the commands below | No MCP server, database, or API key needed |
+
+### Harness-neutral CLI
+
+`./icm-memory.sh` finds the repo root from its own path, so it works from any directory:
+
+```bash
+./icm-memory.sh recall                           # load earlier lessons
+./icm-memory.sh guide                            # full ICM workflow
+./icm-memory.sh remember "lesson text" 05-reflection
+./icm-memory.sh clean                            # stale artifact cleanup
+./icm-memory.sh status                           # show setup state
+./icm-memory.sh doctor                           # check guardrails
+./icm-memory.sh hook install                     # optional git post-commit cleanup
+```
+
+### Guardrails
+
+- **Plain files only**: `graphify-out/memory/LESSONS.md` and `icm/*/CONTEXT.md` are the source of truth.
+- **Safe cleanup**: removes only `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, and empty directories inside the repo. It skips `.git` and refuses to run on `/` or on the home directory.
+- **No clobber**: `hook install` refuses to overwrite a post-commit hook not managed by this repo.
+- **No global edits**: scripts never edit shell profiles. Only `install.sh` copies `SKILL.md` into `~/.claude/skills/icm-guide/` when `~/.claude` exists.
+- **No network or keys**: the local fallback runs when `graphifyy` is missing.
+- **No false claims**: a lesson is saved or cleanup ran only if the command exits 0.
 
 ## Quick Start
 
@@ -107,8 +141,12 @@ cd icm-agent-memory
 # 2. Run one-command setup
 ./install.sh
 
-# 3. Start your coding agent
-# The agent will:
+# 3. Run a guardrail check and status
+./icm-memory.sh doctor
+./icm-memory.sh status
+
+# 4. Start your coding agent (Claude Code, Cursor, Codex, Gemini CLI, or any harness)
+# The agent reads its rule file (CLAUDE.md, AGENTS.md, GEMINI.md, or the Cursor rule). It will:
 #   - Read ICM folders in order
 #   - Query Graphify graph for code structure
 #   - Auto-save lessons after each stage
@@ -118,6 +156,12 @@ cd icm-agent-memory
 ## Usage Modes
 
 ### Normal Workflow (recommended)
+
+```bash
+./icm-memory.sh guide
+```
+
+or, if your harness has slash commands:
 
 ```bash
 /icm-guide
@@ -192,7 +236,7 @@ chmod +x .git/hooks/post-commit
 ### For Individual Developers
 
 1. **Clone once, use everywhere**: Copy this repo to any machine. `./install.sh` configures everything.
-2. **Start your agent**: Claude Code, Codex, or Gemini CLI. The agent reads `SKILL.md` automatically.
+2. **Start your agent**: Claude Code, Cursor, Codex, Gemini CLI, or any harness. The agent reads its rule file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, or `.cursor/rules/icm-agent-memory.mdc`).
 3. **Work normally**: Complete ICM stages (problem → planning → implementation → testing → reflection).
 4. **Lessons persist**: After each stage, lessons auto-save to `graphify-out/memory/LESSONS.md` (deduplication enabled).
 5. **Workspace stays clean**: Stale artifacts auto-remove on each 60s poll cycle (optimized for resource usage).
@@ -255,6 +299,14 @@ icm-agent-memory/
 ├── workflow.sh             # Demo: shows auto-memory + auto-cleanup in action
 ├── README.md              # This documentation
 ├── SKILL.md              # Agent skill format
+├── icm-memory.sh          # Harness-neutral CLI (guide, remember, recall, clean, status, doctor, hook)
+├── AGENTS.md              # Rule file for any harness (Codex, Cursor, others)
+├── CLAUDE.md              # Rule file for Claude Code
+├── GEMINI.md              # Rule file for Gemini CLI
+├── .cursor/rules/
+│   └── icm-agent-memory.mdc # Rule file for Cursor
+├── git-hooks/
+│   └── post-commit        # Optional hook template
 ├── Makefile              # Convenience targets (help, setup, clean, icm)
 ├── graphify/
 │   ├── config.json        # Graphify configuration
