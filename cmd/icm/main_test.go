@@ -104,6 +104,7 @@ func TestRunDispatchesEachCommand(t *testing.T) {
 
 func TestRunDetectUsesInjectedProcessInfo(t *testing.T) {
 	te := newTestEnv(t)
+	te.app.goos = "linux"
 	te.app.getppid = func() int { return 42 }
 	te.app.runOutput = func(name string, args ...string) ([]byte, error) {
 		if name == "ps" && strings.Contains(strings.Join(args, " "), "comm=") {

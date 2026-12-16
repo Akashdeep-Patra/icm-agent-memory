@@ -49,6 +49,7 @@ func TestDetectFromEnv(t *testing.T) {
 
 func TestDetectProcessHintPosix(t *testing.T) {
 	te := newTestEnv(t)
+	te.app.goos = "linux"
 	te.app.getppid = func() int { return 200 }
 	te.app.runOutput = func(name string, args ...string) ([]byte, error) {
 		require.Equal(t, "ps", name)
@@ -81,6 +82,7 @@ func TestDetectProcessHintWindows(t *testing.T) {
 func TestDetectProcessHintNoMatchAndStops(t *testing.T) {
 	t.Run("stops on cycle", func(t *testing.T) {
 		te := newTestEnv(t)
+		te.app.goos = "linux"
 		te.app.getppid = func() int { return 50 }
 		te.app.runOutput = func(name string, args ...string) ([]byte, error) {
 			if strings.Contains(strings.Join(args, " "), "comm=") {
@@ -93,6 +95,7 @@ func TestDetectProcessHintNoMatchAndStops(t *testing.T) {
 
 	t.Run("stops at init", func(t *testing.T) {
 		te := newTestEnv(t)
+		te.app.goos = "linux"
 		te.app.getppid = func() int { return 50 }
 		te.app.runOutput = func(name string, args ...string) ([]byte, error) {
 			if strings.Contains(strings.Join(args, " "), "comm=") {
@@ -105,6 +108,7 @@ func TestDetectProcessHintNoMatchAndStops(t *testing.T) {
 
 	t.Run("only walks five parents", func(t *testing.T) {
 		te := newTestEnv(t)
+		te.app.goos = "linux"
 		te.app.getppid = func() int { return 10 }
 		te.app.runOutput = func(name string, args ...string) ([]byte, error) {
 			joined := strings.Join(args, " ")
@@ -126,6 +130,7 @@ func TestDetectProcessHintNoMatchAndStops(t *testing.T) {
 
 	t.Run("output errors are ignored", func(t *testing.T) {
 		te := newTestEnv(t)
+		te.app.goos = "linux"
 		te.app.getppid = func() int { return 50 }
 		te.app.runOutput = func(name string, args ...string) ([]byte, error) {
 			return nil, os.ErrPermission
@@ -189,6 +194,7 @@ func TestProcessNameAndParentPID(t *testing.T) {
 func TestDetectHarnessRuntime(t *testing.T) {
 	t.Run("env wins over process", func(t *testing.T) {
 		te := newTestEnv(t)
+		te.app.goos = "linux"
 		te.env["CLAUDECODE"] = "1"
 		te.app.getppid = func() int { return 50 }
 		te.app.runOutput = func(name string, args ...string) ([]byte, error) {
@@ -202,6 +208,7 @@ func TestDetectHarnessRuntime(t *testing.T) {
 
 	t.Run("process hint when env empty", func(t *testing.T) {
 		te := newTestEnv(t)
+		te.app.goos = "linux"
 		te.app.getppid = func() int { return 50 }
 		te.app.runOutput = func(name string, args ...string) ([]byte, error) {
 			if strings.Contains(strings.Join(args, " "), "comm=") {
