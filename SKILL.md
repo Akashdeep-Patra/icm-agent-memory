@@ -15,7 +15,7 @@ Agent skill that reads ICM folder structure and queries Graphify knowledge graph
 
 - Claude Code: reads SKILL.md, runs `/icm-guide`
 - Codex: reads SKILL.md format, same experience
-- Gemini CLI: connects via MCP, reads ICM + Graphify
+- Other agents: connect via MCP, read ICM + Graphify
 - Gemini CLI: reads SKILL.md, same experience
 
 ## Usage

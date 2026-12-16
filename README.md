@@ -4,7 +4,7 @@ A single GitHub repo that sets up reproducible AI agent memory with ICM folder s
 
 ## Problem it Solves
 
-AI coding agents (Claude Code, Gemini CLI, Codex, Gemini CLI) face two persistent challenges:
+AI coding agents (Claude Code, Codex, Gemini CLI) face two persistent challenges:
 
 1. **Lesson amnesia**: After each coding task, agents forget what they learned. Without manual `/graphify remember` commands, lessons are lost between sessions. Grepping code files is slow and imprecise.
 
@@ -31,7 +31,7 @@ cd icm-agent-memory
 - ✅ Sets up auto-memory: lessons saved to `graphify-out/memory/LESSONS.md` without manual command
 - ✅ Sets up auto-cleanup: stale artifacts removed on each shell prompt
 - ✅ Auto-starts background trigger loop (60s interval, optimized) for continuous operation
-- ✅ Installs agent skills format (SKILL.md) compatible with Claude Code, Codex, Gemini CLI, Gemini CLI
+- ✅ Installs agent skills format (SKILL.md) compatible with Claude Code, Codex, Gemini CLI
 
 ## How It Works
 
@@ -95,7 +95,7 @@ The `SKILL.md` file documents an agent skill that any coding agent can read. It 
 - How auto-memory and auto-cleanup work
 - Trigger points for automatic behavior
 
-Compatible with: Claude Code, Codex, Gemini CLI, Gemini CLI.
+Compatible with: Claude Code, Codex, Gemini CLI.
 
 ## Quick Start
 
@@ -180,7 +180,7 @@ kill $(cat $HOME/.icm_agent_bg.pid) 2>/dev/null; rm -f $HOME/.icm_agent_bg.pid
 ### For Individual Developers
 
 1. **Clone once, use everywhere**: Copy this repo to any machine. `./install.sh` configures everything.
-2. **Start your agent**: Claude Code, Gemini CLI, Codex, or Gemini CLI. The agent reads `SKILL.md` automatically.
+2. **Start your agent**: Claude Code, Codex, or Gemini CLI. The agent reads `SKILL.md` automatically.
 3. **Work normally**: Complete ICM stages (problem → planning → implementation → testing → reflection).
 4. **Lessons persist**: After each stage, lessons auto-save to `graphify-out/memory/LESSONS.md` (deduplication enabled).
 5. **Workspace stays clean**: Stale artifacts auto-remove on each 60s poll cycle (optimized for resource usage).
