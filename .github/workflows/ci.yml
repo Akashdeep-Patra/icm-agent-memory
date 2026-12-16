@@ -12,19 +12,44 @@ permissions:
 
 jobs:
   test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Check formatting
+        shell: bash
+        run: test -z "$(gofmt -l cmd embed.go)"
+      - name: Vet
+        run: go vet ./...
+      - name: Test with coverage
+        shell: bash
+        run: go test -coverprofile=coverage.out -covermode=atomic ./...
+      - name: Upload coverage
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.out
+
+  race:
+    name: race detector
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: Check formatting
-        run: |
-          test -z "$(gofmt -l cmd embed.go)"
-      - name: Vet
-        run: go vet ./...
-      - name: Test
-        run: go test ./...
+          cache: true
+      - name: Test with race detector
+        run: go test -race ./...
 
   build:
     needs: test
@@ -56,6 +81,7 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: true
       - name: Build binary
         env:
           GOOS: ${{ matrix.goos }}

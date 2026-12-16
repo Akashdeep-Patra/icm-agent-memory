@@ -23,6 +23,7 @@ Thumbs.db
 # Go build outputs
 /bin/
 /dist/
+/coverage.out
 
 # Install scripts
 *.sh.e

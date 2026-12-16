@@ -9,8 +9,8 @@ import (
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "0.0.0-dev"
 
-func usage() {
-	fmt.Print(`icm - self-contained agent memory (ICM folders + lessons + cleanup)
+func (a *app) usage() {
+	fmt.Fprint(a.stdout, `icm - self-contained agent memory (ICM folders + lessons + cleanup)
 
 Usage: icm <command> [args]
 
@@ -37,53 +37,57 @@ func main() {
 }
 
 func run(args []string) int {
+	return newApp().run(args)
+}
+
+func (a *app) run(args []string) int {
 	if len(args) == 0 {
-		usage()
+		a.usage()
 		return 0
 	}
 	cmd := args[0]
 	rest := args[1:]
 
-	cwd, err := os.Getwd()
+	cwd, err := a.getwd()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}
-	root := resolveRoot(cwd)
+	root := a.resolveRoot(cwd)
 
 	switch cmd {
 	case "help", "-h", "--help":
-		usage()
+		a.usage()
 		return 0
 	case "version", "--version":
-		fmt.Printf("icm %s\n", version)
+		fmt.Fprintf(a.stdout, "icm %s\n", version)
 		return 0
 	case "init":
-		return cmdInit(cwd, rest)
+		return a.cmdInit(cwd, rest)
 	case "guide":
-		return cmdGuide(root)
+		return a.cmdGuide(root)
 	case "remember":
-		return cmdRemember(root, rest)
+		return a.cmdRemember(root, rest)
 	case "recall":
-		return cmdRecall(root)
+		return a.cmdRecall(root)
 	case "clean":
-		return cmdClean(root)
+		return a.cmdClean(root)
 	case "status":
-		return cmdStatus(root)
+		return a.cmdStatus(root)
 	case "doctor":
-		return cmdDoctor(root)
+		return a.cmdDoctor(root)
 	case "detect":
-		fmt.Println(detectHarnessRuntime())
+		fmt.Fprintln(a.stdout, a.detectHarnessRuntime())
 		return 0
 	case "session":
-		return cmdSession(root)
+		return a.cmdSession(root)
 	case "connect":
-		return cmdConnect(root, rest, false)
+		return a.cmdConnect(root, rest, false)
 	case "hook":
-		return cmdHook(root, rest)
+		return a.cmdHook(root, rest)
 	default:
-		fmt.Fprintf(os.Stderr, "error: unknown command: %s\n", cmd)
-		usage()
+		fmt.Fprintf(a.stderr, "error: unknown command: %s\n", cmd)
+		a.usage()
 		return 2
 	}
 }
@@ -91,9 +95,13 @@ func run(args []string) int {
 // resolveRoot walks up from start to find the directory that holds the icm/
 // folder. If none is found, it returns start.
 func resolveRoot(start string) string {
+	return resolveRootFS(osFS{}, start)
+}
+
+func resolveRootFS(fs fileSystem, start string) string {
 	dir := start
 	for {
-		if info, err := os.Stat(filepath.Join(dir, "icm")); err == nil && info.IsDir() {
+		if info, err := fs.Stat(filepath.Join(dir, "icm")); err == nil && info.IsDir() {
 			return dir
 		}
 		parent := filepath.Dir(dir)
@@ -102,4 +110,8 @@ func resolveRoot(start string) string {
 		}
 		dir = parent
 	}
+}
+
+func (a *app) resolveRoot(start string) string {
+	return resolveRootFS(a.fs, start)
 }

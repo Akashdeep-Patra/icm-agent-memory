@@ -7,11 +7,12 @@ This repo uses two GitHub Actions workflows: CI on `main` and the release pipeli
 `.github/workflows/ci.yml` runs on every push to `main`, every pull request to `main`, and manual dispatch.
 
 It runs:
-- `gofmt` check
-- `go vet ./...`
-- `go test ./...`
+- On Ubuntu, macOS, and Windows: `gofmt` check, `go vet ./...`, and `go test -coverprofile=coverage.out ./...` (the Ubuntu run uploads the coverage file)
+- A separate Ubuntu job runs `go test -race ./...`
 - Cross-compiles all 6 binaries (`darwin`/`linux`/`windows` on `amd64` and `arm64`)
 - Uploads the binaries as build artifacts (no release is published)
+
+See [TESTING.md](TESTING.md) for the test layers and how to run tests locally.
 
 ## Cut a release branch
 
@@ -27,7 +28,7 @@ It runs:
    ```
 3. The release workflow (`.github/workflows/release.yml`) starts on the branch push. It:
    - Validates the version in the branch name (`release/v1.2.3` -> `v1.2.3`)
-   - Runs `go vet` and `go test`
+   - Runs `go vet` and the full `go test ./...` suite (unit, integration, and fuzz seeds)
    - Builds all 6 binaries with the version stamped into `icm version`
    - Creates the `v1.2.3` git tag if it does not exist
    - Creates the GitHub Release `v1.2.3` with all binaries and `SHA256SUMS`
@@ -54,7 +55,7 @@ If you re-run a release for a tag that already has a release, the binaries and c
   ```bash
   make release VERSION=1.2.3
   ```
-- Without a version, local builds print `icm 0.0.0-dev`.
+- A direct `go build ./cmd/icm` without ldflags prints `icm 0.0.0-dev`.
 
 ## Release artifacts
 

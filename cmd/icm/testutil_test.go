@@ -1,0 +1,162 @@
+package main
+
+import (
+	"bytes"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+	"time"
+
+	"github.com/spf13/afero"
+	"github.com/stretchr/testify/require"
+)
+
+// fileInfoDirEntry adapts os.FileInfo to fs.DirEntry for the afero adapter.
+type fileInfoDirEntry struct{ os.FileInfo }
+
+func (e fileInfoDirEntry) Type() fs.FileMode          { return e.Mode().Type() }
+func (e fileInfoDirEntry) Info() (fs.FileInfo, error) { return e.FileInfo, nil }
+
+// aferoFS adapts afero.Fs to the CLI's fileSystem interface.
+type aferoFS struct{ fs afero.Fs }
+
+func (a aferoFS) Stat(name string) (os.FileInfo, error)        { return a.fs.Stat(name) }
+func (a aferoFS) MkdirAll(path string, perm os.FileMode) error { return a.fs.MkdirAll(path, perm) }
+func (a aferoFS) ReadFile(name string) ([]byte, error)         { return afero.ReadFile(a.fs, name) }
+func (a aferoFS) WriteFile(name string, data []byte, perm os.FileMode) error {
+	return afero.WriteFile(a.fs, name, data, perm)
+}
+func (a aferoFS) Remove(name string) error    { return a.fs.Remove(name) }
+func (a aferoFS) RemoveAll(path string) error { return a.fs.RemoveAll(path) }
+func (a aferoFS) ReadDir(name string) ([]fs.DirEntry, error) {
+	infos, err := afero.ReadDir(a.fs, name)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]fs.DirEntry, len(infos))
+	for i, info := range infos {
+		entries[i] = fileInfoDirEntry{info}
+	}
+	return entries, nil
+}
+func (a aferoFS) WalkDir(root string, fn fs.WalkDirFunc) error {
+	return afero.Walk(a.fs, root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return fn(path, nil, err)
+		}
+		return fn(path, fileInfoDirEntry{info}, nil)
+	})
+}
+
+type recordedCommand struct {
+	name string
+	args []string
+}
+
+type testEnv struct {
+	t        *testing.T
+	app      *app
+	stdout   *bytes.Buffer
+	stderr   *bytes.Buffer
+	root     string
+	home     string
+	env      map[string]string
+	commands []recordedCommand
+}
+
+type testEnvOption func(*testEnv)
+
+// newTestEnv builds an app backed by an in-memory filesystem and deterministic
+// time, environment, home directory, and command output.
+func newTestEnv(t *testing.T, opts ...testEnvOption) *testEnv {
+	t.Helper()
+	base := t.TempDir()
+	te := &testEnv{
+		t:      t,
+		root:   filepath.Join(base, "repo"),
+		home:   filepath.Join(base, "home"),
+		env:    map[string]string{"ICM_SKIP_GRAPHIFY": "1"},
+		stdout: &bytes.Buffer{},
+		stderr: &bytes.Buffer{},
+	}
+	te.app = &app{
+		fs:       aferoFS{afero.NewMemMapFs()},
+		getenv:   func(k string) string { return te.env[k] },
+		lookPath: func(string) (string, error) { return "", os.ErrNotExist },
+		runCmd: func(name string, args ...string) error {
+			te.commands = append(te.commands, recordedCommand{name, append([]string(nil), args...)})
+			return nil
+		},
+		runOutput: func(name string, args ...string) ([]byte, error) {
+			te.commands = append(te.commands, recordedCommand{name, append([]string(nil), args...)})
+			return nil, os.ErrNotExist
+		},
+		homeDir: func() (string, error) { return te.home, nil },
+		now:     func() time.Time { return time.Date(2026, 12, 16, 10, 30, 0, 0, time.UTC) },
+		getwd:   func() (string, error) { return te.root, nil },
+		getppid: func() int { return 1 },
+		goos:    runtime.GOOS,
+		stdout:  te.stdout,
+		stderr:  te.stderr,
+	}
+	for _, opt := range opts {
+		opt(te)
+	}
+	return te
+}
+
+func (te *testEnv) path(rel string) string {
+	if filepath.IsAbs(rel) {
+		return filepath.Clean(rel)
+	}
+	return filepath.Join(te.root, filepath.FromSlash(rel))
+}
+
+func (te *testEnv) mkdir(rel string) {
+	te.t.Helper()
+	require.NoError(te.t, te.app.fs.MkdirAll(te.path(rel), 0o755))
+}
+
+func (te *testEnv) write(rel, content string) {
+	te.writeMode(rel, content, 0o644)
+}
+
+func (te *testEnv) writeMode(rel, content string, mode os.FileMode) {
+	te.t.Helper()
+	p := te.path(rel)
+	require.NoError(te.t, te.app.fs.MkdirAll(filepath.Dir(p), 0o755))
+	require.NoError(te.t, te.app.fs.WriteFile(p, []byte(content), mode))
+}
+
+func (te *testEnv) read(rel string) string {
+	te.t.Helper()
+	data, err := te.app.fs.ReadFile(te.path(rel))
+	require.NoError(te.t, err)
+	return string(data)
+}
+
+func (te *testEnv) exists(rel string) bool {
+	_, err := te.app.fs.Stat(te.path(rel))
+	return err == nil
+}
+
+func (te *testEnv) run(args ...string) int {
+	return te.app.run(args)
+}
+
+func (te *testEnv) clearOutput() {
+	te.stdout.Reset()
+	te.stderr.Reset()
+}
+
+func (te *testEnv) commandsNamed(name string) []recordedCommand {
+	var out []recordedCommand
+	for _, c := range te.commands {
+		if c.name == name {
+			out = append(out, c)
+		}
+	}
+	return out
+}

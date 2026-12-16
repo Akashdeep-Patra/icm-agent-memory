@@ -1,4 +1,4 @@
-.PHONY: build test vet release setup graphify icm remember clean help
+.PHONY: build test test-short test-cover vet release setup graphify icm remember clean help
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -6,8 +6,15 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 build: ## Build the self-contained icm binary for this OS
 	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/icm ./cmd/icm
 
-test: ## Run Go unit tests
-	go test ./...
+test: ## Run all unit and integration tests with the race detector
+	go test -race ./...
+
+test-short: ## Run unit tests only (skip integration tests)
+	go test -race -short ./...
+
+test-cover: ## Run all tests with coverage (writes coverage.out)
+	go test -race -coverprofile=coverage.out -covermode=atomic ./...
+	@go tool cover -func=coverage.out | tail -1
 
 vet: ## Run go vet
 	go vet ./...

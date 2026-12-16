@@ -11,6 +11,7 @@ Start here. Every document in this repo is linked from this README.
 | [README.md](README.md) | Overview, setup, workflow, benefits, and comparison (this file) |
 | [HARNESSES.md](HARNESSES.md) | Per-harness setup: Claude Code, Cursor, Codex, Gemini CLI, and any other harness |
 | [RELEASING.md](RELEASING.md) | Release pipeline: CI on main, release cut branches, tags, and artifacts |
+| [TESTING.md](TESTING.md) | Test layers, OS mocking with afero/testify, integration tests, and CI matrix |
 | [SKILL.md](SKILL.md) | Skill format, trigger points, real Graphify vs local fallback |
 | [AGENTS.md](AGENTS.md) | Rule file and guardrails any harness can read |
 | [CLAUDE.md](CLAUDE.md) | Rule file for Claude Code |
@@ -30,6 +31,7 @@ Start here. Every document in this repo is linked from this README.
 - [How It Works](#how-it-works)
 - [Works With Any Agent Harness](#works-with-any-agent-harness)
 - [Release Pipeline](#release-pipeline)
+- [Testing](#testing)
 - [Quick Start](#quick-start)
 - [Usage Modes](#usage-modes)
 - [How This Helps](#how-this-helps)
@@ -213,6 +215,17 @@ With the binary installed, run `icm <command>` (for example `icm init`, `icm ses
 
 Full steps, merge-back, and rollback are in [RELEASING.md](RELEASING.md).
 
+## Testing
+
+Tests use three layers: fast unit tests with mocked OS features, real-filesystem adapter tests, and integration tests that run the compiled binary in isolated temp repos with an empty `PATH` (no Python, bash, or git). `afero` provides an in-memory filesystem and `testify` provides assertions; both are test-only dependencies, so the release binary still has no third-party runtime dependencies.
+
+- `make test` — all unit and integration tests with the race detector
+- `make test-short` — unit tests only (skips integration tests)
+- `make test-cover` — race detector, `coverage.out`, and a coverage summary
+- CI runs the test suite on Ubuntu, macOS, and Windows, plus a separate race job and the cross-compile build.
+
+See [TESTING.md](TESTING.md) for the test layout, mocked OS features, fuzz test, and how to add tests.
+
 ## Quick Start
 
 ```bash
@@ -384,6 +397,7 @@ icm-agent-memory/
 ├── README.md              # This documentation
 ├── SKILL.md              # Agent skill format
 ├── RELEASING.md          # Release pipeline and release cut branch steps
+├── TESTING.md            # Test layers, mocking, integration tests, and CI matrix
 ├── icm-memory.sh          # Harness-neutral shell CLI (guide, remember, recall, clean, status, doctor, hook)
 ├── go.mod                 # Go module for the self-contained binary
 ├── embed.go               # Embeds rule files, docs, and ICM templates into the binary

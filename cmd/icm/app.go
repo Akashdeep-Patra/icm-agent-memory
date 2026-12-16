@@ -1,0 +1,75 @@
+package main
+
+import (
+	"io"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"time"
+)
+
+// fileSystem is the small set of filesystem operations the CLI needs.
+// Production uses osFS; tests can use an in-memory implementation.
+type fileSystem interface {
+	Stat(name string) (os.FileInfo, error)
+	MkdirAll(path string, perm os.FileMode) error
+	ReadFile(name string) ([]byte, error)
+	WriteFile(name string, data []byte, perm os.FileMode) error
+	Remove(name string) error
+	RemoveAll(path string) error
+	ReadDir(name string) ([]fs.DirEntry, error)
+	WalkDir(root string, fn fs.WalkDirFunc) error
+}
+
+type osFS struct{}
+
+func (osFS) Stat(name string) (os.FileInfo, error)        { return os.Stat(name) }
+func (osFS) MkdirAll(path string, perm os.FileMode) error { return os.MkdirAll(path, perm) }
+func (osFS) ReadFile(name string) ([]byte, error)         { return os.ReadFile(name) }
+func (osFS) WriteFile(name string, data []byte, perm os.FileMode) error {
+	return os.WriteFile(name, data, perm)
+}
+func (osFS) Remove(name string) error                     { return os.Remove(name) }
+func (osFS) RemoveAll(path string) error                  { return os.RemoveAll(path) }
+func (osFS) ReadDir(name string) ([]fs.DirEntry, error)   { return os.ReadDir(name) }
+func (osFS) WalkDir(root string, fn fs.WalkDirFunc) error { return filepath.WalkDir(root, fn) }
+
+// app holds the OS dependencies used by the CLI. Production code uses newApp;
+// tests replace fields with fakes or an in-memory filesystem.
+type app struct {
+	fs        fileSystem
+	getenv    func(string) string
+	lookPath  func(string) (string, error)
+	runCmd    func(name string, args ...string) error
+	runOutput func(name string, args ...string) ([]byte, error)
+	homeDir   func() (string, error)
+	now       func() time.Time
+	getwd     func() (string, error)
+	getppid   func() int
+	goos      string
+	stdout    io.Writer
+	stderr    io.Writer
+}
+
+func newApp() *app {
+	return &app{
+		fs:       osFS{},
+		getenv:   os.Getenv,
+		lookPath: exec.LookPath,
+		runCmd: func(name string, args ...string) error {
+			return exec.Command(name, args...).Run()
+		},
+		runOutput: func(name string, args ...string) ([]byte, error) {
+			return exec.Command(name, args...).Output()
+		},
+		homeDir: os.UserHomeDir,
+		now:     time.Now,
+		getwd:   os.Getwd,
+		getppid: os.Getppid,
+		goos:    runtime.GOOS,
+		stdout:  os.Stdout,
+		stderr:  os.Stderr,
+	}
+}

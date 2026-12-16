@@ -1,0 +1,68 @@
+# Testing icm-agent-memory
+
+The repo uses a layered Go test setup: fast unit tests with mocked OS features, real-filesystem adapter tests, and end-to-end tests against the compiled binary.
+
+## Run the tests
+
+```bash
+make test          # go test -race ./...  (unit + integration)
+make test-short    # go test -race -short ./...  (unit tests only)
+make test-cover    # race + coverage.out + summary line
+make vet           # go vet ./...
+```
+
+Focused commands:
+
+```bash
+go test -run TestIntegration ./cmd/icm
+go test -run TestCleanRoot ./cmd/icm
+go test -fuzz=FuzzSaveLesson -fuzztime=10s ./cmd/icm
+```
+
+## Test layers
+
+| Layer | Files | What it covers |
+|-------|-------|----------------|
+| Unit tests | `cmd/icm/*_test.go` | Command logic, guardrails, detection, lesson persistence, cleanup, hooks, doctor |
+| OS adapter | `TestCleanRootWithOSFS`, `TestHookFileIsExecutableOnOSFS` | Real temp directories, symlinks, executable bits |
+| Integration | `cmd/icm/integration_test.go` | Compiled binary run in temp repos with an isolated environment |
+| Fuzz | `FuzzSaveLesson` | Newline/stage injection, line cap, and empty input handling |
+| Embedded assets | `TestEmbeddedAssetsPresent` | Every required template, doc, and rule file is embedded and non-empty |
+
+## Mocking OS features
+
+The production CLI uses a small `app` struct (`cmd/icm/app.go`) with injectable fields for every OS dependency:
+
+- `fs` - `fileSystem` interface; production uses `osFS`, tests use an `afero` in-memory filesystem
+- `getenv` - environment lookups
+- `lookPath` - tool discovery for `graphify`
+- `runCmd` / `runOutput` - command execution and `ps`/`tasklist` process inspection
+- `homeDir`, `now`, `getwd`, `getppid`, `goos` - user home, clock, working directory, parent PID, and OS name
+- `stdout` / `stderr` - captured output buffers
+
+The binary itself has no third-party runtime dependencies. `afero` and `testify` are test-only dependencies.
+
+`newTestEnv` (`cmd/icm/testutil_test.go`) creates a fake app with a memory filesystem, fixed clock (`2026-12-16 10:30:00`), temp root and home paths, recorded commands, and a default environment with `ICM_SKIP_GRAPHIFY=1`.
+
+## Integration tests
+
+`TestMain` builds the real binary once with `go build` and a stamped version (`-X main.version=integration-test`). Each integration test runs that binary with:
+
+- a temp repo as the working directory
+- `HOME` and `USERPROFILE` set to a temp home
+- `PATH` set to an empty directory (no Python, bash, git, or other tools)
+- `ICM_SKIP_GRAPHIFY` left unset so the Graphify fallback path is tested
+
+Covered end-to-end: `version`, `init` with auto-detect, `doctor`, `detect`, `session`, `remember`, `recall`, `status`, `guide`, `clean`, `hook install|uninstall` (including foreign-hook protection), subfolder root resolution, home-directory cleanup guardrail, and `connect` with Claude skill copy.
+
+Integration tests skip automatically under `go test -short`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on pushes and pull requests to `main`:
+
+- **test matrix**: `ubuntu-latest`, `macos-latest`, `windows-latest` run `gofmt` check, `go vet`, and `go test -coverprofile=coverage.out ./...`; Ubuntu uploads `coverage.out` as an artifact
+- **race**: `ubuntu-latest` runs `go test -race ./...`
+- **build**: cross-compiles the 6 release binaries after tests pass
+
+The release workflow also runs the full test suite before building release binaries.

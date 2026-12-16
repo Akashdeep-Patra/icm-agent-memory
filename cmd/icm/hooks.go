@@ -2,8 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -13,76 +11,74 @@ const hookMarker = "# icm-agent-memory post-commit cleanup"
 const hookBody = "#!/bin/sh\n" + hookMarker + "\n" +
 	"(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || python3 graphify/auto_cleanup.py >/dev/null 2>&1 || true\n"
 
-func cmdHook(root string, args []string) int {
+func (a *app) cmdHook(root string, args []string) int {
 	hookFile := filepath.Join(root, ".git", "hooks", "post-commit")
+	gitDir := filepath.Join(root, ".git")
 	sub := ""
 	if len(args) > 0 {
 		sub = args[0]
 	}
 	// Allow overriding the .git dir for tests.
-	if override := os.Getenv("ICM_GIT_DIR"); override != "" {
+	if override := a.getenv("ICM_GIT_DIR"); override != "" {
+		gitDir = override
 		hookFile = filepath.Join(override, "hooks", "post-commit")
 	}
 
 	switch sub {
 	case "install":
-		gitDir := filepath.Join(root, ".git")
-		if override := os.Getenv("ICM_GIT_DIR"); override != "" {
-			gitDir = override
-		}
-		if st, err := os.Stat(gitDir); err != nil || !st.IsDir() {
-			fmt.Fprintf(os.Stderr, "error: %s is not a git repository\n", root)
+		if st, err := a.fs.Stat(gitDir); err != nil || !st.IsDir() {
+			fmt.Fprintf(a.stderr, "error: %s is not a git repository\n", root)
 			return 1
 		}
-		if existing, err := os.ReadFile(hookFile); err == nil {
+		if existing, err := a.fs.ReadFile(hookFile); err == nil {
 			if !strings.Contains(string(existing), hookMarker) {
-				fmt.Fprintf(os.Stderr, "error: %s already exists and is not managed by icm. Refusing to overwrite it.\n", hookFile)
-				fmt.Fprintln(os.Stderr, "       Add this line to it manually: icm clean >/dev/null 2>&1 || true")
+				fmt.Fprintf(a.stderr, "error: %s already exists and is not managed by icm. Refusing to overwrite it.\n", hookFile)
+				fmt.Fprintln(a.stderr, "       Add this line to it manually: icm clean >/dev/null 2>&1 || true")
 				return 1
 			}
 		}
-		if err := os.MkdirAll(filepath.Dir(hookFile), 0o755); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+		if err := a.fs.MkdirAll(filepath.Dir(hookFile), 0o755); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		if err := os.WriteFile(hookFile, []byte(hookBody), 0o755); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+		if err := a.fs.WriteFile(hookFile, []byte(hookBody), 0o755); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		fmt.Printf("installed: %s\n", hookFile)
+		fmt.Fprintf(a.stdout, "installed: %s\n", hookFile)
 		return 0
 	case "uninstall":
-		existing, err := os.ReadFile(hookFile)
+		existing, err := a.fs.ReadFile(hookFile)
 		if err == nil && strings.Contains(string(existing), hookMarker) {
-			if err := os.Remove(hookFile); err != nil {
-				fmt.Fprintln(os.Stderr, "error:", err)
+			if err := a.fs.Remove(hookFile); err != nil {
+				fmt.Fprintln(a.stderr, "error:", err)
 				return 1
 			}
-			fmt.Printf("removed: %s\n", hookFile)
+			fmt.Fprintf(a.stdout, "removed: %s\n", hookFile)
 			return 0
 		}
-		fmt.Println("nothing to remove: no icm-agent-memory hook found")
+		fmt.Fprintln(a.stdout, "nothing to remove: no icm-agent-memory hook found")
 		return 0
 	default:
-		fmt.Fprintln(os.Stderr, "usage: icm hook install|uninstall")
+		fmt.Fprintln(a.stderr, "usage: icm hook install|uninstall")
 		return 2
 	}
 }
 
-func cmdDoctor(root string) int {
+func (a *app) cmdDoctor(root string) int {
 	failed := false
 	ok := func(label string, pass bool) {
 		if pass {
-			fmt.Println("ok   -", label)
+			fmt.Fprintln(a.stdout, "ok   -", label)
 		} else {
-			fmt.Println("FAIL -", label)
+			fmt.Fprintln(a.stdout, "FAIL -", label)
 			failed = true
 		}
 	}
 
 	icmOK := true
 	for _, f := range icmFolders {
-		if _, err := os.Stat(filepath.Join(root, "icm", f.name, "CONTEXT.md")); err != nil {
+		if _, err := a.fs.Stat(filepath.Join(root, "icm", f.name, "CONTEXT.md")); err != nil {
 			icmOK = false
 		}
 	}
@@ -90,27 +86,27 @@ func cmdDoctor(root string) int {
 
 	filesOK := true
 	for _, rel := range []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md", cursorRulePath} {
-		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
+		if _, err := a.fs.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
 			filesOK = false
 		}
 	}
 	ok("harness rule files exist", filesOK)
-	ok("cleanup refuses unsafe base path", !isSafeBase("/") && !isSafeBase(string(filepath.Separator)))
-	if home, err := os.UserHomeDir(); err == nil {
-		ok("cleanup refuses home directory", !isSafeBase(home))
+	ok("cleanup refuses unsafe base path", !a.isSafeBase("/") && !a.isSafeBase(string(filepath.Separator)))
+	if home, err := a.homeDir(); err == nil {
+		ok("cleanup refuses home directory", !a.isSafeBase(home))
 	}
-	ok("harness detection runs", detectHarnessRuntime() != "")
+	ok("harness detection runs", a.detectHarnessRuntime() != "")
 
-	if _, err := exec.LookPath("graphify"); err == nil {
-		fmt.Println("info - graphify: installed")
+	if _, err := a.lookPath("graphify"); err == nil {
+		fmt.Fprintln(a.stdout, "info - graphify: installed")
 	} else {
-		fmt.Println("info - graphify: not installed (local fallback is active)")
+		fmt.Fprintln(a.stdout, "info - graphify: not installed (local fallback is active)")
 	}
 
 	if failed {
-		fmt.Println("doctor: some checks failed")
+		fmt.Fprintln(a.stdout, "doctor: some checks failed")
 		return 1
 	}
-	fmt.Println("doctor: all checks passed")
+	fmt.Fprintln(a.stdout, "doctor: all checks passed")
 	return 0
 }

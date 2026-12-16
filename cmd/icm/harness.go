@@ -3,9 +3,7 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	icmassets "github.com/Akashdeep-Patra/icm-agent-memory"
@@ -32,17 +30,17 @@ func detectFromEnv(getenv func(string) string) string {
 	return ""
 }
 
-func detectProcessHint() string {
-	pid := os.Getppid()
+func (a *app) detectProcessHint() string {
+	pid := a.getppid()
 	for i := 0; i < 5 && pid > 1; i++ {
-		name := processName(pid)
+		name := a.processName(pid)
 		lower := strings.ToLower(name)
 		for _, h := range []string{"claude", "cursor", "codex", "gemini"} {
 			if strings.Contains(lower, h) {
 				return h
 			}
 		}
-		next := parentPID(pid)
+		next := a.parentPID(pid)
 		if next <= 1 || next == pid {
 			break
 		}
@@ -51,9 +49,9 @@ func detectProcessHint() string {
 	return ""
 }
 
-func processName(pid int) string {
-	if runtime.GOOS == "windows" {
-		out, err := exec.Command("tasklist", "/FI", fmt.Sprintf("PID eq %d", pid), "/FO", "CSV", "/NH").Output()
+func (a *app) processName(pid int) string {
+	if a.goos == "windows" {
+		out, err := a.runOutput("tasklist", "/FI", fmt.Sprintf("PID eq %d", pid), "/FO", "CSV", "/NH")
 		if err != nil {
 			return ""
 		}
@@ -67,18 +65,18 @@ func processName(pid int) string {
 		}
 		return ""
 	}
-	out, err := exec.Command("ps", "-o", "comm=", "-p", fmt.Sprintf("%d", pid)).Output()
+	out, err := a.runOutput("ps", "-o", "comm=", "-p", fmt.Sprintf("%d", pid))
 	if err != nil {
 		return ""
 	}
 	return strings.TrimSpace(string(out))
 }
 
-func parentPID(pid int) int {
-	if runtime.GOOS == "windows" {
+func (a *app) parentPID(pid int) int {
+	if a.goos == "windows" {
 		return 0
 	}
-	out, err := exec.Command("ps", "-o", "ppid=", "-p", fmt.Sprintf("%d", pid)).Output()
+	out, err := a.runOutput("ps", "-o", "ppid=", "-p", fmt.Sprintf("%d", pid))
 	if err != nil {
 		return 0
 	}
@@ -90,11 +88,11 @@ func parentPID(pid int) int {
 }
 
 // detectHarnessRuntime checks environment variables first, then parent process names.
-func detectHarnessRuntime() string {
-	if h := detectFromEnv(os.Getenv); h != "" {
+func (a *app) detectHarnessRuntime() string {
+	if h := detectFromEnv(a.getenv); h != "" {
 		return h
 	}
-	if h := detectProcessHint(); h != "" {
+	if h := a.detectProcessHint(); h != "" {
 		return h
 	}
 	return "unknown"
@@ -117,28 +115,28 @@ func embeddedAsset(path string) ([]byte, error) {
 	return embeddedFS.ReadFile(path)
 }
 
-func writeIfMissing(path string, data []byte, mode os.FileMode) (bool, error) {
-	if _, err := os.Stat(path); err == nil {
+func (a *app) writeIfMissing(path string, data []byte, mode os.FileMode) (bool, error) {
+	if _, err := a.fs.Stat(path); err == nil {
 		return false, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := a.fs.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return false, err
 	}
-	if err := os.WriteFile(path, data, mode); err != nil {
+	if err := a.fs.WriteFile(path, data, mode); err != nil {
 		return false, err
 	}
 	return true, nil
 }
 
-func ensureRuleFile(root, rel, asset string) (bool, error) {
+func (a *app) ensureRuleFile(root, rel, asset string) (bool, error) {
 	data, err := embeddedAsset(asset)
 	if err != nil {
 		return false, fmt.Errorf("embedded asset %s missing: %w", asset, err)
 	}
-	return writeIfMissing(filepath.Join(root, filepath.FromSlash(rel)), data, 0o644)
+	return a.writeIfMissing(filepath.Join(root, filepath.FromSlash(rel)), data, 0o644)
 }
 
-func ensureRuleFiles(root string) ([]string, error) {
+func (a *app) ensureRuleFiles(root string) ([]string, error) {
 	var created []string
 	files := []struct{ rel, asset string }{
 		{"AGENTS.md", "AGENTS.md"},
@@ -149,7 +147,7 @@ func ensureRuleFiles(root string) ([]string, error) {
 		{cursorRulePath, cursorRulePath},
 	}
 	for _, f := range files {
-		ok, err := ensureRuleFile(root, f.rel, f.asset)
+		ok, err := a.ensureRuleFile(root, f.rel, f.asset)
 		if err != nil {
 			return created, err
 		}
@@ -170,19 +168,19 @@ var icmFolders = []struct {
 	{"05-reflection", "Reflection", "icm/05-reflection/CONTEXT.md"},
 }
 
-func cmdInit(root string, args []string) int {
+func (a *app) cmdInit(root string, args []string) int {
 	harness := "auto"
 	for i := 0; i < len(args); i++ {
-		a := args[i]
+		arg := args[i]
 		switch {
-		case a == "--harness" && i+1 < len(args):
+		case arg == "--harness" && i+1 < len(args):
 			harness = args[i+1]
 			i++
-		case strings.HasPrefix(a, "--harness="):
-			harness = strings.TrimPrefix(a, "--harness=")
+		case strings.HasPrefix(arg, "--harness="):
+			harness = strings.TrimPrefix(arg, "--harness=")
 		default:
-			fmt.Fprintf(os.Stderr, "error: unknown argument: %s\n", a)
-			fmt.Fprintln(os.Stderr, "usage: icm init [--harness auto|claude|cursor|codex|gemini|agents]")
+			fmt.Fprintf(a.stderr, "error: unknown argument: %s\n", arg)
+			fmt.Fprintln(a.stderr, "usage: icm init [--harness auto|claude|cursor|codex|gemini|agents]")
 			return 2
 		}
 	}
@@ -191,12 +189,12 @@ func cmdInit(root string, args []string) int {
 	for _, f := range icmFolders {
 		data, err := embeddedAsset(f.asset)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		ok, err := writeIfMissing(filepath.Join(root, "icm", f.name, "CONTEXT.md"), data, 0o644)
+		ok, err := a.writeIfMissing(filepath.Join(root, "icm", f.name, "CONTEXT.md"), data, 0o644)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
 		if ok {
@@ -205,145 +203,145 @@ func cmdInit(root string, args []string) int {
 	}
 
 	lessons := lessonsPath(root)
-	ok, err := writeIfMissing(lessons, []byte("# Lessons Learned\n\nAuto-created by icm init. Agent saves lessons here automatically.\n"), 0o644)
+	ok, err := a.writeIfMissing(lessons, []byte("# Lessons Learned\n\nAuto-created by icm init. Agent saves lessons here automatically.\n"), 0o644)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}
 	if ok {
 		created = append(created, "graphify-out/memory/LESSONS.md")
 	}
 
-	ruleCreated, err := ensureRuleFiles(root)
+	ruleCreated, err := a.ensureRuleFiles(root)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "error:", err)
+		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}
 	created = append(created, ruleCreated...)
 
-	fmt.Println("Initialized icm-agent-memory in", root)
+	fmt.Fprintln(a.stdout, "Initialized icm-agent-memory in", root)
 	if len(created) == 0 {
-		fmt.Println("  All files already exist. Nothing overwritten.")
+		fmt.Fprintln(a.stdout, "  All files already exist. Nothing overwritten.")
 	} else {
-		fmt.Println("  Created:")
+		fmt.Fprintln(a.stdout, "  Created:")
 		for _, c := range created {
-			fmt.Println("   -", c)
+			fmt.Fprintln(a.stdout, "   -", c)
 		}
 	}
 
 	target := harness
 	if target == "auto" {
-		target = detectHarnessRuntime()
+		target = a.detectHarnessRuntime()
 		if target == "unknown" {
 			target = "agents"
 		}
 	}
-	if code := connectHarness(root, target, true); code != 0 {
+	if code := a.connectHarness(root, target, true); code != 0 {
 		return code
 	}
-	fmt.Println("Next: run 'icm doctor', then 'icm session' in your agent.")
+	fmt.Fprintln(a.stdout, "Next: run 'icm doctor', then 'icm session' in your agent.")
 	return 0
 }
 
-func cmdConnect(root string, args []string, fromInit bool) int {
+func (a *app) cmdConnect(root string, args []string, fromInit bool) int {
 	target := "auto"
 	if len(args) > 0 {
 		target = args[0]
 	}
 	if target == "auto" {
-		target = detectHarnessRuntime()
+		target = a.detectHarnessRuntime()
 		if target == "unknown" {
 			target = "agents"
 		}
 	}
-	return connectHarness(root, target, fromInit)
+	return a.connectHarness(root, target, fromInit)
 }
 
-func connectHarness(root, target string, fromInit bool) int {
+func (a *app) connectHarness(root, target string, fromInit bool) int {
 	switch target {
 	case "claude":
-		if _, err := ensureRuleFile(root, "CLAUDE.md", "CLAUDE.md"); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+		if _, err := a.ensureRuleFile(root, "CLAUDE.md", "CLAUDE.md"); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		home, err := os.UserHomeDir()
+		home, err := a.homeDir()
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
 		claudeDir := filepath.Join(home, ".claude")
 		if fromInit {
-			if st, err := os.Stat(claudeDir); err != nil || !st.IsDir() {
-				fmt.Println("connected: claude")
-				fmt.Printf("  project rules: %s\n", filepath.Join(root, "CLAUDE.md"))
-				fmt.Println("  ~/.claude not found - skipped Claude skill copy (project CLAUDE.md still applies)")
+			if st, err := a.fs.Stat(claudeDir); err != nil || !st.IsDir() {
+				fmt.Fprintln(a.stdout, "connected: claude")
+				fmt.Fprintf(a.stdout, "  project rules: %s\n", filepath.Join(root, "CLAUDE.md"))
+				fmt.Fprintln(a.stdout, "  ~/.claude not found - skipped Claude skill copy (project CLAUDE.md still applies)")
 				return 0
 			}
 		}
 		data, err := embeddedAsset("SKILL.md")
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
 		dest := filepath.Join(claudeDir, "skills", "icm-guide", "SKILL.md")
-		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+		if err := a.fs.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		if err := os.WriteFile(dest, data, 0o644); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+		if err := a.fs.WriteFile(dest, data, 0o644); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		fmt.Println("connected: claude")
-		fmt.Printf("  project rules: %s\n", filepath.Join(root, "CLAUDE.md"))
-		fmt.Printf("  skill: %s\n", dest)
+		fmt.Fprintln(a.stdout, "connected: claude")
+		fmt.Fprintf(a.stdout, "  project rules: %s\n", filepath.Join(root, "CLAUDE.md"))
+		fmt.Fprintf(a.stdout, "  skill: %s\n", dest)
 		return 0
 	case "cursor":
-		if _, err := ensureRuleFile(root, cursorRulePath, cursorRulePath); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+		if _, err := a.ensureRuleFile(root, cursorRulePath, cursorRulePath); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		if _, err := ensureRuleFile(root, "AGENTS.md", "AGENTS.md"); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+		if _, err := a.ensureRuleFile(root, "AGENTS.md", "AGENTS.md"); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		fmt.Println("connected: cursor")
-		fmt.Printf("  project rule: %s\n", filepath.Join(root, filepath.FromSlash(cursorRulePath)))
-		fmt.Printf("  also present: %s\n", filepath.Join(root, "AGENTS.md"))
+		fmt.Fprintln(a.stdout, "connected: cursor")
+		fmt.Fprintf(a.stdout, "  project rule: %s\n", filepath.Join(root, filepath.FromSlash(cursorRulePath)))
+		fmt.Fprintf(a.stdout, "  also present: %s\n", filepath.Join(root, "AGENTS.md"))
 		return 0
 	case "codex", "agents":
-		if _, err := ensureRuleFile(root, "AGENTS.md", "AGENTS.md"); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+		if _, err := a.ensureRuleFile(root, "AGENTS.md", "AGENTS.md"); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		fmt.Println("connected:", target)
-		fmt.Printf("  project rule: %s\n", filepath.Join(root, "AGENTS.md"))
+		fmt.Fprintln(a.stdout, "connected:", target)
+		fmt.Fprintf(a.stdout, "  project rule: %s\n", filepath.Join(root, "AGENTS.md"))
 		return 0
 	case "gemini":
-		if _, err := ensureRuleFile(root, "GEMINI.md", "GEMINI.md"); err != nil {
-			fmt.Fprintln(os.Stderr, "error:", err)
+		if _, err := a.ensureRuleFile(root, "GEMINI.md", "GEMINI.md"); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		fmt.Println("connected: gemini")
-		fmt.Printf("  project rule: %s\n", filepath.Join(root, "GEMINI.md"))
+		fmt.Fprintln(a.stdout, "connected: gemini")
+		fmt.Fprintf(a.stdout, "  project rule: %s\n", filepath.Join(root, "GEMINI.md"))
 		return 0
 	default:
-		fmt.Fprintf(os.Stderr, "error: unknown harness: %s\n", target)
-		fmt.Fprintln(os.Stderr, "usage: icm connect [auto|claude|cursor|codex|gemini|agents]")
+		fmt.Fprintf(a.stderr, "error: unknown harness: %s\n", target)
+		fmt.Fprintln(a.stderr, "usage: icm connect [auto|claude|cursor|codex|gemini|agents]")
 		return 2
 	}
 }
 
-func cmdSession(root string) int {
-	harness := detectHarnessRuntime()
-	fmt.Println("=== icm session ===")
-	fmt.Printf("harness: %s\n", harness)
-	fmt.Printf("rule file: %s\n", ruleFileFor(harness))
-	fmt.Println()
-	fmt.Println("--- saved lessons ---")
-	data, err := os.ReadFile(lessonsPath(root))
+func (a *app) cmdSession(root string) int {
+	harness := a.detectHarnessRuntime()
+	fmt.Fprintln(a.stdout, "=== icm session ===")
+	fmt.Fprintf(a.stdout, "harness: %s\n", harness)
+	fmt.Fprintf(a.stdout, "rule file: %s\n", ruleFileFor(harness))
+	fmt.Fprintln(a.stdout)
+	fmt.Fprintln(a.stdout, "--- saved lessons ---")
+	data, err := a.fs.ReadFile(lessonsPath(root))
 	if err != nil {
-		fmt.Println("(no lessons yet)")
+		fmt.Fprintln(a.stdout, "(no lessons yet)")
 	} else {
 		lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
 		start := 0
@@ -351,43 +349,43 @@ func cmdSession(root string) int {
 			start = len(lines) - 30
 		}
 		for _, l := range lines[start:] {
-			fmt.Println(l)
+			fmt.Fprintln(a.stdout, l)
 		}
 	}
-	fmt.Println()
-	fmt.Println("--- ICM stages ---")
+	fmt.Fprintln(a.stdout)
+	fmt.Fprintln(a.stdout, "--- ICM stages ---")
 	for _, f := range icmFolders {
-		if _, err := os.Stat(filepath.Join(root, "icm", f.name, "CONTEXT.md")); err == nil {
-			fmt.Printf("  %s/CONTEXT.md\n", f.name)
+		if _, err := a.fs.Stat(filepath.Join(root, "icm", f.name, "CONTEXT.md")); err == nil {
+			fmt.Fprintf(a.stdout, "  %s/CONTEXT.md\n", f.name)
 		}
 	}
-	fmt.Println()
-	fmt.Println("--- next steps ---")
-	fmt.Println("  icm guide                        # run the workflow")
-	fmt.Println("  icm remember \"text\" <stage>      # save a lesson")
-	fmt.Println("  icm clean                        # clean stale artifacts")
+	fmt.Fprintln(a.stdout)
+	fmt.Fprintln(a.stdout, "--- next steps ---")
+	fmt.Fprintln(a.stdout, "  icm guide                        # run the workflow")
+	fmt.Fprintln(a.stdout, "  icm remember \"text\" <stage>      # save a lesson")
+	fmt.Fprintln(a.stdout, "  icm clean                        # clean stale artifacts")
 	return 0
 }
 
-func cmdStatus(root string) int {
-	fmt.Printf("project: %s\n", root)
-	fmt.Printf("harness: %s\n", detectHarnessRuntime())
-	fmt.Printf("icm: %s\n", version)
-	if p, err := exec.LookPath("graphify"); err == nil {
-		fmt.Printf("graphify: installed (%s)\n", p)
+func (a *app) cmdStatus(root string) int {
+	fmt.Fprintf(a.stdout, "project: %s\n", root)
+	fmt.Fprintf(a.stdout, "harness: %s\n", a.detectHarnessRuntime())
+	fmt.Fprintf(a.stdout, "icm: %s\n", version)
+	if p, err := a.lookPath("graphify"); err == nil {
+		fmt.Fprintf(a.stdout, "graphify: installed (%s)\n", p)
 	} else {
-		fmt.Println("graphify: not installed (local fallback is active)")
+		fmt.Fprintln(a.stdout, "graphify: not installed (local fallback is active)")
 	}
-	if data, err := os.ReadFile(lessonsPath(root)); err == nil {
+	if data, err := a.fs.ReadFile(lessonsPath(root)); err == nil {
 		count := 0
 		for _, l := range strings.Split(string(data), "\n") {
 			if strings.HasPrefix(l, "- [") {
 				count++
 			}
 		}
-		fmt.Printf("lessons file: %s (%d lessons)\n", lessonsPath(root), count)
+		fmt.Fprintf(a.stdout, "lessons file: %s (%d lessons)\n", lessonsPath(root), count)
 	} else {
-		fmt.Println("lessons file: not created yet (run 'icm init')")
+		fmt.Fprintln(a.stdout, "lessons file: not created yet (run 'icm init')")
 	}
 	return 0
 }
