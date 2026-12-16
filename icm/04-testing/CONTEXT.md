@@ -1,10 +1,12 @@
 # Testing
 
 ## Test strategy
-- Write tests that verify ICM folder structure
-- Test Graphify graph building and querying
-- Ensure lessons persist across sessions
+- Verify behavior, not implementation details
+- Include tests for changed logic, guardrails, and failure paths
+- Run the relevant test command and report real results
+- Save environment quirks and failure causes with `icm remember "lesson" 04-testing`
 
 ## Test files
-- Place test files in corresponding test directories
-- Run `graphify install` to rebuild graph after changes
+- Keep tests near the code they cover
+- For this project, run `make test` (unit + integration) and `make test-short` (unit only)
+- Optional graph refresh: `graphify update <root> --no-cluster` when `graphify` is on PATH

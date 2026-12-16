@@ -10,6 +10,26 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestResolveVersion(t *testing.T) {
+	cases := []struct {
+		name         string
+		stamped      string
+		buildVersion string
+		want         string
+	}{
+		{"ldflags wins", "1.2.3", "v9.9.9", "1.2.3"},
+		{"go install version", devVersion, "v1.4.0", "1.4.0"},
+		{"module version without v", devVersion, "1.4.0", "1.4.0"},
+		{"devel fallback", devVersion, "(devel)", devVersion},
+		{"empty fallback", devVersion, "", devVersion},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			assert.Equal(t, c.want, resolveVersion(c.stamped, c.buildVersion))
+		})
+	}
+}
+
 func TestRunNoArgsShowsUsage(t *testing.T) {
 	te := newTestEnv(t)
 	require.Equal(t, 0, te.run())

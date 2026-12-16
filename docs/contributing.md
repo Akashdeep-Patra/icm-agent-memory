@@ -1,0 +1,103 @@
+# Contributing
+
+Thanks for improving `icm-agent-memory`. The project favors small, portable, well-tested changes.
+
+## Development setup
+
+Requirements:
+
+- Go 1.22 or newer
+- Git
+- `make` (optional; you can run the Go commands directly)
+- Python 3 is only needed if you work on the legacy shell scripts
+
+```bash
+git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
+cd icm-agent-memory
+make build
+./bin/icm version
+```
+
+## Checks before a pull request
+
+```bash
+gofmt -l cmd embed.go        # must print nothing
+make vet                     # go vet ./...
+make test                    # unit + integration with race detector
+make test-short              # unit tests only
+make test-cover              # coverage.out + summary
+make docs-check              # Markdown link and docs index checks
+```
+
+See [Testing](../TESTING.md) for the test layers, mocks, and fuzz test.
+
+## Code style
+
+- Use the Go standard library for production code. Keep third-party modules test-only.
+- Keep OS calls inside the `app` struct so tests can inject fakes.
+- Use `filepath` helpers and `0o755`/`0o644` permissions.
+- Never overwrite existing user files. New writes to project files should use `writeIfMissing` or an explicit replace path.
+- Keep cleanup patterns narrow and update docs/tests when adding one.
+- Return exit code `2` for usage errors and `1` for runtime or guardrail errors.
+- Write clear error messages to stderr and normal output to stdout.
+
+## Changing embedded files
+
+`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `HARNESSES.md`, `SKILL.md`, `LICENSE`, `icm/*/CONTEXT.md`, and `.cursor/rules/icm-agent-memory.mdc` are embedded in the binary.
+
+If you change one:
+
+1. Update the file.
+2. Check tests that compare generated files with embedded assets.
+3. Rebuild and smoke test `icm init` in a temp folder.
+
+Keep embedded rule files self-contained. They are copied into user projects, so do not link to repo-only `docs/` paths from them.
+
+## Changing documentation
+
+- Every `docs/*.md` file must be linked from [docs/README.md](README.md).
+- Relative Markdown links must point to real files and headings. `make docs-check` verifies this.
+- Update `README.md` when you add a major user-facing feature.
+- Keep commands accurate for macOS, Linux, and Windows.
+- Do not add internal brand names or private paths to tracked files.
+
+## Adding a command or option
+
+1. Add usage text in `cmd/icm/main.go`.
+2. Dispatch the command in `(*app).run`.
+3. Implement it using `app` fields, not direct OS calls.
+4. Add unit tests in `cmd/icm/*_test.go`.
+5. Add an integration test in `cmd/icm/integration_test.go` when it touches the CLI boundary.
+6. Update [CLI Reference](cli-reference.md) and the root README.
+
+## Adding a harness
+
+1. Add environment hints in `detectFromEnv` (`cmd/icm/harness.go`).
+2. Add connect behavior in `connectHarness`.
+3. Add rule file mapping in `ruleFileFor` if needed.
+4. Add tests for detection and connect.
+5. Add a guide in `docs/agents/` and link it from `docs/agents/README.md` and `docs/README.md`.
+6. Update `HARNESSES.md` (embedded) if users need a new rule file.
+
+## Adding a cleanup pattern
+
+1. Add the pattern to `stalePatterns` in `cmd/icm/cleanup.go`.
+2. Update the legacy `graphify/auto_cleanup.py` if the pattern should match there too.
+3. Add unit tests for removal and for files that must be kept.
+4. Update docs: [Concepts](concepts.md), [CLI Reference](cli-reference.md), [Security and Privacy](security-privacy.md), and guardrail text in rule files if needed.
+
+## Commits and pull requests
+
+- Keep each commit focused. Use a short imperative message that says why.
+- Do not commit generated binaries, `dist/`, `bin/`, `coverage.out`, or local lesson files unless the change is about them.
+- Do not include secrets, personal paths, or internal tool names.
+- Describe what you changed and what checks you ran.
+- Link related issues.
+
+## Releases
+
+Maintainers release from release cut branches. See [Releasing](../RELEASING.md) for the branch, tag, checksum, and rollback process.
+
+## License
+
+By contributing, you agree that your contributions are licensed under the MIT License. See [LICENSE](../LICENSE).

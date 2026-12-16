@@ -9,10 +9,13 @@ This project keeps agent memory in plain files. Follow `AGENTS.md` and `SKILL.md
 
 ## Commands
 
-- Start of session: `./icm-memory.sh recall`
-- Run the ICM workflow: `./icm-memory.sh guide`
-- After each ICM stage: `./icm-memory.sh remember "lesson text" <stage>`
-- After a task: `./icm-memory.sh clean`
+Use `icm <command>` when the binary is installed, or `./icm-memory.sh <command>` in a clone.
+
+- Start of session: `icm session`
+- Run the ICM workflow: `icm guide`
+- After each ICM stage: `icm remember "lesson text" <stage>`
+- Read saved lessons: `icm recall`
+- After a task: `icm clean`
 
 ## Guardrails
 
@@ -20,4 +23,4 @@ This project keeps agent memory in plain files. Follow `AGENTS.md` and `SKILL.md
 - Cleanup only removes generated artifacts (`__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, empty directories) and never touches `.git`.
 - Do not edit shell profiles or global config.
 - No network, database, MCP server, or API keys are needed.
-- If `graphifyy` is absent, the local fallback runs automatically.
+- If `graphify` is absent, the local fallback runs automatically.

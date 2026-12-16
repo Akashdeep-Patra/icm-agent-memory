@@ -1,15 +1,17 @@
 # Planning
 
 ## Approach
-Use numbered ICM folders for sequencing. CONTEXT.md carries role at each step.
+Use numbered ICM folders for sequencing. Each `CONTEXT.md` carries the role and context at that step.
 
 ## Steps
-1. Read 01-problem/CONTEXT.md for goal and constraints
-2. Read 02-planning/CONTEXT.md for approach
-3. Read 03-implementation/CONTEXT.md for code structure
-4. Run tests in 04-testing
-5. Reflect in 05-reflection
+1. Read `icm/01-problem/CONTEXT.md` for goal and constraints
+2. Read `icm/02-planning/CONTEXT.md` for approach
+3. Read `icm/03-implementation/CONTEXT.md` for code structure
+4. Test and verify with `icm/04-testing/CONTEXT.md`
+5. Reflect with `icm/05-reflection/CONTEXT.md`
+6. Save lessons with `icm remember "text" <stage>` and clean with `icm clean`
 
 ## Trade-offs
-- ICM folders give clear order but require learning folder numbers
-- Graphify memory persists across sessions but needs initial indexing
+- Plain files are easy to read, diff, and commit, but have no query language or locking
+- Optional Graphify refresh adds a code graph when available, but is not required
+- Per-repo memory is private and portable, but must be shared through git or copy

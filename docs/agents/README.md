@@ -1,0 +1,76 @@
+# Agent Overview
+
+`icm-agent-memory` works with any agent that can read project files or run shell commands. There is no plugin, MCP server, database, or API key.
+
+## Support matrix
+
+| Agent | Rule file read automatically | Connect command | Detection hints |
+|-------|------------------------------|-----------------|-----------------|
+| [Claude Code](claude-code.md) | `CLAUDE.md`, `~/.claude/skills/icm-guide/SKILL.md` | `icm connect claude` | `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE`, process name `claude` |
+| [Cursor](cursor.md) | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | `icm connect cursor` | `CURSOR_TRACE_ID`, `CURSOR_AGENT`, `TERM_PROGRAM=cursor`, process name `cursor` |
+| [Codex](codex.md) | `AGENTS.md` | `icm connect codex` | `CODEX_HOME`, `CODEX_SANDBOX`, `CODEX_THREAD_ID`, `CODEX_MANAGED_BY_NPM`, process name `codex` |
+| [Gemini CLI](gemini-cli.md) | `GEMINI.md` | `icm connect gemini` | `GEMINI_CLI`, `GEMINI_CLI_VERSION`, `GCLI_SESSION_ID`, process name `gemini` |
+| [Any other agent](generic-agents.md) | `AGENTS.md` (if it reads it) | `icm connect agents` | fallback `unknown` |
+
+The legacy wrapper `./icm-memory.sh` supports the same `connect`, `detect`, and `session` commands.
+
+## How connection works
+
+`icm init --harness auto` does two things:
+
+1. Writes all rule files and stage folders if they are missing.
+2. Connects the detected harness, or `agents` when detection returns `unknown`.
+
+You can connect later at any time:
+
+```bash
+icm connect            # detect automatically
+icm connect claude     # or cursor, codex, gemini, agents
+```
+
+`connect` only adds missing files. It never overwrites edited rule files.
+
+## How auto-detection works
+
+`icm detect` checks in this order:
+
+1. **Environment variables** for known agents. Exact variable names are listed in the table above and in each agent guide.
+2. **Parent process names**: up to five parent processes are checked for `claude`, `cursor`, `codex`, or `gemini`. On macOS/Linux this uses `ps`; on Windows it uses `tasklist`.
+3. **Fallback**: prints `unknown`. The project still works with `AGENTS.md` and the command list.
+
+Environment variables win over process names. For example, if `CLAUDECODE=1` is set, detection returns `claude` even if the parent process looks like something else.
+
+Detection is a hint, not a protocol. If it guesses wrong, run `icm session` and use the rule file that exists; all rule files contain the same core rules.
+
+## Manual connection for any agent
+
+If your agent reads no rule file, paste the content of `AGENTS.md` into its system prompt or project instructions. Or give it this short instruction:
+
+> Use the plain-file memory system in this repo. At session start run `icm session` (or `./icm-memory.sh session`). After each ICM stage run `icm remember "lesson text" <stage>`. After a task run `icm clean`. Never delete `icm/` or `graphify-out/memory/LESSONS.md`. Do not edit shell profiles or global config. No network or API keys are needed.
+
+## Common command list
+
+Use `icm` when the binary is installed, or `./icm-memory.sh` inside a clone:
+
+```bash
+icm session                              # start of session
+icm guide                                # guided workflow
+icm recall                               # print all lessons
+icm remember "lesson text" 01-problem    # save a lesson
+icm clean                                # remove stale artifacts
+icm status                               # show setup state
+icm doctor                               # check guardrails
+icm detect                               # print detected harness
+```
+
+## Multiple agents in one repo
+
+Every agent reads the same files, so no extra setup is needed:
+
+- Claude Code uses `CLAUDE.md`.
+- Cursor uses `.cursor/rules/icm-agent-memory.mdc` and `AGENTS.md`.
+- Codex uses `AGENTS.md`.
+- Gemini CLI uses `GEMINI.md`.
+- Other agents use `AGENTS.md` or the pasted instruction.
+
+Lessons saved by one agent are visible to all of them through `graphify-out/memory/LESSONS.md`.

@@ -1,4 +1,4 @@
-.PHONY: build test test-short test-cover vet release setup graphify icm remember clean help
+.PHONY: build test test-short test-cover docs-check vet release setup graphify icm remember clean help
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -15,6 +15,9 @@ test-short: ## Run unit tests only (skip integration tests)
 test-cover: ## Run all tests with coverage (writes coverage.out)
 	go test -race -coverprofile=coverage.out -covermode=atomic ./...
 	@go tool cover -func=coverage.out | tail -1
+
+docs-check: ## Check Markdown links, anchors, and the docs index
+	go test -run 'TestDocs' .
 
 vet: ## Run go vet
 	go vet ./...

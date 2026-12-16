@@ -370,7 +370,7 @@ func (a *app) cmdSession(root string) int {
 func (a *app) cmdStatus(root string) int {
 	fmt.Fprintf(a.stdout, "project: %s\n", root)
 	fmt.Fprintf(a.stdout, "harness: %s\n", a.detectHarnessRuntime())
-	fmt.Fprintf(a.stdout, "icm: %s\n", version)
+	fmt.Fprintf(a.stdout, "icm: %s\n", effectiveVersion())
 	if p, err := a.lookPath("graphify"); err == nil {
 		fmt.Fprintf(a.stdout, "graphify: installed (%s)\n", p)
 	} else {

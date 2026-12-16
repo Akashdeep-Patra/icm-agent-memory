@@ -2,11 +2,14 @@
 
 ## What worked
 - ICM folders provided clear sequencing
-- Graphify memory persisted lessons across sessions
+- Plain-file lessons persisted context across sessions and agents
+- Optional Graphify refresh added a code graph without blocking work
 
 ## Improvements
-- Add more CONTEXT.md details for specific project types
-- Customize Graphify ingest for project doc types
+- Add project-specific details to each `CONTEXT.md`
+- Keep lessons short, specific, and reusable
+- Review the 100-line `LESSONS.md` window and remove stale or sensitive notes
 
 ## Lessons learned
-First session: index codebase with Graphify. Subsequent sessions: recall lessons automatically.
+Save one lesson per stage with `icm remember "lesson" <stage>`, then run `icm clean`.
+The next session, or another agent in this repo, reads the same files through `icm session` or `icm recall`.

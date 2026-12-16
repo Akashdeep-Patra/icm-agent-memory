@@ -4,10 +4,34 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime/debug"
+	"strings"
 )
 
+const devVersion = "0.0.0-dev"
+
 // version is set at build time with -ldflags "-X main.version=...".
-var version = "0.0.0-dev"
+var version = devVersion
+
+// resolveVersion uses the stamped version first, then the module version from
+// `go install ...@version`, and finally the development version.
+func resolveVersion(stamped, buildVersion string) string {
+	if stamped != devVersion {
+		return stamped
+	}
+	if buildVersion == "" || buildVersion == "(devel)" {
+		return devVersion
+	}
+	return strings.TrimPrefix(buildVersion, "v")
+}
+
+func effectiveVersion() string {
+	buildVersion := ""
+	if info, ok := debug.ReadBuildInfo(); ok {
+		buildVersion = info.Main.Version
+	}
+	return resolveVersion(version, buildVersion)
+}
 
 func (a *app) usage() {
 	fmt.Fprint(a.stdout, `icm - self-contained agent memory (ICM folders + lessons + cleanup)
@@ -60,7 +84,7 @@ func (a *app) run(args []string) int {
 		a.usage()
 		return 0
 	case "version", "--version":
-		fmt.Fprintf(a.stdout, "icm %s\n", version)
+		fmt.Fprintf(a.stdout, "icm %s\n", effectiveVersion())
 		return 0
 	case "init":
 		return a.cmdInit(cwd, rest)

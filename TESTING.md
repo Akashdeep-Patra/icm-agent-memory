@@ -8,6 +8,8 @@ The repo uses a layered Go test setup: fast unit tests with mocked OS features, 
 make test          # go test -race ./...  (unit + integration)
 make test-short    # go test -race -short ./...  (unit tests only)
 make test-cover    # race + coverage.out + summary line
+make docs-check    # Markdown links, anchors, docs index, brands
+go test ./...      # all packages, including root docs checks and cmd/icm tests
 make vet           # go vet ./...
 ```
 
@@ -28,6 +30,7 @@ go test -fuzz=FuzzSaveLesson -fuzztime=10s ./cmd/icm
 | Integration | `cmd/icm/integration_test.go` | Compiled binary run in temp repos with an isolated environment |
 | Fuzz | `FuzzSaveLesson` | Newline/stage injection, line cap, and empty input handling |
 | Embedded assets | `TestEmbeddedAssetsPresent` | Every required template, doc, and rule file is embedded and non-empty |
+| Documentation | `docs_test.go` | Required docs exist, `docs/README.md` links every doc, relative links and anchors resolve, no internal brand names |
 
 ## Mocking OS features
 
