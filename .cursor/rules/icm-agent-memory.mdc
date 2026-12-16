@@ -1,5 +1,5 @@
 ---
-description: icm-agent-memory plain-file memory and cleanup rules
+description: icm-agent-memory plain-file memory, built-in graph, and cleanup rules
 alwaysApply: true
 ---
 
@@ -9,18 +9,23 @@ This project keeps agent memory in plain files. Follow `AGENTS.md` and `SKILL.md
 
 ## Commands
 
-Use `icm <command>` when the binary is installed, or `./icm-memory.sh <command>` in a clone.
+Use the `icm` Go binary.
 
 - Start of session: `icm session`
 - Run the ICM workflow: `icm guide`
 - After each ICM stage: `icm remember "lesson text" <stage>`
 - Read saved lessons: `icm recall`
 - After a task: `icm clean`
+- Build the local graph: `icm graph update .`
+- Search the graph: `icm graph query "question"`
+- Open the visualization: `graphify-out/graph.html`
+- Inspect a symbol: `icm graph explain <symbol>`
+- Find dependents: `icm graph affected <symbol>`
 
 ## Guardrails
 
-- Never delete `icm/`, `graphify-out/memory/LESSONS.md`, or any tracked file.
+- Never delete `icm/`, `graphify-out/memory/LESSONS.md`, `graphify-out/graph.json`, or any tracked file.
 - Cleanup only removes generated artifacts (`__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, empty directories) and never touches `.git`.
 - Do not edit shell profiles or global config.
 - No network, database, MCP server, or API keys are needed.
-- If `graphify` is absent, the local fallback runs automatically.
+- The graph engine is built into the binary and runs locally.

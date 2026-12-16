@@ -1,18 +1,16 @@
 # Getting Started
 
-This guide takes you from zero to a working agent memory setup in one repository.
+This guide takes you from zero to a working agent memory and graph setup in one repository.
 
 ## What you need
 
-- **Recommended binary path**: nothing else. The `icm` binary is self-contained. It needs no Python, no Graphify, no bash, and no repository clone.
-- **Go install path**: Go 1.24 or newer.
-- **Clone + scripts path**: bash and Python 3. This is the legacy workflow.
+- The `icm` binary. It is self-contained and includes the built-in graph engine.
+- No repository clone is needed.
+- For the Go install path only: Go 1.24 or newer.
 
 You can use any coding agent: Claude Code, Cursor, Codex, Gemini CLI, or any tool that reads files or runs shell commands.
 
-## Path A: use the binary (recommended)
-
-### 1. Install `icm`
+## 1. Install `icm`
 
 Pick one option:
 
@@ -35,7 +33,7 @@ Check it runs:
 icm version
 ```
 
-### 2. Initialize your repository
+## 2. Initialize your repository
 
 Open the repository where you want agent memory:
 
@@ -64,16 +62,30 @@ HARNESSES.md
 
 `--harness auto` detects your agent from environment variables and parent process names. If detection is unclear, it connects generic `AGENTS.md` rules. You can also pick one explicitly: `--harness claude`, `cursor`, `codex`, `gemini`, or `agents`.
 
-### 3. Check the setup
+## 3. Build the knowledge graph
+
+```bash
+icm graph update .
+```
+
+This scans source code, docs, notes, and lessons and writes:
+
+- `graphify-out/graph.json` - graph data
+- `graphify-out/GRAPH_REPORT.md` - report and communities
+- `graphify-out/graph.html` - self-contained interactive visualization
+
+Open `graphify-out/graph.html` in a browser to explore the graph.
+
+## 4. Check the setup
 
 ```bash
 icm doctor
 icm status
 ```
 
-`doctor` checks the ICM folders, rule files, cleanup guardrails, and harness detection. `status` shows the project root, detected harness, version, Graphify state, and lesson count.
+`doctor` checks the ICM folders, rule files, cleanup guardrails, harness detection, and graph state. `status` shows the project root, detected harness, version, graph counts, and lesson count.
 
-### 4. Start a session
+## 5. Start a session
 
 ```bash
 icm session
@@ -81,7 +93,7 @@ icm session
 
 This prints the detected harness, the matching rule file, the latest saved lessons, and the ICM stage files. It is safe to run at the start of every agent session.
 
-### 5. Use the loop
+## 6. Use the loop
 
 - Read the relevant `icm/0*/CONTEXT.md` files before and during work.
 - Save a lesson after each meaningful step or stage:
@@ -96,50 +108,26 @@ This prints the detected harness, the matching rule file, the latest saved lesso
   icm recall
   ```
 
+- Query the graph:
+
+  ```bash
+  icm graph query "where is authentication handled"
+  icm graph explain Handler
+  icm graph affected Handler
+  ```
+
 - Clean stale build artifacts after a task:
 
   ```bash
   icm clean
   ```
 
-Your next session, or a different agent in the same repo, starts with the same rules and lessons.
-
-## Path B: clone the repository and use the scripts
-
-This path installs the shell and Python workflow and starts its background loop.
-
-```bash
-git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
-cd icm-agent-memory
-./install.sh
-./icm-memory.sh doctor
-./icm-memory.sh status
-```
-
-The wrapper works from any folder inside the repo:
-
-```bash
-./icm-memory.sh session
-./icm-memory.sh remember "lesson text" 01-problem
-./icm-memory.sh recall
-./icm-memory.sh clean
-```
-
-The wrapper requires bash and Python 3. On Windows, use the binary or run the scripts inside WSL or Git Bash. Details are in [Graphify Integration](graphify.md) and [Operating Systems](operating-systems.md).
-
-## Which path should I choose?
-
-| Need | Recommended path |
-|------|------------------|
-| Windows without bash or Python | Binary |
-| Multiple projects, fast setup | Binary (`icm init` in each repo) |
-| CI or headless agents | Binary |
-| Legacy background loop and Python scripts | Clone + `./install.sh` |
-| No install, inspect everything first | Clone + `./install.sh` |
+Your next session, or a different agent in the same repo, starts with the same rules, lessons, and graph.
 
 ## Next steps
 
 - Learn the model in [Concepts](concepts.md).
+- Explore graph commands in [Built-in Graph Engine](graphify.md).
 - Connect your specific agent in [Agent Overview](agents/README.md).
 - See all commands in [CLI Reference](cli-reference.md).
 - Read team and automation patterns in [Workflows](workflows.md).

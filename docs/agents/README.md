@@ -12,8 +12,6 @@
 | [Gemini CLI](gemini-cli.md) | `GEMINI.md` | `icm connect gemini` | `GEMINI_CLI`, `GEMINI_CLI_VERSION`, `GCLI_SESSION_ID`, process name `gemini` |
 | [Any other agent](generic-agents.md) | `AGENTS.md` (if it reads it) | `icm connect agents` | fallback `unknown` |
 
-The legacy wrapper `./icm-memory.sh` supports the same `connect`, `detect`, and `session` commands.
-
 ## How connection works
 
 `icm init --harness auto` does two things:
@@ -46,17 +44,17 @@ Detection is a hint, not a protocol. If it guesses wrong, run `icm session` and 
 
 If your agent reads no rule file, paste the content of `AGENTS.md` into its system prompt or project instructions. Or give it this short instruction:
 
-> Use the plain-file memory system in this repo. At session start run `icm session` (or `./icm-memory.sh session`). After each ICM stage run `icm remember "lesson text" <stage>`. After a task run `icm clean`. Never delete `icm/` or `graphify-out/memory/LESSONS.md`. Do not edit shell profiles or global config. No network or API keys are needed.
+> Use the plain-file memory and built-in graph system in this repo. At session start run `icm session`. After each ICM stage run `icm remember "lesson text" <stage>`. Build or refresh the graph with `icm graph update .` and query it with `icm graph query`. After a task run `icm clean`. Never delete `icm/`, `graphify-out/memory/LESSONS.md`, or `graphify-out/graph.json`. Do not edit shell profiles or global config. No network or API keys are needed.
 
 ## Common command list
-
-Use `icm` when the binary is installed, or `./icm-memory.sh` inside a clone:
 
 ```bash
 icm session                              # start of session
 icm guide                                # guided workflow
 icm recall                               # print all lessons
 icm remember "lesson text" 01-problem    # save a lesson
+icm graph update .                       # build the local graph
+icm graph query "question"               # search the graph
 icm clean                                # remove stale artifacts
 icm status                               # show setup state
 icm doctor                               # check guardrails
@@ -73,4 +71,4 @@ Every agent reads the same files, so no extra setup is needed:
 - Gemini CLI uses `GEMINI.md`.
 - Other agents use `AGENTS.md` or the pasted instruction.
 
-Lessons saved by one agent are visible to all of them through `graphify-out/memory/LESSONS.md`.
+Lessons saved by one agent are visible to all of them through `graphify-out/memory/LESSONS.md`. The graph built by one agent is available to all through `graphify-out/graph.json` and `graphify-out/graph.html`.

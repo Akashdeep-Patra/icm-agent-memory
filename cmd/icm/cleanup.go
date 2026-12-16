@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-var stalePatterns = []string{"*.pyc", "*.pyo", "*.bak", ".DS_Store", ".graphify_learning.json.bak"}
+var stalePatterns = []string{"*.pyc", "*.pyo", "*.bak", ".DS_Store"}
 
 // resolveExisting returns the symlink-resolved path when it exists in the
 // active filesystem, otherwise the cleaned absolute path.

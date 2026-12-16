@@ -2,7 +2,7 @@
 
 Cursor reads project rules from `.cursor/rules/*.mdc`. The included rule has `alwaysApply: true`, so it applies to every session in the repo.
 
-## Setup with the binary
+## Setup
 
 ```bash
 cd your-project
@@ -20,22 +20,14 @@ This ensures these files exist if missing:
 - `.cursor/rules/icm-agent-memory.mdc` (Cursor rule)
 - `AGENTS.md` (shared rules)
 
-The Cursor rule tells the agent to use the memory commands:
+The Cursor rule tells the agent to use the memory and graph commands:
 
 ```bash
 icm session
 icm guide
 icm remember "lesson text" <stage>
+icm graph update .
 icm clean
-```
-
-In a clone without the binary, the rule uses `./icm-memory.sh` instead.
-
-## Setup with the legacy scripts
-
-```bash
-./install.sh
-./icm-memory.sh connect cursor
 ```
 
 ## Manual connection
@@ -53,8 +45,8 @@ In a clone without the binary, the rule uses `./icm-memory.sh` instead.
 
 ## How memory is stored
 
-Lessons go to `graphify-out/memory/LESSONS.md`. Cursor's terminal or agent can run `icm recall` to read them. Another agent in the same repo sees the same lessons.
+Lessons go to `graphify-out/memory/LESSONS.md`. Cursor's terminal or agent can run `icm recall` to read them. Another agent in the same repo sees the same lessons. The graph lives in `graphify-out/graph.json` and `graphify-out/graph.html`.
 
 ## Windows
 
-Use `icm` in Cursor's terminal. The Cursor rule works the same; the legacy wrapper needs bash and Python 3.
+Use `icm` in Cursor's terminal. The Cursor rule works the same on every OS.

@@ -1,6 +1,6 @@
 # Installation
 
-You can install `icm` as a static binary, with `go install`, from source, or use the legacy clone + scripts workflow.
+You can install `icm` as a static binary, with `go install`, or from source. Every install includes the built-in graph engine.
 
 ## Release binaries
 
@@ -107,42 +107,23 @@ Useful targets:
 | Target | Result |
 |--------|--------|
 | `make build` | `bin/icm` for the current OS |
+| `make graph` | Build the local repo graph with `icm graph update .` |
 | `make test` | Unit and integration tests with race detector |
 | `make test-short` | Unit tests only |
 | `make test-cover` | Coverage profile and summary |
+| `make docs-check` | Markdown links, anchors, and docs index |
 | `make vet` | `go vet ./...` |
 | `make release VERSION=x.y.z` | Six binaries in `dist/` |
 
 The production binary uses only the Go standard library. Test dependencies (`afero`, `testify`) are not compiled into the binary.
 
-## Legacy clone + scripts
-
-The shell + Python workflow is still in the repo for users who want it.
-
-Requirements:
-
-- bash
-- Python 3
-- Optional: `graphifyy` (Python 3.11.5 or newer) and the `graphify` CLI
-
-```bash
-git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
-cd icm-agent-memory
-./install.sh
-./icm-memory.sh doctor
-```
-
-`install.sh` creates ICM folders and `LESSONS.md`, checks for Graphify, copies the Claude skill when `~/.claude` exists, and starts the background loop if the scripts are present. The wrapper `./icm-memory.sh` runs the same commands as the binary, except `init` and `version`, and needs Python 3.
-
-The legacy scripts always operate on the repo they live in. To add memory to another project, copy the repo there or use the binary with `icm init`.
-
 ## Upgrade
 
 - **Release binary**: download the new asset and replace the old binary. Run `icm doctor` after upgrading.
 - **Go install**: `go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest`.
-- **Clone**: `git pull` and run `./install.sh` again if you use the scripts.
+- **Source build**: `git pull`, then `make build`.
 
-Existing repo files are not overwritten by `icm init`, so your lessons and edited rule files stay in place.
+Existing repo files are not overwritten by `icm init`, so your lessons and edited rule files stay in place. Graph files are regenerated with `icm graph update .`.
 
 ## Uninstall
 
@@ -150,10 +131,11 @@ Existing repo files are not overwritten by `icm init`, so your lessons and edite
 2. In each initialized repo, remove the files you added:
    - `icm/`
    - `graphify-out/memory/LESSONS.md`
+   - `graphify-out/memory/RESULTS.md` and `REFLECTIONS.md`
    - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`
    - `.cursor/rules/icm-agent-memory.mdc`
-3. If you installed the git hook: `icm hook uninstall` (or `./icm-memory.sh hook uninstall`).
+3. If you installed the git hook: `icm hook uninstall`.
 4. If you connected Claude Code and want the skill removed: delete `~/.claude/skills/icm-guide/SKILL.md`.
-5. Review and delete other generated files such as `graphify-out/` if you do not need them.
+5. Review and delete other generated files under `graphify-out/` if you do not need them.
 
 The tool does not create global config, shell profile edits, system services, or registry keys.

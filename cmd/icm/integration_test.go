@@ -87,7 +87,7 @@ func newCLIRunner(t *testing.T) *cliRunner {
 }
 
 // run executes the compiled binary with a clean environment and an empty PATH
-// so the command cannot depend on Python, bash, git, or other tools.
+// so the command cannot depend on external runtimes or tools.
 func (c *cliRunner) run(dir string, extraEnv map[string]string, args ...string) cliResult {
 	c.t.Helper()
 	cmd := exec.Command(testBinary, args...)
@@ -131,7 +131,7 @@ func (c *cliRunner) write(rel, content string) {
 	require.NoError(c.t, os.WriteFile(p, []byte(content), 0o644))
 }
 
-func TestIntegrationFullWorkflowWithoutPythonOrBash(t *testing.T) {
+func TestIntegrationFullWorkflowWithoutExternalTools(t *testing.T) {
 	c := newCLIRunner(t)
 
 	res := c.run(c.repo, nil, "version")
@@ -162,7 +162,7 @@ func TestIntegrationFullWorkflowWithoutPythonOrBash(t *testing.T) {
 	res = c.run(c.repo, nil, "doctor")
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	assert.Contains(t, res.stdout, "doctor: all checks passed")
-	assert.Contains(t, res.stdout, "graphify: not installed")
+	assert.Contains(t, res.stdout, "graph engine: built-in Go")
 
 	// With an empty PATH, parent-process detection cannot run, so detect is deterministic.
 	res = c.run(c.repo, nil, "detect")
@@ -191,6 +191,7 @@ func TestIntegrationFullWorkflowWithoutPythonOrBash(t *testing.T) {
 	assert.Contains(t, res.stdout, "project: "+c.repo)
 	assert.Contains(t, res.stdout, "harness: unknown")
 	assert.Contains(t, res.stdout, "icm: integration-test")
+	assert.Contains(t, res.stdout, "graph: built-in (", "status must show built-in graph after remember")
 	assert.Contains(t, res.stdout, "(1 lessons)")
 
 	res = c.run(c.repo, nil, "guide")
@@ -212,6 +213,95 @@ func TestIntegrationFullWorkflowWithoutPythonOrBash(t *testing.T) {
 	}
 	_, err = os.Stat(filepath.Join(c.repo, "src", "keep.py"))
 	require.NoError(t, err, "keep.py must remain")
+}
+
+func TestIntegrationBuiltInGraphWorkflow(t *testing.T) {
+	c := newCLIRunner(t)
+	c.write("go.mod", "module example.com/demo\n\ngo 1.24.0\n")
+	c.write("pkg/math.go", "package pkg\n\n// NOTE: Add is intentionally simple and used by the demo.\nfunc Add(a, b int) int { return a + b }\n\nfunc Sum(xs []int) int {\n\ttotal := 0\n\tfor _, x := range xs { total = Add(total, x) }\n\treturn total\n}\n")
+	c.write("cmd/main.go", "package main\n\nimport (\n\t\"fmt\"\n\t\"example.com/demo/pkg\"\n)\n\nfunc main() { fmt.Println(pkg.Sum([]int{1, 2, 3})) }\n")
+	c.write("docs/guide.md", "# Guide\n\nSee the [math package](../pkg/math.go).\n\n## Why this exists\nWHY: keep the demo small.\n")
+
+	require.Equal(t, 0, c.run(c.repo, nil, "init", "--harness", "agents").exitCode)
+	res := c.run(c.repo, nil, "graph", "update", ".")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Graph updated:")
+	for _, rel := range []string{"graphify-out/graph.json", "graphify-out/GRAPH_REPORT.md", "graphify-out/graph.html"} {
+		_, err := os.Stat(filepath.Join(c.repo, filepath.FromSlash(rel)))
+		require.NoError(t, err, "missing %s", rel)
+	}
+
+	res = c.run(c.repo, nil, "graph", "status")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "nodes:")
+
+	res = c.run(c.repo, nil, "graph", "query", "Add", "--budget", "100")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "NODE Add")
+
+	res = c.run(c.repo, nil, "graph", "explain", "Sum")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Outgoing:")
+	assert.Contains(t, res.stdout, "Add")
+
+	res = c.run(c.repo, nil, "graph", "path", "main", "Sum")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Shortest path")
+
+	res = c.run(c.repo, nil, "graph", "affected", "Add", "--depth", "2")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Sum")
+
+	res = c.run(c.repo, nil, "graph", "god-nodes", "--limit", "5")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "God nodes")
+
+	res = c.run(c.repo, nil, "graph", "cluster-only", "--no-label")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Clustered")
+
+	res = c.run(c.repo, nil, "graph", "label")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "community-1")
+
+	for _, format := range []string{"html", "callflow-html", "svg", "graphml", "neo4j", "falkordb", "wiki", "obsidian", "json"} {
+		res = c.run(c.repo, nil, "graph", "export", format)
+		require.Equal(t, 0, res.exitCode, "export %s: %s", format, res.stderr)
+		assert.Contains(t, res.stdout, "Exported "+format)
+	}
+
+	res = c.run(c.repo, nil, "graph", "save-result", "result text")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	res = c.run(c.repo, nil, "graph", "reflect", "reflection text")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+
+	res = c.run(c.repo, nil, "graph", "tree")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Graph tree")
+
+	res = c.run(c.repo, nil, "graph", "benchmark")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Graph benchmark")
+
+	res = c.run(c.repo, nil, "graph", "watch", "--once", "--no-viz")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Graph updated")
+
+	res = c.run(c.repo, nil, "graph", "merge-graphs", "graphify-out/graph.json", "--out", "graphify-out/merged.json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Merged")
+
+	res = c.run(c.repo, nil, "graph", "global", "--out", "graphify-out/global.json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Global graph")
+
+	res = c.run(c.repo, nil, "graph", "provider")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "local")
+
+	res = c.run(c.repo, nil, "graph", "check-update")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "icm integration-test")
 }
 
 func TestIntegrationHookLifecycle(t *testing.T) {

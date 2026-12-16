@@ -45,14 +45,17 @@ Commands:
   remember "<text>" [stage]   Save a lesson to graphify-out/memory/LESSONS.md
   recall                      Show saved lessons
   clean                       Remove stale artifacts (__pycache__, *.pyc, *.pyo, *.bak, .DS_Store, empty dirs)
-  status                      Show project, harness, Graphify, and lesson state
+  status                      Show project, harness, built-in graph, and lesson state
   doctor                      Check guardrails and prerequisites
   detect                      Print the detected agent harness (claude, cursor, codex, gemini, unknown)
   session                     Session start: detect harness, show rule file, print saved lessons
   connect [harness]           Connect this repo to a harness (auto, claude, cursor, codex, gemini, agents)
+  graph <command>             Build, query, cluster, and export the built-in knowledge graph
   hook install|uninstall      Manage the optional git post-commit cleanup hook
   version                     Print the icm version
   help                        Show this help
+
+Run 'icm graph help' for graph commands and visualization exports.
 `)
 }
 
@@ -107,6 +110,8 @@ func (a *app) run(args []string) int {
 		return a.cmdSession(root)
 	case "connect":
 		return a.cmdConnect(root, rest, false)
+	case "graph":
+		return a.cmdGraph(root, rest)
 	case "hook":
 		return a.cmdHook(root, rest)
 	default:

@@ -74,18 +74,8 @@ func (a *app) saveLesson(root, text, stage string) (string, error) {
 		return "", err
 	}
 
-	a.refreshGraphify(root)
+	a.refreshGraph(root)
 	return p, nil
-}
-
-func (a *app) refreshGraphify(root string) {
-	if a.getenv("ICM_SKIP_GRAPHIFY") == "1" {
-		return
-	}
-	if _, err := a.lookPath("graphify"); err != nil {
-		return
-	}
-	_ = a.runCmd("graphify", "update", root, "--no-cluster")
 }
 
 func (a *app) cmdRemember(root string, args []string) int {

@@ -1,22 +1,15 @@
 # CLI Reference
 
-The `icm` binary is the main interface. In a cloned repo you can use `./icm-memory.sh` instead for most commands.
+The `icm` binary is the interface for memory, harness setup, cleanup, and the built-in graph engine.
 
 ## Syntax
 
 ```bash
 icm <command> [args...]
+icm graph <subcommand> [args...]
 ```
 
 On Windows, the executable is `icm.exe`; type `icm` in PowerShell or Command Prompt once it is on your PATH.
-
-Legacy wrapper (bash + Python 3, run from anywhere inside the cloned repo):
-
-```bash
-./icm-memory.sh <command> [args...]
-```
-
-The wrapper supports: `guide`, `remember`, `recall`, `clean`, `status`, `doctor`, `detect`, `session`, `connect`, `hook`, `help`. It does not have `init` or `version`.
 
 ## Exit codes
 
@@ -25,6 +18,7 @@ The wrapper supports: `guide`, `remember`, `recall`, `clean`, `status`, `doctor`
 | `0` | Success |
 | `1` | Runtime error, write failure, or guardrail refusal |
 | `2` | Usage error, unknown command, unknown harness, or missing required argument |
+| `4` | Graph query, path, explain, or affected lookup found no match |
 
 ## Commands
 
@@ -154,7 +148,7 @@ Save a lesson to `graphify-out/memory/LESSONS.md`.
 - Text is required; missing or blank text exits `2` with usage.
 - Newlines and carriage returns are replaced with spaces in text and stage.
 - Stage is optional. When present it is shown as `[stage]`.
-- If `graphify` is on PATH and `ICM_SKIP_GRAPHIFY` is not `1`, the command also runs `graphify update <root> --no-cluster` best-effort.
+- After saving, the command refreshes `graphify-out/graph.json` with the built-in graph engine unless `ICM_SKIP_GRAPH=1`. Refresh failures do not fail the save.
 - If the file does not exist, it is created with a header.
 - The file keeps its two header lines and is capped at 100 lines total.
 
@@ -170,7 +164,7 @@ Remove stale artifacts under the repository root.
 Removed:
 
 - `__pycache__` directories and their contents
-- Files matching `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, `.graphify_learning.json.bak`
+- Files matching `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`
 - Empty directories, deepest first
 
 Never touched:
@@ -196,7 +190,7 @@ Print:
 - Project root
 - Detected harness
 - `icm` version
-- Graphify state: installed path or local fallback
+- Built-in graph state: node and edge counts, or a hint to run `icm graph update`
 - Lessons file path and lesson count, or a hint to run `icm init`
 
 ```bash
@@ -214,7 +208,7 @@ Checks:
 - Cleanup refuses `/`
 - Cleanup refuses the home directory
 - Harness detection runs
-- Info line for Graphify availability
+- Info line for built-in graph engine state
 
 ```bash
 icm doctor
@@ -229,7 +223,7 @@ Hook body:
 ```sh
 #!/bin/sh
 # icm-agent-memory post-commit cleanup
-(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || python3 graphify/auto_cleanup.py >/dev/null 2>&1 || true
+(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || true
 ```
 
 Behavior:
@@ -244,12 +238,98 @@ icm hook install
 icm hook uninstall
 ```
 
+## Graph commands
+
+`icm graph` is the built-in local knowledge graph engine. It extracts code, docs, notes, and lessons, clusters the graph, queries it, and writes visualizations and exports. Run `icm graph help` for built-in usage.
+
+### `icm graph update [path] [--no-cluster] [--no-viz] [--force] [--out DIR]`
+
+Scan a repository and write `graphify-out/graph.json`, `GRAPH_REPORT.md`, and `graph.html`. `--no-cluster` skips communities, `--no-viz` skips the HTML view, `--force` bypasses the change check, and `--out DIR` changes the output directory.
+
+### `icm graph extract [path] [--code-only] [--deep] [--out DIR]`
+
+Extraction-focused entry point. `--code-only` skips docs and notes; `--deep` enables larger files and deeper relations.
+
+### `icm graph watch [path] [--interval 2s] [--once]`
+
+Rebuild the graph when files change. `--once` runs one update and exits.
+
+### `icm graph cluster-only [path] [--no-label] [--no-viz] [--graph PATH]`
+
+Recompute communities from an existing graph and rewrite outputs.
+
+### `icm graph label [path] [--graph PATH]`
+
+Assign readable community labels in the existing graph.
+
+### `icm graph query "<question>" [--budget N] [--dfs] [--seed X] [--context C] [--graph PATH]`
+
+Search the graph and print matching nodes with a token budget. Exits `4` when nothing matches.
+
+### `icm graph explain <symbol> [--graph PATH]`
+
+Show a symbol's incoming and outgoing relations with files and lines. Exits `4` when the symbol is not found.
+
+### `icm graph path <from> <to> [--undirected] [--graph PATH]`
+
+Print the shortest path between two symbols. Exits `4` when no path exists.
+
+### `icm graph affected <symbol> [--depth N] [--relation R] [--graph PATH]`
+
+Find dependents of a symbol. Structural edges are ignored by default. Exits `4` when nothing is found.
+
+### `icm graph god-nodes [--limit N] [--graph PATH]`
+
+List the most connected nodes.
+
+### `icm graph tree [--graph PATH]`
+
+Print a compact hierarchy view of the graph.
+
+### `icm graph benchmark [--graph PATH]`
+
+Print graph size and load/build timing information.
+
+### `icm graph export <format> [--graph PATH] [--out PATH]`
+
+Export the graph. Formats: `html`, `callflow-html`, `wiki`, `obsidian`, `svg`, `graphml`, `neo4j`, `falkordb`, `json`.
+
+### `icm graph save-result "<text>"` and `icm graph reflect "<text>"`
+
+Append work results to `graphify-out/memory/RESULTS.md` or reflections to `graphify-out/memory/REFLECTIONS.md`.
+
+### `icm graph merge-graphs <graph.json>... [--out PATH]`
+
+Merge graph files into one graph.
+
+### `icm graph global [path] [--out PATH]`
+
+Build or merge a global graph from multiple repositories.
+
+### `icm graph status [--graph PATH]`
+
+Print graph file location and counts.
+
+### `icm graph provider` and `icm graph check-update`
+
+`provider` prints the local built-in extractor. `check-update` prints the current version and update channel.
+
+### `icm graph clone <url> [dest] [--no-graph]`
+
+Clone a repository with git, then build its graph unless `--no-graph` is set. This is the only command that uses the network, and only when you run it.
+
+### `icm graph hook install|uninstall`
+
+Same behavior as `icm hook install|uninstall`.
+
+See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and visualization formats.
+
 ## Environment variables
 
 | Variable | Used by | Effect |
 |----------|---------|--------|
-| `ICM_SKIP_GRAPHIFY` | `remember`, `guide` | Set to `1` to skip the optional `graphify update` call |
-| `ICM_GIT_DIR` | `hook` | Override the `.git` directory path (mainly for tests and custom layouts) |
+| `ICM_SKIP_GRAPH` | `remember`, `guide` | Set to `1` to skip the automatic graph refresh |
+| `ICM_GIT_DIR` | `hook`, `graph clone`, `graph hook` | Override the `.git` directory path (mainly for tests and custom layouts) |
 | `HOME` / `USERPROFILE` | `connect`, `clean`, `doctor` | Home directory used for the Claude skill path and home cleanup guardrail |
 | Harness variables | `detect`, `session`, `init`, `connect` | See [Agent Overview](agents/README.md) |
 
@@ -259,19 +339,9 @@ icm hook uninstall
 |------|------------|
 | `icm/01-problem/CONTEXT.md` ... `icm/05-reflection/CONTEXT.md` | `init` (only if missing) |
 | `graphify-out/memory/LESSONS.md` | `init` (if missing), `remember`, `guide` |
+| `graphify-out/memory/RESULTS.md`, `REFLECTIONS.md` | `graph save-result`, `graph reflect` |
+| `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html` | `graph update`, `remember` (graph.json only), `cluster-only` |
+| Graph exports (SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON) | `graph export` |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc` | `init`/`connect` (only if missing) |
 | `~/.claude/skills/icm-guide/SKILL.md` | `connect claude` |
 | `.git/hooks/post-commit` | `hook install` |
-
-## Legacy wrapper differences
-
-`./icm-memory.sh` runs the Python and bash implementations from the cloned repo:
-
-- Always runs in the repo where the script lives.
-- Requires `python3`.
-- Supports `status` fields for Python version and background loop PID.
-- `guide` delegates to `./icm-guide.sh`, which may start the background trigger loop.
-- `remember`/`clean` use `graphify/auto_memory.py` and `graphify/auto_cleanup.py`.
-- Does not have `init` or `version`.
-
-Use the binary when you want fast setup in any repo, Windows support, or no Python dependency.

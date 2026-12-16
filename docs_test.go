@@ -209,3 +209,56 @@ func TestDocsHaveNoInternalBrandNames(t *testing.T) {
 		}
 	}
 }
+
+func TestNoLegacyRuntimeFiles(t *testing.T) {
+	skipDirs := map[string]bool{
+		".git":         true,
+		"bin":          true,
+		"dist":         true,
+		"graphify-out": true,
+		"node_modules": true,
+		"vendor":       true,
+		"tmp":          true,
+	}
+	err := filepath.WalkDir(".", func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if path != "." && (skipDirs[name] || (strings.HasPrefix(name, ".") && name != ".cursor" && name != ".github")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		ext := strings.ToLower(filepath.Ext(path))
+		if ext == ".py" || ext == ".pyc" || ext == ".pyo" || ext == ".sh" || ext == ".bash" || ext == ".zsh" {
+			t.Errorf("legacy runtime file must not exist: %s", filepath.ToSlash(path))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDocsHaveNoLegacyRuntimeReferences(t *testing.T) {
+	bad := []string{
+		"icm-memory.sh", "icm-guide.sh", "install.sh", "python3", "pip3", "graphifyy",
+		"auto_memory", "auto_cleanup", "auto_trigger", "real_integration",
+		"icm_skip_graphify", "graphify update", "graphify install", ".graphify_learning.json",
+		"icm_agent_bg", "background loop", "local fallback", "legacy", "python",
+	}
+	for _, file := range markdownFiles(t) {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lower := strings.ToLower(string(data))
+		for _, word := range bad {
+			if strings.Contains(lower, word) {
+				t.Errorf("%s contains legacy runtime reference %q", file, word)
+			}
+		}
+	}
+}

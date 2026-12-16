@@ -14,3 +14,4 @@
 - Run `icm session` before editing
 - Use `icm recall` to check earlier lessons
 - Update `graphify-out/memory/LESSONS.md` through `icm remember`, not by hand, unless fixing a mistake
+- Run `icm graph update .` after code or doc changes

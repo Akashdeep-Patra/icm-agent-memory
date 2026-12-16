@@ -7,9 +7,9 @@ This is the full documentation index. Start with Getting Started if you are new,
 | Document | What it covers |
 |----------|----------------|
 | [Getting Started](getting-started.md) | Install, initialize a repo, and run your first session in a few minutes |
-| [Installation](installation.md) | Release binaries, `go install`, source builds, clone + scripts, checksums, upgrades |
+| [Installation](installation.md) | Release binaries, `go install`, source builds, checksums, upgrades |
 | [Operating Systems](operating-systems.md) | macOS, Linux, Windows, WSL, containers, CI runners, PATH setup |
-| [Concepts](concepts.md) | What ICM folders, lessons, cleanup, and harness detection are, and what the system lets you do |
+| [Concepts](concepts.md) | What ICM folders, lessons, graph engine, cleanup, and harness detection are |
 | [CLI Reference](cli-reference.md) | Every command, argument, exit code, environment variable, and output file |
 | [Workflows](workflows.md) | Daily use, stage-by-stage work, team and multi-agent memory, CI use |
 
@@ -28,7 +28,7 @@ This is the full documentation index. Start with Getting Started if you are new,
 
 | Document | What it covers |
 |----------|----------------|
-| [Graphify Integration](graphify.md) | Optional `graphify` graph refresh, fallback behavior, legacy scripts, hooks |
+| [Built-in Graph Engine](graphify.md) | Local graph extraction, visualization, queries, clustering, exports, work memory |
 | [Architecture](architecture.md) | Tech stack, components, data flow, repository layout, extension points |
 | [Security and Privacy](security-privacy.md) | Local-only design, cleanup rules, hooks, sensitive lessons |
 | [Comparison](comparison.md) | How this project compares with graph and memory tools |
@@ -44,7 +44,7 @@ This is the full documentation index. Start with Getting Started if you are new,
 |------|---------|
 | [README](../README.md) | Project overview and quick start |
 | [HARNESSES.md](../HARNESSES.md) | Per-harness commands shipped inside initialized repos |
-| [SKILL.md](../SKILL.md) | Agent skill format, triggers, and fallback behavior |
+| [SKILL.md](../SKILL.md) | Agent skill format, triggers, and workflow |
 | [AGENTS.md](../AGENTS.md) | Universal agent rules and guardrails |
 | [CLAUDE.md](../CLAUDE.md) | Rule file for Claude Code |
 | [GEMINI.md](../GEMINI.md) | Rule file for Gemini CLI |

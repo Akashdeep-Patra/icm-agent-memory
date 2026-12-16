@@ -15,6 +15,10 @@ cat icm/01-problem/CONTEXT.md
 # ...
 cat icm/05-reflection/CONTEXT.md
 
+# Refresh and query the local graph
+icm graph update .
+icm graph query "how does this feature work"
+
 # Save lessons as you learn
 icm remember "Use the fake clock in tests" 04-testing
 
@@ -23,6 +27,42 @@ icm clean
 ```
 
 Next session, `icm session` or `icm recall` shows the saved lessons.
+
+## Exploring the graph
+
+```bash
+# Build the graph and open the interactive view
+icm graph update .
+open graphify-out/graph.html        # macOS; use xdg-open on Linux
+
+# Inspect a symbol and its callers or callees
+icm graph explain Handler
+icm graph affected Handler --depth 2
+
+# Find a path between two symbols
+icm graph path main Handler
+
+# List hubs and communities
+icm graph god-nodes
+head -60 graphify-out/GRAPH_REPORT.md
+```
+
+Exports are useful for other tools:
+
+```bash
+icm graph export svg
+icm graph export graphml
+icm graph export neo4j
+icm graph export wiki
+icm graph export obsidian
+icm graph export callflow-html
+```
+
+For watch mode during editing:
+
+```bash
+icm graph watch . --interval 2s
+```
 
 ## Stage-by-stage workflow
 
@@ -80,10 +120,10 @@ Any number of agents can share one repo:
 
 1. Run `icm init --harness auto` once, or run `icm init --harness agents` and connect specific agents later.
 2. Each agent reads its rule file (`CLAUDE.md`, `GEMINI.md`, `.cursor/rules/icm-agent-memory.mdc`, or `AGENTS.md`).
-3. Every agent uses the same `icm session`, `icm remember`, and `icm clean` commands.
-4. Lessons flow through `graphify-out/memory/LESSONS.md`.
+3. Every agent uses the same `icm session`, `icm remember`, `icm graph`, and `icm clean` commands.
+4. Lessons flow through `graphify-out/memory/LESSONS.md`; graph data flows through `graphify-out/graph.json`.
 
-Example handoff: Cursor plans in stage 02, Claude Code implements in stage 03, Codex writes tests in stage 04. Each agent sees the earlier lessons.
+Example handoff: Cursor plans in stage 02, Claude Code implements in stage 03, Codex writes tests in stage 04. Each agent sees the earlier lessons and can query the same graph.
 
 ## Multiple repositories
 
@@ -95,15 +135,21 @@ for repo in ~/code/project-a ~/code/project-b; do
 done
 ```
 
-Memory stays per repository. There is no hidden global database. This makes each repo self-contained and easy to copy or archive.
+Memory stays per repository. There is no hidden global database. To combine graphs locally:
+
+```bash
+icm graph merge-graphs project-a/graphify-out/graph.json project-b/graphify-out/graph.json --out graphify-out/global.json
+icm graph global ~/code --out graphify-out/global.json
+```
 
 ## CI and headless agents
 
-Use the binary in CI to persist build and test knowledge:
+Use the binary in CI to persist build and test knowledge and check the graph:
 
 ```bash
 icm init --harness agents
 icm session
+icm graph update . --no-viz
 # run build and tests
 if [ $? -eq 0 ]; then
   icm remember "CI build and tests passed on $(uname -s)" 04-testing
@@ -121,42 +167,27 @@ Install the optional post-commit hook to clean artifacts after each commit:
 icm hook install
 ```
 
-The hook tries `icm clean` first, then falls back to `python3 graphify/auto_cleanup.py`, and never fails the commit.
-
-Remove it with:
+The hook runs `icm clean` when `icm` is on PATH and never fails the commit. Remove it with:
 
 ```bash
 icm hook uninstall
 ```
 
-## Legacy background loop
+## Graph automation
 
-In the cloned repo workflow, `./install.sh` starts a background loop that:
-
-- Cleans stale artifacts every 60 seconds.
-- Checks ICM stage updates and saves lessons when stage files change.
-- Stores its PID in `~/.icm_agent_bg.pid`.
-
-Check status:
+Use graph commands in scripts and checks:
 
 ```bash
-./icm-memory.sh status
+# Rebuild once without the interactive page
+icm graph update . --no-viz
+
+# Fail a script when a symbol is missing from the graph
+icm graph explain RequiredSymbol >/dev/null
+
+# Save work results and reflections as plain memory
+icm graph save-result "Refactored the extraction pipeline"
+icm graph reflect "Watch mode needs ignore rules for generated files"
 ```
-
-Start manually:
-
-```bash
-source ./graphify/auto_trigger.sh
-```
-
-Stop:
-
-```bash
-kill "$(cat "$HOME/.icm_agent_bg.pid")" 2>/dev/null
-rm -f "$HOME/.icm_agent_bg.pid"
-```
-
-The binary workflow does not need a background loop. Use `icm remember`, `icm guide`, and `icm hook install` when you want automation.
 
 ## Memory hygiene
 

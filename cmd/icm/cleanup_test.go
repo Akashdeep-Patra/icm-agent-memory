@@ -63,7 +63,6 @@ func TestCleanRootRemovesStaleArtifacts(t *testing.T) {
 		"src/c.pyo",
 		"src/d.bak",
 		"src/.DS_Store",
-		"src/.graphify_learning.json.bak",
 		"src/keep.py",
 		"src/keep.bak.txt",
 		".git/hooks/pre-commit",
@@ -86,7 +85,6 @@ func TestCleanRootRemovesStaleArtifacts(t *testing.T) {
 		"src/c.pyo",
 		"src/d.bak",
 		"src/.DS_Store",
-		"src/.graphify_learning.json.bak",
 		"empty/deep",
 		"empty",
 	} {

@@ -2,7 +2,7 @@
 
 Claude Code reads `CLAUDE.md` from the project root and can load skills from `~/.claude/skills/`.
 
-## Setup with the binary
+## Setup
 
 ```bash
 cd your-project
@@ -23,15 +23,6 @@ To copy the skill explicitly (even when `~/.claude` does not exist yet):
 icm connect claude
 ```
 
-## Setup with the legacy scripts
-
-```bash
-./install.sh
-./icm-memory.sh connect claude
-```
-
-`install.sh` copies the skill when `~/.claude` exists. `connect claude` always copies it.
-
 ## Start of session
 
 Claude Code reads `CLAUDE.md` automatically. The rules tell it to run:
@@ -40,17 +31,11 @@ Claude Code reads `CLAUDE.md` automatically. The rules tell it to run:
 icm session
 ```
 
-or
-
-```bash
-./icm-memory.sh session
-```
-
 That prints saved lessons and the stage files.
 
-If the skill is installed and your Claude Code setup supports skill invocation, `/icm-guide` is available. The binary and wrapper commands work without the skill.
+If the skill is installed and your Claude Code setup supports skill invocation, `/icm-guide` is available. The commands work without the skill.
 
-## Saving lessons
+## Saving lessons and using the graph
 
 After a stage or a useful discovery:
 
@@ -58,7 +43,14 @@ After a stage or a useful discovery:
 icm remember "Learned that the API needs a trailing slash" 03-implementation
 ```
 
-If Graphify is installed, `icm` also refreshes the code graph best-effort.
+Build the graph and open the visualization:
+
+```bash
+icm graph update .
+open graphify-out/graph.html
+```
+
+`icm remember` also refreshes `graphify-out/graph.json` best-effort. Use `icm graph query`, `explain`, or `affected` to inspect the graph from the terminal.
 
 ## Detection hints
 
@@ -82,5 +74,6 @@ Use `icm` in PowerShell. The skill path is `%USERPROFILE%\.claude\skills\icm-gui
 | `SKILL.md` | Skill definition and workflow details |
 | `~/.claude/skills/icm-guide/SKILL.md` | Installed skill copy |
 | `graphify-out/memory/LESSONS.md` | Shared lessons |
+| `graphify-out/graph.json` | Shared graph data |
 
-Do not edit global Claude configuration by hand for this tool. Only the skill file above is written outside the project, and only when you run `connect claude` or `install.sh`.
+Do not edit global Claude configuration by hand for this tool. Only the skill file above is written outside the project, and only when you run `connect claude`.

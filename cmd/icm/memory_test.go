@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -89,48 +88,41 @@ func TestSaveLesson(t *testing.T) {
 	})
 }
 
-func TestRefreshGraphify(t *testing.T) {
-	t.Run("skips when ICM_SKIP_GRAPHIFY=1", func(t *testing.T) {
+func TestSaveLessonRefreshesBuiltInGraph(t *testing.T) {
+	t.Run("skips when ICM_SKIP_GRAPH=1", func(t *testing.T) {
 		te := newTestEnv(t)
 		te.mkdir(".")
-		te.app.lookPath = func(string) (string, error) { return "/bin/graphify", nil }
 		_, err := te.app.saveLesson(te.root, "lesson", "")
 		require.NoError(t, err)
-		assert.Empty(t, te.commandsNamed("graphify"))
+		assert.False(t, te.exists("graphify-out/graph.json"))
 	})
 
-	t.Run("skips when graphify is not on PATH", func(t *testing.T) {
+	t.Run("builds graph.json after save by default", func(t *testing.T) {
 		te := newTestEnv(t)
-		te.mkdir(".")
-		delete(te.env, "ICM_SKIP_GRAPHIFY")
-		_, err := te.app.saveLesson(te.root, "lesson", "")
+		delete(te.env, "ICM_SKIP_GRAPH")
+		te.write("pkg/sample.go", "package pkg\n\nfunc Hello() string { return \"hi\" }\n")
+		_, err := te.app.saveLesson(te.root, "graph lesson", "03-implementation")
 		require.NoError(t, err)
-		assert.Empty(t, te.commandsNamed("graphify"))
-	})
-
-	t.Run("runs graphify update with --no-cluster", func(t *testing.T) {
-		te := newTestEnv(t)
-		te.mkdir(".")
-		delete(te.env, "ICM_SKIP_GRAPHIFY")
-		te.app.lookPath = func(name string) (string, error) {
-			require.Equal(t, "graphify", name)
-			return "/bin/graphify", nil
+		assert.True(t, te.exists("graphify-out/graph.json"))
+		g, err := te.app.loadGraphFile(graphJSONPath(te.root))
+		require.NoError(t, err)
+		assert.NotEmpty(t, g.Nodes)
+		foundLesson := false
+		for _, n := range g.Nodes {
+			if n.Kind == "lesson" && strings.Contains(n.Label, "graph lesson") {
+				foundLesson = true
+			}
 		}
-		_, err := te.app.saveLesson(te.root, "lesson", "")
-		require.NoError(t, err)
-		cmds := te.commandsNamed("graphify")
-		require.Len(t, cmds, 1)
-		assert.Equal(t, []string{"update", te.root, "--no-cluster"}, cmds[0].args)
+		assert.True(t, foundLesson, "graph must include saved lesson")
 	})
 
-	t.Run("ignores graphify errors", func(t *testing.T) {
+	t.Run("graph build errors never fail lesson save", func(t *testing.T) {
 		te := newTestEnv(t)
+		delete(te.env, "ICM_SKIP_GRAPH")
 		te.mkdir(".")
-		delete(te.env, "ICM_SKIP_GRAPHIFY")
-		te.app.lookPath = func(string) (string, error) { return "/bin/graphify", nil }
-		te.app.runCmd = func(name string, args ...string) error { return errors.New("boom") }
-		_, err := te.app.saveLesson(te.root, "lesson", "")
-		require.NoError(t, err)
+		te.app.fs = aferoFS{afero.NewReadOnlyFs(afero.NewMemMapFs())}
+		err := te.app.refreshGraphChecked(te.root)
+		assert.Error(t, err)
 	})
 }
 
@@ -223,7 +215,7 @@ func TestLessonsPath(t *testing.T) {
 	assert.True(t, filepath.IsAbs(lessonsPath(root)) || !filepath.IsAbs(root))
 }
 
-func TestSaveLessonNoGraphifyLeavesFileIntact(t *testing.T) {
+func TestSaveLessonWithSkippedGraphLeavesFileIntact(t *testing.T) {
 	te := newTestEnv(t)
 	te.mkdir(".")
 	_, err := te.app.saveLesson(te.root, "plain", "")

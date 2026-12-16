@@ -9,4 +9,4 @@
 ## Test files
 - Keep tests near the code they cover
 - For this project, run `make test` (unit + integration) and `make test-short` (unit only)
-- Optional graph refresh: `graphify update <root> --no-cluster` when `graphify` is on PATH
+- Built-in graph checks: `icm graph update .`, `icm graph query`, and `icm graph export html`

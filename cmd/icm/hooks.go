@@ -9,7 +9,7 @@ import (
 const hookMarker = "# icm-agent-memory post-commit cleanup"
 
 const hookBody = "#!/bin/sh\n" + hookMarker + "\n" +
-	"(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || python3 graphify/auto_cleanup.py >/dev/null 2>&1 || true\n"
+	"(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || true\n"
 
 func (a *app) cmdHook(root string, args []string) int {
 	hookFile := filepath.Join(root, ".git", "hooks", "post-commit")
@@ -97,10 +97,10 @@ func (a *app) cmdDoctor(root string) int {
 	}
 	ok("harness detection runs", a.detectHarnessRuntime() != "")
 
-	if _, err := a.lookPath("graphify"); err == nil {
-		fmt.Fprintln(a.stdout, "info - graphify: installed")
+	if _, err := a.fs.Stat(graphJSONPath(root)); err == nil {
+		fmt.Fprintln(a.stdout, "info - graph engine: built-in Go (graph exists; run 'icm graph update' to refresh)")
 	} else {
-		fmt.Fprintln(a.stdout, "info - graphify: not installed (local fallback is active)")
+		fmt.Fprintln(a.stdout, "info - graph engine: built-in Go (run 'icm graph update' to build the graph)")
 	}
 
 	if failed {

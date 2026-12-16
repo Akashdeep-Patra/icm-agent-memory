@@ -1,117 +1,142 @@
-# Graphify Integration
+# Built-in Graph Engine
 
-Graphify is optional. The core memory and cleanup features work with plain files alone.
+`icm` includes a Go-native knowledge graph engine. It extracts code symbols, documentation, notes, and lessons locally, builds a graph, clusters it, queries it, and exports visualizations and data files. It uses only the Go standard library and needs no external graph tool, runtime, network connection, or API key.
 
-## With the binary
+The engine keeps the `graphify-out/` output path so existing repos, `.gitignore` rules, and scripts continue to work. All commands are part of the installable `icm` binary.
 
-When `graphify` is on your PATH and `ICM_SKIP_GRAPHIFY` is not `1`, these commands run:
-
-```bash
-graphify update <project-root> --no-cluster
-```
-
-- `icm remember` runs it after saving a lesson.
-- `icm guide` runs it after each saved lesson.
-
-The call is best-effort. If it fails, lesson saving still succeeds. The binary does not install Graphify and does not require Python.
-
-Disable the refresh for one run or a whole shell:
+## Quick start
 
 ```bash
-ICM_SKIP_GRAPHIFY=1 icm remember "Lesson without graph refresh"
-export ICM_SKIP_GRAPHIFY=1
+cd your-project
+icm graph update .
+icm status
+icm graph query "how does authentication work"
 ```
 
-Check Graphify state:
-
-```bash
-icm status      # shows installed path or local fallback
-icm doctor      # shows info line for Graphify
-```
-
-## Installing Graphify (optional)
-
-The legacy Python workflow uses the `graphifyy` package and the `graphify` command. Existing project docs state that `graphifyy` needs Python 3.11.5 or newer:
-
-```bash
-pip3 install graphifyy
-graphify --version
-```
-
-Graphify is not required for:
-
-- Creating ICM folders
-- Saving and reading lessons
-- Cleaning stale artifacts
-- Harness detection and connection
-- Rule file generation
-
-## Real Graphify vs local fallback
-
-| Feature | Graphify installed | Local fallback |
-|---------|--------------------|----------------|
-| Lesson saving | Appends to `LESSONS.md` and runs `graphify update` | Appends to `LESSONS.md` only |
-| Recall | Reads `LESSONS.md` | Reads `LESSONS.md` |
-| Cleanup | Local removal of stale artifacts | Local removal of stale artifacts |
-| Harness detection | Works | Works |
-| Network or API key | Not needed | Not needed |
-
-The user experience is the same. The only difference is the optional code graph refresh in `graphify-out/`.
-
-## Legacy Python scripts
-
-The cloned repo keeps the shell and Python implementation:
+`icm graph update .` writes:
 
 | File | Purpose |
 |------|---------|
-| `install.sh` | Create ICM folders, `LESSONS.md`, rule checks, optional Claude skill copy, start background loop |
-| `icm-memory.sh` | Harness-neutral wrapper: `guide`, `remember`, `recall`, `clean`, `status`, `doctor`, `detect`, `session`, `connect`, `hook`, `help` |
-| `icm-guide.sh` | Guided workflow entry point |
-| `graphify/auto_memory.py` | Append lessons with dedup and size limit |
-| `graphify/auto_cleanup.py` | Remove stale artifacts with path guardrails |
-| `graphify/real_integration.py` | Detect Graphify and call it when available; otherwise use local files |
-| `graphify/auto_trigger.sh` | Background loop every 60 seconds (lessons + cleanup) |
+| `graphify-out/graph.json` | Full graph with nodes, edges, communities, stats, and source locations |
+| `graphify-out/GRAPH_REPORT.md` | Human-readable summary: god nodes, communities, relation counts, notes |
+| `graphify-out/graph.html` | Self-contained interactive visualization opened in any browser |
 
-The legacy scripts require bash and Python 3. They run against the repository they live in.
+Open `graphify-out/graph.html` directly in a browser. It has no external assets or server requirement.
 
-### Direct Python commands
+## Building and refreshing
 
 ```bash
-# Save a lesson
-python3 graphify/auto_memory.py "My lesson text" "01-problem"
-
-# Clean stale artifacts
-python3 graphify/auto_cleanup.py
+icm graph update [path] [--no-cluster] [--no-viz] [--force] [--out DIR]
+icm graph extract [path] [--code-only] [--deep] [--out DIR]
+icm graph watch [path] [--interval 2s] [--once]
+icm graph cluster-only [path] [--no-label] [--no-viz] [--graph PATH]
+icm graph label [path] [--graph PATH]
 ```
 
-### Background loop
+- `update` scans the repository, extracts the graph, clusters it, and writes all default outputs. `--no-cluster` skips community detection, `--no-viz` skips `graph.html`, `--force` bypasses the change check, and `--out DIR` changes the output directory.
+- `extract` is the extraction-focused entry point. `--code-only` skips documentation and notes; `--deep` includes larger files and more relation detail.
+- `watch` rebuilds when files change. Use `--once` for CI or scripts.
+- `cluster-only` recomputes communities from an existing `graph.json` without rescanning source files.
+- `label` assigns readable labels to communities in the existing graph.
 
-`install.sh` sources `graphify/auto_trigger.sh` and stores a PID in `~/.icm_agent_bg.pid`. Each cycle:
+`icm remember` refreshes `graphify-out/graph.json` after saving a lesson. This refresh is best-effort and never blocks lesson saving. Set `ICM_SKIP_GRAPH=1` to disable automatic refresh.
 
-1. Removes stale artifacts.
-2. Checks for changed `CONTEXT.md` files and saves lessons when stage files change.
+## What gets extracted
 
-The loop stops when the terminal session ends or when you kill the PID.
+- **Go source**: packages, functions, methods, types, structs, interfaces, constants, imports, calls, and containment using the Go parser and AST.
+- **Other languages**: symbols and relations from JavaScript, TypeScript, JSX/TSX, Java, C/C++, C#, Rust, Ruby, PHP, Swift, Kotlin, Scala, shell, SQL, and similar source files through deterministic line and pattern extraction.
+- **Markdown and docs**: headings, document links, rationale notes (`WHY:`, `NOTE:`, `HACK:`, `TODO:`), and section structure. `docs/` links become doc-to-doc and doc-to-file edges.
+- **Lessons**: saved lessons in `graphify-out/memory/LESSONS.md` become memory nodes.
+- **Structure**: directory/file containment, imports and references, call edges, and documentation links.
 
-## Git hook
+Extraction is deterministic and local. It does not call a model or upload source code.
 
-`icm hook install` (or `./icm-memory.sh hook install`) adds `.git/hooks/post-commit`:
+## Querying the graph
 
-```sh
-#!/bin/sh
-# icm-agent-memory post-commit cleanup
-(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || python3 graphify/auto_cleanup.py >/dev/null 2>&1 || true
+```bash
+icm graph query "<question>" [--budget N] [--dfs] [--seed X] [--context C] [--graph PATH]
+icm graph explain <symbol> [--graph PATH]
+icm graph path <from> <to> [--undirected] [--graph PATH]
+icm graph affected <symbol> [--depth N] [--relation R] [--graph PATH]
+icm graph god-nodes [--limit N] [--graph PATH]
+icm graph tree [--graph PATH]
+icm graph benchmark [--graph PATH]
+icm graph status [--graph PATH]
 ```
 
-The hook works with either the binary or the legacy script. It refuses to overwrite a foreign hook.
+- `query` searches nodes and traverses the graph within a token budget. Use `--dfs` for depth-first traversal, `--seed` to start from specific terms, and `--context` to filter by relation type.
+- `explain` prints one symbol's incoming and outgoing relations with file, line, and confidence details.
+- `path` finds the shortest path between two symbols. `--undirected` ignores edge direction.
+- `affected` finds dependents of a symbol up to a depth. Structural edges (`contains`, `rationale`, `references`) are ignored by default so impact results stay useful.
+- `god-nodes` lists the most connected symbols.
+- `tree` prints a compact hierarchy and `benchmark` reports graph size and load/build timings.
+
+Commands exit with code `4` when a query, path, explanation, or affected lookup finds no match.
+
+## Clustering
+
+Communities are computed locally with deterministic label propagation. Each community gets an ID, a readable label based on member names, and member counts. Community data is stored in `graph.json` and used by `GRAPH_REPORT.md`, the visualization, and exports.
+
+```bash
+icm graph cluster-only --no-viz
+icm graph label
+```
+
+## Visualization and exports
+
+```bash
+icm graph export <format> [--graph PATH] [--out PATH]
+```
+
+| Format | Output | Use |
+|--------|--------|-----|
+| `html` | `graphify-out/graph.html` | Default interactive graph view |
+| `callflow-html` | `graphify-out/callflow.html` | Focused call-flow visualization |
+| `svg` | `graphify-out/graph.svg` | Static vector image |
+| `graphml` | `graphify-out/graph.graphml` | yEd, Gephi, and other GraphML tools |
+| `neo4j` | `graphify-out/graph.cypher` | Neo4j Cypher import script |
+| `falkordb` | `graphify-out/graph-falkordb.cypher` | FalkorDB Cypher import script |
+| `wiki` | `graphify-out/wiki/` | Markdown wiki with one page per community |
+| `obsidian` | `graphify-out/obsidian/` | Markdown vault with wiki-links |
+| `json` | `graphify-out/graph.export.json` | Normalized graph data for other tools |
+
+The HTML outputs are self-contained: CSS and JavaScript are embedded, and no CDN or network connection is used.
+
+## Work memory and multi-repository graphs
+
+```bash
+icm graph save-result "Implemented the graph query command"
+icm graph reflect "Clustering is stable with the current tie-break rules"
+icm graph merge-graphs graphify-out/graph.json --out graphify-out/merged.json
+icm graph global --out graphify-out/global.json
+```
+
+- `save-result` appends work results to `graphify-out/memory/RESULTS.md`.
+- `reflect` appends reflections to `graphify-out/memory/REFLECTIONS.md`.
+- `merge-graphs` combines one or more graph files into one graph.
+- `global` builds or merges a graph covering multiple repositories.
+
+## Utilities
+
+```bash
+icm graph provider        # prints: local (built-in Go extractor; no network or API key)
+icm graph check-update    # prints current version and update channel
+icm graph clone <url> [dest] [--no-graph]
+icm graph hook install|uninstall
+```
+
+`clone` uses `git` only when you run it explicitly, then optionally builds the cloned repository's graph. `hook` is the same optional post-commit cleanup hook as `icm hook`.
 
 ## Generated files
 
 | Path | Meaning |
 |------|---------|
 | `graphify-out/memory/LESSONS.md` | Plain-file lesson memory |
-| `graphify-out/graph.json` | Graph output from Graphify when available |
-| `graphify-out/cache/` | Graphify cache |
-| `graphify-out/manifest.json`, `.graphify_*` | Graphify metadata |
+| `graphify-out/memory/RESULTS.md` | Work results saved by `graph save-result` |
+| `graphify-out/memory/REFLECTIONS.md` | Reflections saved by `graph reflect` |
+| `graphify-out/graph.json` | Graph data |
+| `graphify-out/GRAPH_REPORT.md` | Graph report |
+| `graphify-out/graph.html` | Interactive visualization |
+| `graphify-out/` exports | Optional SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON |
 
-Only `LESSONS.md` is required by the core workflow. The rest can be regenerated or ignored.
+Generated outputs can be regenerated at any time. Only `graph.json` and `LESSONS.md` are needed by the core memory workflow.

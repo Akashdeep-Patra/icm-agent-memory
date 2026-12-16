@@ -5,9 +5,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go)](go.mod)
 
-Portable memory and safe cleanup for coding agents. Keep lessons in plain files inside your repository and share them across sessions, agents, operating systems, and teammates.
+Portable memory, a local knowledge graph, and safe cleanup for coding agents. Keep lessons in plain files inside your repository and share them across sessions, agents, operating systems, and teammates.
 
-Works with Claude Code, Cursor, Codex, Gemini CLI, or any agent that reads files or runs commands. Ships as one static Go binary with embedded templates. No Python, no database, no MCP server, no API key, no network calls.
+Works with Claude Code, Cursor, Codex, Gemini CLI, or any agent that reads files or runs commands. Ships as one static Go binary with embedded templates and a built-in graph engine. No external runtime, no database, no MCP server, no API key, no network calls.
 
 ## Contents
 
@@ -28,12 +28,13 @@ Works with Claude Code, Cursor, Codex, Gemini CLI, or any agent that reads files
 
 ## Why icm-agent-memory
 
-AI coding agents forget what they learn between sessions. They also leave stale files behind: `__pycache__`, `*.pyc`, `*.bak`, `.DS_Store`, and empty folders.
+AI coding agents forget what they learn between sessions. They also leave stale files behind, and they need a fast way to understand an unfamiliar codebase.
 
-`icm-agent-memory` solves both with plain files and simple commands:
+`icm-agent-memory` solves these with plain files and simple commands:
 
 - **Lesson memory**: save what worked and failed, then recall it next session or in another agent.
 - **Stage context**: five numbered ICM folders guide work from problem to reflection.
+- **Built-in graph**: extract code, docs, notes, and lessons into a queryable graph with an interactive visualization and exports.
 - **Safe cleanup**: remove generated artifacts without touching `.git` or source files.
 - **Agent portability**: one repository works with many agents and every major OS.
 - **Team sharing**: lessons are Markdown files you can commit, review, and merge like code.
@@ -42,20 +43,19 @@ AI coding agents forget what they learn between sessions. They also leave stale 
 
 - **One static binary** for macOS, Linux, and Windows on `amd64` and `arm64`.
 - **Embedded templates**: rule files, stage context, guides, and license live inside the binary.
+- **Built-in Go graph engine**: extraction, clustering, reports, queries, impact analysis, and self-contained HTML visualization.
+- **Graph exports**: HTML, callflow HTML, SVG, GraphML, Neo4j/FalkorDB Cypher, Markdown wiki, Obsidian vault, and JSON.
+- **Graph workflows**: watch mode, work results, reflections, graph merging, and multi-repository global graphs.
 - **`icm init`** sets up any repository in one step and never overwrites existing files.
 - **Harness detection** from environment variables and parent process names.
 - **Per-harness connection** for Claude Code, Cursor, Codex, Gemini CLI, and generic agents.
 - **Lesson management** with newline sanitization, duplicate skipping, and a 100-line cap.
 - **Guardrailed cleanup** that refuses filesystem roots and your home directory.
-- **Optional Graphify refresh** when the `graphify` command is installed; full local fallback otherwise.
 - **Optional git hook** that runs cleanup after each commit and refuses to overwrite foreign hooks.
-- **Legacy shell + Python workflow** for users who prefer a cloned repo and background loop.
 - **Layered test suite**: unit tests with OS mocks, real-filesystem tests, integration tests against the compiled binary, and a fuzz test.
 - **CI and release automation** on Ubuntu, macOS, and Windows, with one-click GitHub Actions releases, version bumps, and checksums.
 
 ## Quick Start
-
-### Option A: binary (recommended)
 
 Install `icm` from [GitHub Releases](https://github.com/Akashdeep-Patra/icm-agent-memory/releases), with Go, or from source:
 
@@ -77,6 +77,14 @@ icm doctor                  # checks setup and guardrails
 icm session                 # start of session: detect harness, show rules and lessons
 ```
 
+Build and explore the local knowledge graph:
+
+```bash
+icm graph update .          # writes graph.json, GRAPH_REPORT.md, graph.html
+open graphify-out/graph.html
+icm graph query "how does authentication work"
+```
+
 During work:
 
 ```bash
@@ -84,21 +92,6 @@ icm remember "Run migrations before integration tests" 03-implementation
 icm recall
 icm clean
 ```
-
-### Option B: clone + scripts (legacy)
-
-This path clones the repo and uses bash and Python 3:
-
-```bash
-git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
-cd icm-agent-memory
-./install.sh
-./icm-memory.sh doctor
-./icm-memory.sh status
-./icm-memory.sh session
-```
-
-`install.sh` creates the stage folders and lessons file, checks for Graphify, copies the Claude skill when `~/.claude` exists, and starts the background loop if the scripts are present.
 
 Full setup steps for every OS are in [Getting Started](docs/getting-started.md) and [Installation](docs/installation.md).
 
@@ -161,12 +154,37 @@ Lessons are stored in `graphify-out/memory/LESSONS.md`:
 `icm clean` removes only generated artifacts under the repository root:
 
 - `__pycache__/` directories
-- `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, `.graphify_learning.json.bak`
+- `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`
 - Empty directories, deepest first
 
 It skips `.git`, refuses `/`, the Windows volume root, and your home directory, and never touches files outside the repo.
 
-### 4. Harness detection and connection
+### 4. Built-in graph engine
+
+`icm graph update .` scans source code, documentation, notes, and saved lessons and writes:
+
+- `graphify-out/graph.json` - nodes and edges with kinds, files, lines, communities, and confidence labels
+- `graphify-out/graph.html` - self-contained interactive visualization
+- `graphify-out/GRAPH_REPORT.md` - god nodes, communities, relation counts, and rationale notes
+
+The engine uses the Go standard library: Go AST extraction for Go files, deterministic line and pattern extraction for other languages, headings and links for Markdown, and memory nodes for lessons. Clustering uses deterministic label propagation.
+
+Query and export the graph:
+
+```bash
+icm graph query "where is auth handled" --budget 600
+icm graph explain Handler
+icm graph path main Handler
+icm graph affected Handler --depth 2
+icm graph god-nodes
+icm graph export svg
+icm graph export graphml
+icm graph export wiki
+```
+
+`icm remember` refreshes `graph.json` best-effort after saving a lesson. Set `ICM_SKIP_GRAPH=1` to disable it. See [Built-in Graph Engine](docs/graphify.md) for all commands and formats.
+
+### 5. Harness detection and connection
 
 `icm init --harness auto`, `icm detect`, and `icm session` check environment variables first, then parent process names up to five levels, and fall back to `unknown`.
 
@@ -177,12 +195,6 @@ It skips `.git`, refuses `/`, the Windows volume root, and your home directory, 
 - Any other agent → `AGENTS.md` or pasted instructions
 
 `icm connect <harness>` confirms or installs the matching files. See [Agent Overview](docs/agents/README.md).
-
-### 5. Optional Graphify integration
-
-If the `graphify` command is on PATH, `icm remember` and `icm guide` also run `graphify update <root> --no-cluster` best-effort. Failures are ignored. Set `ICM_SKIP_GRAPHIFY=1` to disable it.
-
-Without Graphify, lesson saving, recall, cleanup, and harness setup work the same. See [Graphify Integration](docs/graphify.md).
 
 ## Works With Any Agent
 
@@ -205,7 +217,7 @@ Start at the [documentation index](docs/README.md).
 | [Getting Started](docs/getting-started.md) | First setup in one repository |
 | [Installation](docs/installation.md) | Release binaries, checksums, Go install, source builds, upgrades, uninstall |
 | [Operating Systems](docs/operating-systems.md) | macOS, Linux, Windows, WSL, containers, CI, PATH setup |
-| [Concepts](docs/concepts.md) | ICM folders, lessons, cleanup, harness detection, what the system enables |
+| [Concepts](docs/concepts.md) | ICM folders, lessons, graph engine, cleanup, harness detection |
 | [CLI Reference](docs/cli-reference.md) | Every command, argument, exit code, environment variable, and file |
 | [Workflows](docs/workflows.md) | Daily use, stage workflow, teams, multiple agents, CI, hooks |
 | [Agent Overview](docs/agents/README.md) | Support matrix and auto-detection details |
@@ -214,7 +226,7 @@ Start at the [documentation index](docs/README.md).
 | [Codex](docs/agents/codex.md) | `AGENTS.md` and headless usage |
 | [Gemini CLI](docs/agents/gemini-cli.md) | `GEMINI.md` setup |
 | [Any Other Agent](docs/agents/generic-agents.md) | Generic prompt and integration patterns |
-| [Graphify Integration](docs/graphify.md) | Optional graph refresh, fallback, legacy scripts |
+| [Built-in Graph Engine](docs/graphify.md) | Local extraction, queries, clustering, visualization, exports, work memory |
 | [Architecture](docs/architecture.md) | Tech stack, components, data flow, extension points |
 | [Security and Privacy](docs/security-privacy.md) | Local-only design, cleanup safety, sensitive lessons |
 | [Comparison](docs/comparison.md) | How this project compares with other memory tools |
@@ -233,8 +245,6 @@ Start at the [documentation index](docs/README.md).
 
 ## CLI Quick Reference
 
-Every command works as `icm <command>` with the binary, or `./icm-memory.sh <command>` in a clone (except `init` and `version`).
-
 | Command | What it does |
 |---------|--------------|
 | `icm init [--harness auto\|claude\|cursor\|codex\|gemini\|agents]` | Set up a repo; creates only missing files |
@@ -243,11 +253,23 @@ Every command works as `icm <command>` with the binary, or `./icm-memory.sh <com
 | `icm recall` | Print all saved lessons |
 | `icm session` | Start of session: harness, rule file, recent lessons, stages |
 | `icm clean` | Remove stale artifacts safely |
-| `icm status` | Show project, harness, Graphify state, and lesson count |
+| `icm status` | Show project, harness, built-in graph state, and lesson count |
 | `icm doctor` | Check setup and guardrails |
 | `icm detect` | Print detected harness or `unknown` |
 | `icm connect [harness]` | Connect to a harness; defaults to auto |
 | `icm hook install\|uninstall` | Manage optional git post-commit cleanup hook |
+| `icm graph update [path]` | Build graph.json, GRAPH_REPORT.md, and graph.html |
+| `icm graph query "<question>"` | Search and traverse the graph with a token budget |
+| `icm graph explain <symbol>` | Show one symbol and its relations |
+| `icm graph path <from> <to>` | Find the shortest path between symbols |
+| `icm graph affected <symbol>` | Find dependents of a symbol |
+| `icm graph god-nodes` | List the most connected symbols |
+| `icm graph export <format>` | Export html, callflow-html, svg, graphml, neo4j, falkordb, wiki, obsidian, or json |
+| `icm graph cluster-only` | Recompute communities from an existing graph |
+| `icm graph watch` | Rebuild the graph when files change |
+| `icm graph merge-graphs` | Merge graph files |
+| `icm graph global` | Build or merge a global graph |
+| `icm graph status` | Show graph location and counts |
 | `icm version` | Print the version |
 | `icm help` | Show help |
 
@@ -261,7 +283,7 @@ Full details, exit codes, and environment variables are in [CLI Reference](docs/
 | Linux | x86_64, arm64 | `icm-linux-amd64`, `icm-linux-arm64` |
 | Windows | x86_64, arm64 | `icm-windows-amd64.exe`, `icm-windows-arm64.exe` |
 
-Each release includes `SHA256SUMS`. The binary is static (`CGO_ENABLED=0`) and works without Python or bash. See [Installation](docs/installation.md) and [Operating Systems](docs/operating-systems.md).
+Each release includes `SHA256SUMS`. The binary is static (`CGO_ENABLED=0`) and has no runtime dependencies. See [Installation](docs/installation.md) and [Operating Systems](docs/operating-systems.md).
 
 ```bash
 # Check the version
@@ -269,6 +291,7 @@ icm version
 
 # Get help
 icm help
+icm graph help
 ```
 
 ## Testing, CI, and Releases
@@ -285,20 +308,19 @@ See [TESTING.md](TESTING.md) and [RELEASING.md](RELEASING.md).
 
 ## Guardrails
 
-- **Plain files only**: `LESSONS.md` and `icm/*/CONTEXT.md` are the source of truth. No database or MCP server.
+- **Plain files only**: `LESSONS.md`, `icm/*/CONTEXT.md`, and `graph.json` are the source of truth. No database or MCP server.
 - **No clobber**: `init` and `connect` never overwrite existing files; `hook install` refuses foreign hooks.
 - **Safe cleanup**: refuses `/`, the Windows root, and your home directory; skips `.git`; removes only known generated artifacts and empty directories.
-- **No global edits**: scripts and binary never edit shell profiles or global agent config. Only the optional Claude skill file is written outside the project.
-- **No network or keys**: no telemetry, no API calls, no accounts. Graphify refresh is optional and local.
-- **Honest reporting**: a lesson is saved or cleanup ran only when the command exits `0`.
+- **No global edits**: the binary never edits shell profiles or global agent config. Only the optional Claude skill file is written outside the project.
+- **No network or keys**: no telemetry, no API calls, no accounts. The graph engine runs locally.
+- **Honest reporting**: a lesson is saved, cleanup ran, or a graph was built only when the command exits `0`.
 
 ## Tech Stack
 
 - **Go 1.24+** with standard library only for the production binary
 - **Go `embed`** for bundled rule files and templates
+- **Go `go/parser` and `go/ast`** for source extraction
 - **Go testing + `afero` + `testify`** for tests
-- **Bash + Python 3** for the legacy scripts and optional background loop
-- **Graphify (`graphifyy`)** as an optional local graph tool
 - **GitHub Actions** for cross-platform CI and release publishing
 - **Markdown** documentation under `docs/`
 
@@ -310,7 +332,7 @@ See [Architecture](docs/architecture.md) for components, data flow, and extensio
 icm-agent-memory/
 ├── README.md                  Project overview
 ├── docs/                      Full documentation (index: docs/README.md)
-├── cmd/icm/                   Go CLI source and tests
+├── cmd/icm/                   Go CLI, graph engine source, and tests
 ├── embed.go                   Embedded rule files and templates
 ├── go.mod, go.sum             Go module
 ├── AGENTS.md                  Universal agent rules
@@ -320,14 +342,10 @@ icm-agent-memory/
 ├── SKILL.md                   Skill definition
 ├── RELEASING.md               Release process
 ├── TESTING.md                 Test process
-├── Makefile                   Build, test, docs-check, and release targets
+├── Makefile                   Build, test, graph, docs-check, and release targets
 ├── .cursor/rules/             Cursor project rule
 ├── .github/workflows/         CI and release workflows
 ├── icm/                       Stage templates
-├── graphify/                  Legacy Python helpers
-├── install.sh                 Legacy setup script
-├── icm-memory.sh              Legacy wrapper
-├── icm-guide.sh               Legacy guide script
 └── graphify-out/              Local generated output (gitignored)
 ```
 

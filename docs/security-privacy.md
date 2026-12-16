@@ -2,15 +2,15 @@
 
 ## Local-first by design
 
-`icm-agent-memory` stores memory as plain files in your repository. It has:
+`icm-agent-memory` stores memory and graph data as plain files in your repository. It has:
 
 - No server, account, or cloud storage
 - No telemetry or analytics
-- No network requests
 - No API keys or tokens
 - No database
+- No external graph service
 
-The optional Graphify integration runs the local `graphify` command if it is on PATH. Graphify is a separate tool; its behavior is outside this project.
+The graph engine is built into the `icm` binary. Extraction, clustering, visualization, and exports run locally. Core commands make no network requests. `icm graph clone` runs `git` only when you explicitly ask it to clone a repository.
 
 ## What data is written
 
@@ -18,23 +18,26 @@ Inside the project:
 
 - `icm/01-problem/CONTEXT.md` through `icm/05-reflection/CONTEXT.md`
 - `graphify-out/memory/LESSONS.md`
+- `graphify-out/memory/RESULTS.md` and `REFLECTIONS.md` when you use graph work memory
+- `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html`
+- Optional graph exports under `graphify-out/`
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`
 - `.cursor/rules/icm-agent-memory.mdc`
 
 Outside the project, only when you request it:
 
-- `~/.claude/skills/icm-guide/SKILL.md` via `icm connect claude` or legacy `install.sh`/`connect claude`
+- `~/.claude/skills/icm-guide/SKILL.md` via `icm connect claude`
 - `<repo>/.git/hooks/post-commit` via `hook install`
-- `~/.icm_agent_bg.pid` when the legacy background loop runs
 
 The tool never edits `~/.bashrc`, `~/.zshrc`, PowerShell profiles, or global agent config.
 
-## Lessons can contain sensitive data
+## Lessons and graph data can contain sensitive data
 
-`LESSONS.md` is plain text. It can hold file paths, internal names, error messages, or secrets that an agent decides to save. The tool does not redact content.
+`LESSONS.md` and `graph.json` are plain text. Lessons can hold file paths, internal names, error messages, or secrets that an agent decides to save. Graph nodes and edges include source file paths, symbol names, code excerpts, documentation links, and rationale notes. The tool does not redact content.
 
 - Do not save tokens, passwords, private keys, or customer data.
 - Review `graphify-out/memory/LESSONS.md` before committing it.
+- Treat generated graph files as a local artifact. Keep `graphify-out/` gitignored unless you intentionally share specific memory files.
 - If you share memory through git, treat it like source code with the same access control.
 - To remove a lesson, edit the file directly and commit or discard the change.
 
@@ -49,7 +52,6 @@ There is no encryption and no access control. File permissions and git repositor
 - `__pycache__/` directories
 - `*.pyc`, `*.pyo`, `*.bak`
 - `.DS_Store`
-- `.graphify_learning.json.bak`
 - Empty directories (deepest first)
 
 Protections:
@@ -74,7 +76,7 @@ The installed `post-commit` hook is a small shell script that runs cleanup and i
 ```sh
 #!/bin/sh
 # icm-agent-memory post-commit cleanup
-(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || python3 graphify/auto_cleanup.py >/dev/null 2>&1 || true
+(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || true
 ```
 
 `icm hook uninstall` removes only hooks with the managed marker. A foreign hook is preserved.
@@ -100,13 +102,9 @@ Before running a downloaded binary:
 
 ## Environment variables
 
-- `ICM_SKIP_GRAPHIFY=1` disables the optional Graphify refresh.
-- `ICM_GIT_DIR` overrides the `.git` folder path for hooks (mainly for tests and unusual layouts).
+- `ICM_SKIP_GRAPH=1` disables the automatic graph refresh after saving a lesson.
+- `ICM_GIT_DIR` overrides the `.git` folder path for hooks and graph clone (mainly for tests and unusual layouts).
 - Harness-detection variables are listed in [Agent Overview](agents/README.md).
-
-## Legacy scripts
-
-`install.sh` and the Python scripts use `bash` and `python3` and run locally. `install.sh` writes stage files, checks Graphify, may copy the Claude skill when `~/.claude` exists, and starts a background loop. Review scripts before running them from an untrusted fork.
 
 ## Reporting issues
 

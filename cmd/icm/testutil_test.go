@@ -77,7 +77,7 @@ func newTestEnv(t *testing.T, opts ...testEnvOption) *testEnv {
 		t:      t,
 		root:   filepath.Join(base, "repo"),
 		home:   filepath.Join(base, "home"),
-		env:    map[string]string{"ICM_SKIP_GRAPHIFY": "1"},
+		env:    map[string]string{"ICM_SKIP_GRAPH": "1"},
 		stdout: &bytes.Buffer{},
 		stderr: &bytes.Buffer{},
 	}

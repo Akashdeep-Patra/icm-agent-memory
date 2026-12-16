@@ -1,8 +1,6 @@
 # Using icm-agent-memory with different agent harnesses
 
-This repo keeps memory in plain files and runs through simple commands. It does not depend on one agent tool, an MCP server, a database, or an API key.
-
-Use `icm <command>` when the Go binary is installed. In a clone without the binary, use `./icm-memory.sh <command>` instead. The wrapper needs bash and Python 3; the binary has no runtime dependencies.
+This repo keeps memory in plain files and runs through the single `icm` Go binary. It does not depend on one agent tool, an MCP server, a database, or an API key.
 
 ## Quick reference
 
@@ -23,8 +21,6 @@ icm init --harness auto
 
 `init` creates the ICM folders, `LESSONS.md`, and all rule files. It never overwrites existing files.
 
-In a clone without the binary, run `./install.sh` once in the cloned repo. The wrapper runs against that repo only.
-
 ## Auto-detect the harness
 
 ```bash
@@ -44,7 +40,7 @@ Detection hints:
 
 ## Claude Code
 
-1. Run `icm init --harness claude`, or `./install.sh` plus `./icm-memory.sh connect claude` in a clone.
+1. Run `icm init --harness claude`.
 2. This keeps `CLAUDE.md` in the project and copies `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md`.
 3. Start Claude Code in the repo. It reads `CLAUDE.md` automatically. If slash commands are enabled and the skill is installed, `/icm-guide` works.
 4. Without the skill, Claude Code can still run `icm session`, `icm remember`, `icm clean`, and `icm guide`.
@@ -81,16 +77,15 @@ Or paste the content of `AGENTS.md` into the agent's system prompt or project in
 
 ## Self-contained binary
 
-The Go binary `icm` has the same commands and embedded templates. It needs no Python or bash, so it works on Windows too.
+The `icm` Go binary has the same commands, embedded templates, and the built-in graph engine. It has no runtime dependencies and works on Windows too.
 
 ```bash
 icm init --harness auto    # set up this repo (writes only missing files)
 icm connect auto           # connect to the detected harness
 icm session                # start of session
 icm doctor                 # check guardrails
+icm graph update .         # build graph.json, GRAPH_REPORT.md, graph.html
 ```
-
-Each `./icm-memory.sh <command>` below also works as `icm <command>` when the binary is installed.
 
 ## Commands every harness can use
 
@@ -100,21 +95,22 @@ icm guide                                        # run the ICM workflow
 icm remember "lesson text" 05-reflection         # save a lesson
 icm recall                                       # print saved lessons
 icm clean                                        # remove stale artifacts
-icm status                                       # show project, harness, graphify and lesson state
+icm status                                       # show project, harness, graph, and lesson state
 icm doctor                                       # check guardrails
+icm graph update .                               # build the local code/doc graph
+icm graph query "question"                       # search the graph
+icm graph export html                            # write the interactive visualization
 icm hook install                                 # optional git post-commit cleanup
 ```
-
-In a clone without the binary, use `./icm-memory.sh <command>` with the same arguments. The wrapper does not have `init` or `version`.
 
 ## Guardrails that make this portable
 
 - **No harness lock-in**: plain files and simple commands only. No MCP server, database, or API key.
 - **Safe cleanup**: removes only generated artifacts inside the repo. Skips `.git`. Refuses `/`, the Windows volume root, and the home directory.
-- **No global edits**: scripts never edit shell profiles. `connect claude` only writes `~/.claude/skills/icm-guide/SKILL.md` when you ask for it.
+- **No global edits**: the binary never edits shell profiles. `connect claude` only writes `~/.claude/skills/icm-guide/SKILL.md` when you ask for it.
 - **No clobber**: `init` and `connect` never overwrite existing files; `hook install` refuses to overwrite a foreign post-commit hook.
 - **No false claims**: a command is done only when it exits 0.
-- **Works from any folder**: the binary walks up to the folder containing `icm/`; `./icm-memory.sh` finds the repo root from its own path.
+- **Works from any folder**: the binary walks up to the folder containing `icm/`.
 
 ## Tested behavior
 
@@ -123,3 +119,4 @@ In a clone without the binary, use `./icm-memory.sh <command>` with the same arg
 - `connect claude` copies `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md`.
 - `connect cursor`, `connect codex`, `connect gemini`, and `connect agents` confirm the matching rule file.
 - `doctor` passes in an initialized repo and from a subfolder.
+- `graph update`, `query`, `path`, `explain`, `affected`, and `export` work with an empty `PATH`.

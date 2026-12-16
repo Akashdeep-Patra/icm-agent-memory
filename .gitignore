@@ -1,29 +1,23 @@
-# Graphify output
+# Graph output
 graphify-out/
-.graphify_learning.json
 
-# Python bytecode
+# Generated cache artifacts
 __pycache__/
 *.pyc
 *.pyo
-*.pyd
 
-# Virtual environments
+# Local environment
 .env/
-venv/
 .env.local/
 
 # OS files
 .DS_Store
 Thumbs.db
 
-# local state
+# Local state
 .freebuff/
 
 # Go build outputs
 /bin/
 /dist/
 /coverage.out
-
-# Install scripts
-*.sh.e

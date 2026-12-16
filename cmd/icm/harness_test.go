@@ -466,29 +466,26 @@ func TestCmdStatus(t *testing.T) {
 	version = "9.9.9"
 	defer func() { version = old }()
 
-	t.Run("no lessons and no graphify", func(t *testing.T) {
+	t.Run("no lessons and no graph", func(t *testing.T) {
 		te := newTestEnv(t)
 		require.Equal(t, 0, te.app.cmdStatus(te.root))
 		out := te.stdout.String()
 		assert.Contains(t, out, "project: "+te.root)
 		assert.Contains(t, out, "harness: unknown")
 		assert.Contains(t, out, "icm: 9.9.9")
-		assert.Contains(t, out, "graphify: not installed (local fallback is active)")
+		assert.Contains(t, out, "graph: built-in (not built yet; run 'icm graph update')")
 		assert.Contains(t, out, "lessons file: not created yet (run 'icm init')")
 	})
 
-	t.Run("counts lessons and shows graphify path", func(t *testing.T) {
+	t.Run("counts lessons and shows built-in graph", func(t *testing.T) {
 		te := newTestEnv(t)
-		te.app.lookPath = func(name string) (string, error) {
-			require.Equal(t, "graphify", name)
-			return "/usr/local/bin/graphify", nil
-		}
 		te.env["CLAUDECODE"] = "1"
 		te.write("graphify-out/memory/LESSONS.md", "# Lessons Learned\n\n- [a] one\n- [b] two\nnot a lesson\n")
+		te.write("graphify-out/graph.json", "{\"version\":\"1.0\",\"nodes\":[],\"edges\":[]}")
 		require.Equal(t, 0, te.app.cmdStatus(te.root))
 		out := te.stdout.String()
 		assert.Contains(t, out, "harness: claude")
-		assert.Contains(t, out, "graphify: installed (/usr/local/bin/graphify)")
+		assert.Contains(t, out, "graph: built-in (0 nodes, 0 edges)")
 		assert.Contains(t, out, "(2 lessons)")
 	})
 }

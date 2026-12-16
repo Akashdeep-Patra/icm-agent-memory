@@ -33,9 +33,8 @@ If the repo already has an `icm/` folder but you are in a subfolder, commands fi
 
 ## Commands clean or write in the wrong folder
 
-- With the binary, all commands except `init` walk up to the nearest folder containing `icm/`. Run `icm init` at the repo root first.
+- All commands except `init` walk up to the nearest folder containing `icm/`. Run `icm init` at the repo root first.
 - If no `icm/` folder exists anywhere above the current folder, commands use the current folder.
-- With `./icm-memory.sh`, commands always use the folder containing the script, not your current directory.
 
 ## `clean` refuses a path
 
@@ -91,15 +90,43 @@ Options:
 
 - Confirm `.git/hooks/post-commit` exists and is executable.
 - The hook runs on `git commit`, not on `git add`.
-- On Windows, Git for Windows runs hooks with its bundled shell. Make sure `icm` is on PATH for that shell, or use the Python fallback in the hook.
+- On Windows, Git for Windows runs hooks with its bundled shell. Make sure `icm` is on PATH for that shell.
 - Check for a foreign hook manager that rewrites hooks.
 
-## Graphify says "not installed" or takes no effect
+## Graph commands say the graph is not found
 
-- Graphify is optional. Lessons and cleanup work without it.
-- If you want graph refresh, install `graphifyy` as described in [Graphify Integration](graphify.md), ensure the `graphify` command is on PATH, and run `icm status`.
-- To skip it deliberately: `export ICM_SKIP_GRAPHIFY=1`.
-- The refresh is best-effort. Failures do not block lesson saving.
+Build the graph first:
+
+```bash
+cd your-project
+icm graph update .
+icm graph status
+```
+
+`graph status`, `query`, `explain`, `path`, `affected`, `god-nodes`, `tree`, `benchmark`, `cluster-only`, and `label` read `graphify-out/graph.json` by default. Use `--graph PATH` for a graph stored elsewhere.
+
+## Graph query or path returns exit code `4`
+
+Exit code `4` means the command ran correctly but found no match:
+
+- `query`: no nodes matched the terms. Try a shorter term or raise the budget.
+- `explain` or `affected`: the symbol is not in the graph. Run `icm graph update .` after changing code, or check the exact name with `icm graph query`.
+- `path`: no path connects the two symbols. Try `--undirected` or check that both nodes exist.
+
+## Automatic graph refresh does not run
+
+`icm remember` refreshes only `graphify-out/graph.json` and only when `ICM_SKIP_GRAPH` is not `1`. Run `icm graph update .` directly to also get clustering, the report, and HTML visualization. Refresh failures never block lesson saving.
+
+## Graph visualization looks empty or incomplete
+
+- Confirm `graphify-out/graph.json` has nodes: `icm graph status`.
+- Rebuild with `icm graph update . --force`.
+- Open `graphify-out/graph.html` directly in a browser. It needs no server; it embeds its own styles and scripts.
+- For code-only extraction, skip docs with `icm graph extract . --code-only`.
+
+## Graph output directory is wrong
+
+Use `--out DIR` with `graph update`, `graph extract`, or `graph export` to choose a different output location. Print commands accept `--graph PATH`.
 
 ## Lessons do not appear in `session` or `recall`
 
@@ -115,14 +142,6 @@ Options:
 - A file is read-only or locked by another program.
 - On Windows, check that the file is not open in another tool.
 - Run `icm doctor` after fixing permissions.
-
-## Shell wrapper fails on Windows
-
-`./icm-memory.sh` and `./install.sh` need bash and Python 3. Use the Windows binary instead, or run the scripts in WSL or Git Bash.
-
-## `python3 not found` with the wrapper
-
-Install Python 3 and make sure `python3` is on PATH, or switch to the binary.
 
 ## Tests or build fail locally
 
@@ -143,5 +162,6 @@ Run these and include the output in an issue (remove any sensitive paths or cont
 icm version
 icm status
 icm doctor
+icm graph status
 uname -a
 ```

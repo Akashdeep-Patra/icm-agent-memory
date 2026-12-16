@@ -110,7 +110,7 @@ func TestHookFileIsExecutableOnOSFS(t *testing.T) {
 }
 
 func TestCmdDoctor(t *testing.T) {
-	t.Run("passes on initialized repo without graphify", func(t *testing.T) {
+	t.Run("passes on initialized repo", func(t *testing.T) {
 		te := newTestEnv(t)
 		te.mkdir(".")
 		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
@@ -123,18 +123,18 @@ func TestCmdDoctor(t *testing.T) {
 		assert.Contains(t, out, "ok   - cleanup refuses unsafe base path")
 		assert.Contains(t, out, "ok   - cleanup refuses home directory")
 		assert.Contains(t, out, "ok   - harness detection runs")
-		assert.Contains(t, out, "info - graphify: not installed (local fallback is active)")
+		assert.Contains(t, out, "info - graph engine: built-in Go (run 'icm graph update' to build the graph)")
 		assert.Contains(t, out, "doctor: all checks passed")
 	})
 
-	t.Run("reports installed graphify", func(t *testing.T) {
+	t.Run("reports existing graph", func(t *testing.T) {
 		te := newTestEnv(t)
 		te.mkdir(".")
 		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
-		te.app.lookPath = func(string) (string, error) { return "/bin/graphify", nil }
+		te.write("graphify-out/graph.json", "{\"version\":\"1.0\",\"nodes\":[],\"edges\":[]}")
 		te.clearOutput()
 		require.Equal(t, 0, te.app.cmdDoctor(te.root))
-		assert.Contains(t, te.stdout.String(), "info - graphify: installed")
+		assert.Contains(t, te.stdout.String(), "graph exists")
 	})
 
 	t.Run("fails on empty repo", func(t *testing.T) {

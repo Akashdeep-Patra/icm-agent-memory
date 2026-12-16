@@ -18,6 +18,7 @@ Focused commands:
 ```bash
 go test -run TestIntegration ./cmd/icm
 go test -run TestCleanRoot ./cmd/icm
+go test -run TestSaveLessonRefreshesBuiltInGraph ./cmd/icm
 go test -fuzz=FuzzSaveLesson -fuzztime=10s ./cmd/icm
 ```
 
@@ -25,9 +26,9 @@ go test -fuzz=FuzzSaveLesson -fuzztime=10s ./cmd/icm
 
 | Layer | Files | What it covers |
 |-------|-------|----------------|
-| Unit tests | `cmd/icm/*_test.go` | Command logic, guardrails, detection, lesson persistence, cleanup, hooks, doctor |
+| Unit tests | `cmd/icm/*_test.go` | Command logic, graph engine, guardrails, detection, lesson persistence, cleanup, hooks, doctor |
 | OS adapter | `TestCleanRootWithOSFS`, `TestHookFileIsExecutableOnOSFS` | Real temp directories, symlinks, executable bits |
-| Integration | `cmd/icm/integration_test.go` | Compiled binary run in temp repos with an isolated environment |
+| Integration | `cmd/icm/integration_test.go` | Compiled binary run in temp repos with an isolated environment, including graph workflow with empty `PATH` |
 | Fuzz | `FuzzSaveLesson` | Newline/stage injection, line cap, and empty input handling |
 | Embedded assets | `TestEmbeddedAssetsPresent` | Every required template, doc, and rule file is embedded and non-empty |
 | Documentation | `docs_test.go` | Required docs exist, `docs/README.md` links every doc, relative links and anchors resolve, no internal brand names |
@@ -38,14 +39,14 @@ The production CLI uses a small `app` struct (`cmd/icm/app.go`) with injectable 
 
 - `fs` - `fileSystem` interface; production uses `osFS`, tests use an `afero` in-memory filesystem
 - `getenv` - environment lookups
-- `lookPath` - tool discovery for `graphify`
+- `lookPath` - binary discovery (for example git in explicit graph clone)
 - `runCmd` / `runOutput` - command execution and `ps`/`tasklist` process inspection
 - `homeDir`, `now`, `getwd`, `getppid`, `goos` - user home, clock, working directory, parent PID, and OS name
 - `stdout` / `stderr` - captured output buffers
 
 The binary itself has no third-party runtime dependencies. `afero` and `testify` are test-only dependencies.
 
-`newTestEnv` (`cmd/icm/testutil_test.go`) creates a fake app with a memory filesystem, fixed clock (`2026-12-16 10:30:00`), temp root and home paths, recorded commands, and a default environment with `ICM_SKIP_GRAPHIFY=1`.
+`newTestEnv` (`cmd/icm/testutil_test.go`) creates a fake app with a memory filesystem, fixed clock (`2026-12-16 10:30:00`), temp root and home paths, recorded commands, and a default environment with `ICM_SKIP_GRAPH=1`.
 
 ## Integration tests
 
@@ -53,10 +54,10 @@ The binary itself has no third-party runtime dependencies. `afero` and `testify`
 
 - a temp repo as the working directory
 - `HOME` and `USERPROFILE` set to a temp home
-- `PATH` set to an empty directory (no Python, bash, git, or other tools)
-- `ICM_SKIP_GRAPHIFY` left unset so the Graphify fallback path is tested
+- `PATH` set to an empty directory (no external runtimes or tools)
+- `ICM_SKIP_GRAPH` left unset for graph workflow tests
 
-Covered end-to-end: `version`, `init` with auto-detect, `doctor`, `detect`, `session`, `remember`, `recall`, `status`, `guide`, `clean`, `hook install|uninstall` (including foreign-hook protection), subfolder root resolution, home-directory cleanup guardrail, and `connect` with Claude skill copy.
+Covered end-to-end: `version`, `init` with auto-detect, `doctor`, `detect`, `session`, `remember`, `recall`, `status`, `guide`, `clean`, `hook install|uninstall` (including foreign-hook protection), subfolder root resolution, home-directory cleanup guardrail, `connect` with Claude skill copy, and the full `graph` workflow (update, status, query, explain, path, affected, god-nodes, cluster-only, label, all export formats, save-result, reflect, tree, benchmark, watch `--once`, merge-graphs, global, provider, check-update).
 
 Integration tests skip automatically under `go test -short`.
 

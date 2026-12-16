@@ -1,4 +1,4 @@
-.PHONY: build test test-short test-cover docs-check vet release setup graphify icm remember clean help
+.PHONY: build test test-short test-cover docs-check vet release graph icm clean help
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -31,11 +31,8 @@ release: ## Cross-compile icm for all targets into dist/ (VERSION=1.2.3 to stamp
 	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "$(LDFLAGS)" -o dist/icm-windows-amd64.exe ./cmd/icm
 	CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -ldflags "$(LDFLAGS)" -o dist/icm-windows-arm64.exe ./cmd/icm
 
-setup: ## One-click setup: ICM folders + Graphify + agent skills (script version)
-	@bash install.sh
-
-graphify: ## Build/rebuild Graphify knowledge graph
-	graphify install
+graph: ## Build the built-in graph for this repo
+	go run ./cmd/icm graph update .
 
 icm: ## Show ICM folder structure and CONTEXT.md
 	@echo "ICM folders:"
@@ -44,13 +41,9 @@ icm: ## Show ICM folder structure and CONTEXT.md
 	@echo "CONTEXT.md files:"
 	@find icm -name "CONTEXT.md" -exec echo "--- {} ---" \; -exec cat {} \;
 
-remember: ## Save a lesson to Graphify memory
-	@echo "Usage: /graphify remember 'lesson text'"
-	@echo "Or: python3 graphify/auto_memory.py 'lesson text' [stage]"
-
 clean: ## Auto-cleanup: remove stale artifacts, pycache, temp files
 	@echo "🧹 Cleaning stale artifacts..."
-	@rm -rf graphify-out/__pycache__ .graphify_learning.json.bak
+	@rm -rf graphify-out/__pycache__
 	@find . -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
 	@find . -name "*.pyc" -delete 2>/dev/null || true
 	@find . -name "*.pyo" -delete 2>/dev/null || true

@@ -6,9 +6,8 @@
 |-------|------------|-------|
 | Core CLI | Go 1.24 | Static binaries, production uses only the standard library |
 | Embedded files | Go `embed` | Rule files, guides, license, stage templates |
+| Graph engine | Go standard library | Extraction, clustering, queries, reports, HTML visualization, exports |
 | Tests | Go `testing`, `testify`, `afero` | Test-only dependencies; not linked into the binary |
-| Legacy workflow | Bash + Python 3 | `install.sh`, `icm-memory.sh`, `graphify/*.py` |
-| Optional graph | Graphify (`graphifyy`) | Called only when the `graphify` command is on PATH |
 | CI | GitHub Actions | Test matrix, race detector, coverage, cross-compile |
 | Release | GitHub Actions + `gh` | One-click version bumps, tag pushes, GitHub Releases |
 | Docs | Markdown | `README.md`, `docs/`, top-level rule docs |
@@ -19,9 +18,11 @@ The `icm` binary imports only the Go standard library:
 
 - `embed` for bundled templates and rule files
 - `os`, `io`, `io/fs`, `path/filepath` for filesystem work
-- `os/exec` for optional Graphify refresh and process-name detection
+- `os/exec` for parent-process detection and explicit `graph clone`
+- `go/parser`, `go/ast`, `go/token` for Go source extraction
+- `encoding/json` for graph data and exports
 - `runtime`, `runtime/debug`, `runtime.GOOS` handling for OS and version info
-- `time` for lesson timestamps
+- `time` for lesson timestamps, graph timings, and watch intervals
 
 There are no third-party runtime packages, no CGO, and no shared libraries.
 
@@ -36,16 +37,22 @@ See [Testing](../TESTING.md) for the test layers.
 
 ```text
 cmd/icm/
-├── main.go       Command dispatch, help text, version resolution, project root walking
-├── app.go        OS dependency container: filesystem, env, commands, clock, process info
-├── harness.go    Harness detection, init, connect, session, status, rule file handling
-├── memory.go     Lessons file read/write, remember, recall, guide, Graphify refresh
-├── cleanup.go    Safe artifact removal and guardrails
-├── hooks.go      Git post-commit hook management and doctor checks
-└── *_test.go     Unit, adapter, integration, and fuzz tests
+├── main.go           Command dispatch, help text, version resolution, project root walking
+├── app.go            OS dependency container: filesystem, env, commands, clock, process info
+├── harness.go        Harness detection, init, connect, session, status, rule file handling
+├── memory.go         Lessons file read/write, remember, recall, guide, graph refresh hook
+├── cleanup.go        Safe artifact removal and guardrails
+├── hooks.go          Git post-commit hook management and doctor checks
+├── graph_types.go    Graph schema, paths, load/save/normalize, stats
+├── graph_extract.go  Local extraction, clustering orchestration, default graph outputs
+├── graph_cluster.go  Deterministic label-propagation communities and labels
+├── graph_export.go   Report, HTML, callflow, SVG, GraphML, Cypher, wiki, Obsidian exports
+├── graph_query.go    Query, explain, path, affected, god-nodes, tree, benchmark, merge/global
+├── graph_cmd.go      `icm graph` dispatch, flags, watch, export, cluster-only, provider, clone
+└── *_test.go         Unit, adapter, integration, and fuzz tests
 
-embed.go          Embeds AGENTS.md, CLAUDE.md, GEMINI.md, HARNESSES.md, SKILL.md,
-                  LICENSE, icm/*/CONTEXT.md, and .cursor/rules
+embed.go              Embeds AGENTS.md, CLAUDE.md, GEMINI.md, HARNESSES.md, SKILL.md,
+                      LICENSE, icm/*/CONTEXT.md, and .cursor/rules
 ```
 
 ## Data flow
@@ -61,9 +68,16 @@ icm init ────────────────┼──► icm/*/CONT
               project files (source of truth)
                          │
 icm session / recall ◄───┤
-icm remember ────────────┤──► LESSONS.md (+ optional graphify update)
+icm remember ────────────┤──► LESSONS.md (+ best-effort built-in graph refresh)
 icm guide ───────────────┤──► LESSONS.md + cleanup
 icm clean ───────────────┘──► removes only generated artifacts
+
+icm graph update . ──────► scan code/docs/notes/lessons
+                         │
+                         ├──► graphify-out/graph.json
+                         ├──► graphify-out/GRAPH_REPORT.md
+                         ├──► graphify-out/graph.html
+                         └──► export formats on request
 ```
 
 ### OS abstraction
@@ -72,7 +86,7 @@ icm clean ───────────────┘──► removes only
 
 - `fs` - production `osFS`, tests `aferoFS` over an in-memory filesystem
 - `getenv`, `lookPath`, `homeDir`, `getwd`, `getppid`, `goos`
-- `runCmd`, `runOutput` for Graphify and process inspection
+- `runCmd`, `runOutput` for explicit git clone and process inspection
 - `now`, `stdout`, `stderr`
 
 Commands are methods on `*app`. `run()` creates the production app. Tests create a fake app with deterministic time, env, commands, and filesystem.
@@ -81,6 +95,17 @@ Commands are methods on `*app`. `run()` creates the production app. Tests create
 
 `init` uses the current directory. All other commands call `resolveRoot`, which walks up from the current directory until it finds a folder named `icm/`. If none exists, the current directory is used. This lets commands run from nested subfolders.
 
+### Graph engine
+
+The graph engine is part of the `icm` binary and writes JSON with a stable schema:
+
+- Nodes have an ID, label, kind, source file, line, community, and metadata.
+- Edges have a source, target, relation, confidence label, and optional rationale.
+- Communities have an ID, label, and member count.
+- Stats record file, node, edge, and community counts.
+
+Extraction is deterministic: Go files use the standard AST, other languages use line and pattern extraction, Markdown uses headings and links, and lessons become memory nodes. Clustering uses deterministic label propagation with stable tie-breaking. All outputs derive from the same graph data, so reports, HTML visualization, and exports stay consistent.
+
 ### Guardrails in code
 
 - `writeIfMissing` checks for an existing file before creating it.
@@ -88,6 +113,7 @@ Commands are methods on `*app`. `run()` creates the production app. Tests create
 - `cleanRoot` skips `.git` directories during the walk and never follows a path outside the root.
 - `cmdHook` checks for the managed marker before overwriting a hook, and only removes managed hooks.
 - `saveLesson` rejects empty text and sanitizes newlines in text and stage.
+- Graph refresh after `saveLesson` is best-effort and skipped when `ICM_SKIP_GRAPH=1`.
 
 ## Embedded assets
 
@@ -98,17 +124,6 @@ Commands are methods on `*app`. `run()` creates the production app. Tests create
 - `.cursor/rules/icm-agent-memory.mdc`
 
 If you change a template or rule file, the next binary build includes the change. Tests check that every required asset exists and contains no internal brand markers.
-
-## Legacy implementation
-
-The repo still contains the original shell and Python workflow:
-
-- `install.sh` sets up folders and starts the background loop.
-- `icm-memory.sh` wraps commands and detects harnesses.
-- `icm-guide.sh` runs the guided workflow.
-- `graphify/*.py` handles lesson saving, cleanup, and optional Graphify detection.
-
-The Go binary and the scripts share the same file formats: `icm/*/CONTEXT.md` and `graphify-out/memory/LESSONS.md`.
 
 ## CI and release
 
@@ -129,34 +144,33 @@ icm-agent-memory/
 ├── SKILL.md                   Skill definition
 ├── RELEASING.md               Release process
 ├── TESTING.md                 Test process
-├── Makefile                   Build, test, release, clean targets
+├── Makefile                   Build, test, graph, release, clean targets
 ├── embed.go                   Embedded asset list
 ├── go.mod, go.sum             Go module
-├── cmd/icm/                   Go CLI source and tests
+├── cmd/icm/                   Go CLI, graph engine source, and tests
 ├── docs/                      Full documentation
 ├── .cursor/rules/             Cursor rule
 ├── .github/workflows/         CI and release workflows
-├── graphify/                  Legacy Python helpers
 ├── icm/                       Stage templates
-├── install.sh                 Legacy setup script
-├── icm-memory.sh              Legacy wrapper
-└── icm-guide.sh               Legacy guide script
+└── graphify-out/              Local generated graph output (gitignored)
 ```
 
 ## Extension points
 
+- **New language extractor**: add an extractor in `cmd/icm/graph_extract.go`, register file extensions, and add tests.
+- **New export format**: add a renderer in `cmd/icm/graph_export.go`, wire it into `cmdGraphExport`, and document it.
+- **New query command**: add parsing and output in `cmd/icm/graph_query.go`, dispatch in `graph_cmd.go`, and tests.
 - **New cleanup pattern**: add to `stalePatterns` in `cmd/icm/cleanup.go` and add tests.
 - **New harness**: add env hints in `detectFromEnv`, connect behavior in `connectHarness`, rule mapping in `ruleFileFor`, and docs in `docs/agents/`.
 - **New command**: add usage text, dispatch in `(*app).run`, implementation, unit tests, integration tests, and CLI reference docs.
 - **New embedded asset**: add the path to `embed.go` and update `icm init`/`connect` if it should be copied.
-- **New OS**: the code uses `filepath`, `runtime.GOOS`, and injectable OS fields. Add build/CI coverage and OS docs.
 
 ## Design decisions
 
 1. **Plain files over a database.** Readable, diffable, portable, and easy to share through git.
-2. **One static binary.** Removes Python and shell dependencies and works on Windows.
+2. **One static binary.** Includes the graph engine and needs no external runtime, working on Windows too.
 3. **Small injectable app struct.** Keeps production code stdlib-only while making OS behavior fully testable.
 4. **No clobber.** Existing project files are user-owned.
 5. **Narrow cleanup.** Refuses dangerous paths and removes only known artifact patterns and empty directories.
-6. **Optional Graphify.** Works fully without it; uses it when present for a code graph refresh.
+6. **Local-first graph engine.** Deterministic extraction and clustering with no network, model, or API key.
 7. **Honest limits.** Per-repo memory, no network, no hosted service, no encryption.

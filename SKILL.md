@@ -1,6 +1,6 @@
 # icm-guide
 
-Agent skill for plain-file memory, stage context, and safe cleanup. Works with any coding agent that can read files or run commands.
+Agent skill for plain-file memory, stage context, built-in knowledge graph, and safe cleanup. Works with any coding agent that can read files or run commands.
 
 ## What it does
 
@@ -8,15 +8,17 @@ Agent skill for plain-file memory, stage context, and safe cleanup. Works with a
 - Reads `CONTEXT.md` in each folder for role and context
 - Saves lessons to `graphify-out/memory/LESSONS.md` after each stage
 - Recalls earlier lessons at session start
+- Builds a local knowledge graph from code, docs, notes, and lessons with `icm graph update`
+- Explores the graph with query, path, explain, affected, god-nodes, and interactive HTML visualization
+- Exports the graph to HTML, SVG, GraphML, Cypher, wiki, and Obsidian formats
 - Removes stale artifacts (`__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, empty directories) safely
-- Optionally refreshes a Graphify code graph when `graphify` is installed
 - Provides a `/icm-guide` slash command in harnesses that support skills
 
 ## Compatible agents
 
 | Harness | Rule file it reads | Also available |
 |---------|--------------------|----------------|
-| Claude Code | `CLAUDE.md` | Skill copied to `~/.claude/skills/icm-guide/SKILL.md` by `icm connect claude` or `install.sh` |
+| Claude Code | `CLAUDE.md` | Skill copied to `~/.claude/skills/icm-guide/SKILL.md` by `icm connect claude` |
 | Cursor | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | Commands in terminal |
 | Codex | `AGENTS.md` | Commands in terminal |
 | Gemini CLI | `GEMINI.md` | Commands in terminal |
@@ -26,10 +28,10 @@ No MCP server, database, API key, or network access is needed.
 
 ## Commands
 
-Use the self-contained Go binary when installed (`icm <command>`), or `./icm-memory.sh <command>` in a clone.
+Use the self-contained `icm` Go binary.
 
 ```bash
-icm init --harness auto                         # set up a repo (binary only)
+icm init --harness auto                         # set up a repo
 icm session                                     # detect harness, show rules and lessons
 icm detect                                      # print detected harness
 icm connect [harness]                           # connect to claude, cursor, codex, gemini, agents, or auto
@@ -39,36 +41,39 @@ icm remember "lesson text" 05-reflection        # save a lesson
 icm clean                                       # stale artifact cleanup
 icm status                                      # show setup state
 icm doctor                                      # check guardrails
+icm graph update .                              # build graph.json, GRAPH_REPORT.md, graph.html
+icm graph query "question"                      # traverse the graph
+icm graph path <from> <to>                      # shortest path between symbols
+icm graph explain <symbol>                      # inspect one symbol
+icm graph affected <symbol>                     # find dependents
+icm graph export html                           # interactive graph view
 icm hook install                                # optional git post-commit cleanup
 icm hook uninstall                              # remove the managed hook
 ```
 
-In a clone without the binary, `./icm-memory.sh` finds the repo root from its own path, so it works from any subfolder. It does not have `init` or `version`.
-
-The binary needs no Python or bash and works on macOS, Linux, and Windows. Install it from GitHub Releases, with `go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest`, or with `make build` from a clone.
+The binary has no runtime dependencies and works on macOS, Linux, and Windows. Install it from GitHub Releases, with `go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest`, or with `make build` from a clone.
 
 ## Guardrails
 
-- **Plain files only**: `graphify-out/memory/LESSONS.md` and `icm/*/CONTEXT.md` are the source of truth.
+- **Plain files only**: `graphify-out/memory/LESSONS.md` and `icm/*/CONTEXT.md` are the source of truth. The graph is written to `graphify-out/graph.json`.
 - **Safe cleanup**: `clean` removes only generated artifacts and empty directories inside the repo. It skips `.git` and refuses `/`, the home directory, missing paths, and non-directories.
 - **No clobber**: `init`/`connect` never overwrite existing files; `hook install` refuses to overwrite a post-commit hook not managed by this repo.
-- **No global edits**: scripts and binary never edit shell profiles or global agent config. Only `connect claude` (or `install.sh` when `~/.claude` exists) copies `SKILL.md` into `~/.claude/skills/icm-guide/`.
-- **No network or keys**: local fallback runs when `graphify` is missing.
-- **No false claims**: a lesson is saved or cleanup ran only when the command exits 0.
+- **No global edits**: binary never edits shell profiles or global agent config. Only `connect claude` copies `SKILL.md` into `~/.claude/skills/icm-guide/`.
+- **No network or keys**: the graph engine is built into the binary and runs locally.
+- **No false claims**: a lesson is saved, cleanup ran, or a graph was built only when the command exits 0.
 
 ## Usage
 
 ```bash
 /icm-guide              # if your harness has slash commands and the skill is installed
-icm guide               # works with any harness when the binary is installed
-./icm-memory.sh guide   # works in a clone with bash and Python 3
+icm guide               # works with any harness
 ```
 
 The agent will:
 
 1. Read ICM folders in order
 2. Read `CONTEXT.md` for the current step
-3. Query a Graphify graph if available
+3. Refresh and query the built-in graph when useful
 4. Save learnings after each stage with `remember`
 5. Clean stale files and temp artifacts with `clean`
 
@@ -93,11 +98,20 @@ Behavior:
 
 **Trigger points:**
 
-- **Guided workflow**: `icm guide` or `./icm-guide.sh` saves lessons and runs cleanup
-- **Manual save**: `icm remember "lesson text" [stage]` or `python3 graphify/auto_memory.py "lesson text" [stage]`
-- **Legacy background loop**: after `source ./graphify/auto_trigger.sh`, checks stage files and cleanup every 60 seconds
+- **Guided workflow**: `icm guide` saves lessons and runs cleanup
+- **Manual save**: `icm remember "lesson text" [stage]`
 
-**Optional Graphify**: If `graphify` is on PATH and `ICM_SKIP_GRAPHIFY` is not `1`, the tool also runs `graphify update <root> --no-cluster` best-effort. The legacy Python path uses `graphifyy` (Python 3.11.5+) through `real_integration.py`. Without Graphify, the local fallback gives the same memory and cleanup behavior.
+## Built-in graph engine
+
+`icm graph update` scans the repository locally and writes:
+
+- `graphify-out/graph.json` - nodes and edges with kinds, files, lines, communities, and confidence labels
+- `graphify-out/GRAPH_REPORT.md` - god nodes, communities, relation counts, and rationale notes
+- `graphify-out/graph.html` - self-contained interactive visualization
+
+Set `ICM_SKIP_GRAPH=1` to skip the automatic graph refresh after `icm remember`.
+
+Graph commands cover extraction, querying, clustering, impacts, exports, work memory, merging, and multiple-repository graphs. See `icm graph help` for the complete list.
 
 ## Cleanup
 
@@ -105,29 +119,19 @@ Removes stale artifacts during normal workflow:
 
 **Triggers:**
 
-- After `icm guide` or `./icm-guide.sh`
-- Optional git `post-commit` hook via `icm hook install` or `./icm-memory.sh hook install`
-- Legacy background loop every 60 seconds
-- Manual `icm clean`, `./icm-memory.sh clean`, `python3 graphify/auto_cleanup.py`, or `make clean`
+- After `icm guide`
+- Optional git `post-commit` hook via `icm hook install`
+- Manual `icm clean` or `make clean`
 
 **Removes:**
 
 - `__pycache__/` directories
 - `*.pyc`, `*.pyo` files
-- `*.bak` files and `.graphify_learning.json.bak`
+- `*.bak` files
 - `.DS_Store`
 - Empty directories
 
 Never removes `.git` or tracked source files.
-
-## Real Graphify vs local fallback
-
-| Feature | Graphify installed | Local fallback |
-|---------|--------------------|----------------|
-| Lesson saving | Saves to `LESSONS.md` and refreshes code graph | Saves to `LESSONS.md` only |
-| Cleanup | Local removal of stale artifacts | Local removal of stale artifacts |
-| Recall | Reads `LESSONS.md` | Reads `LESSONS.md` |
-| User experience | Same commands and files | Same commands and files |
 
 ## License
 

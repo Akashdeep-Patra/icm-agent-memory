@@ -1,18 +1,19 @@
 # Concepts
 
-`icm-agent-memory` is a portable memory and cleanup layer for coding agents. It stores everything in plain files inside your repository, so the same memory works across sessions, agents, operating systems, and machines.
+`icm-agent-memory` is a portable memory, knowledge graph, and cleanup layer for coding agents. It stores everything in plain files inside your repository, so the same memory works across sessions, agents, operating systems, and machines.
 
 ## What the system allows you to do
 
 - **Carry lessons across sessions.** Save what worked or failed, then read it back at the start of the next session.
 - **Switch agents without losing context.** Claude Code, Cursor, Codex, Gemini CLI, or any other tool reads the same `icm/` files and `LESSONS.md`.
+- **Explore a local knowledge graph.** Build a graph of code, docs, notes, and lessons, then query it or open the interactive HTML view.
 - **Share memory with a team.** Commit the lesson file and stage files to git so every developer and every agent sees the same context.
 - **Keep work in a repeatable order.** Five numbered stages guide the agent from problem to reflection.
 - **Remove stale artifacts safely.** Clean only generated files while refusing dangerous paths and skipping `.git`.
-- **Run on any OS.** The static Go binary needs no Python, bash, database, MCP server, or API key.
-- **Use it in automation.** CI jobs and headless agents can initialize, recall, save, and clean with simple commands.
+- **Run on any OS.** The static Go binary includes the graph engine and needs no database, MCP server, or API key.
+- **Use it in automation.** CI jobs and headless agents can initialize, recall, save, graph, and clean with simple commands.
 
-## The three pillars
+## The four pillars
 
 ### 1. ICM stage folders
 
@@ -51,14 +52,23 @@ Rules enforced by `icm remember`:
 
 The file is readable with any editor, `grep`, or git tool. No database is needed.
 
-### 3. Safe cleanup
+### 3. Built-in graph engine
+
+`icm graph` builds a local knowledge graph from source code, documentation, notes, and lessons:
+
+- `graphify-out/graph.json` - nodes, edges, communities, and stats
+- `graphify-out/GRAPH_REPORT.md` - god nodes, communities, and relation summary
+- `graphify-out/graph.html` - self-contained interactive visualization
+
+It supports queries, shortest paths, symbol explanations, affected-symbol lookups, clustering, reports, and exports to SVG, GraphML, Cypher, wiki, Obsidian, and JSON. Extraction and clustering are deterministic and run in the Go binary. See [Built-in Graph Engine](graphify.md).
+
+### 4. Safe cleanup
 
 `icm clean` removes only generated artifacts under the repository root:
 
 - `__pycache__/` directories
 - `*.pyc`, `*.pyo`, `*.bak`
 - `.DS_Store`
-- `.graphify_learning.json.bak`
 - Empty directories, deepest first
 
 Safety rules:
@@ -80,8 +90,11 @@ icm session / icm recall
 work through ICM stages
    │  read icm/0*/CONTEXT.md as needed
    ▼
+icm graph update .
+   │  extract code, docs, notes, and lessons into graph.json
+   ▼
 icm remember "lesson" <stage>
-   │  append lesson; optionally refresh Graphify graph
+   │  append lesson; best-effort refresh of graph.json
    ▼
 icm clean
    │  remove stale artifacts
@@ -94,7 +107,6 @@ next session or another agent starts from the same files
 - `icm init` works on the current directory.
 - All other commands walk up from the current directory until they find a folder named `icm/`. This makes commands work from subfolders.
 - If no `icm/` folder is found, commands use the current directory.
-- `./icm-memory.sh` in the legacy workflow always uses the folder where the script lives.
 
 ## Harness detection
 
@@ -106,17 +118,9 @@ next session or another agent starts from the same files
 
 Detection never blocks work. It only chooses which rule file to show and connect.
 
-## Optional Graphify integration
+## Automatic graph refresh
 
-If the `graphify` command is on PATH, `icm remember` and `icm guide` also run:
-
-```bash
-graphify update <project-root> --no-cluster
-```
-
-This is best-effort. Failures are ignored. Set `ICM_SKIP_GRAPHIFY=1` to disable it.
-
-Without Graphify, everything else works the same. See [Graphify Integration](graphify.md).
+When `ICM_SKIP_GRAPH` is not `1`, `icm remember` refreshes `graphify-out/graph.json` from the repo after saving a lesson. Failures are ignored. Run `icm graph update .` directly for clustering, the report, and HTML visualization.
 
 ## Rule files
 
@@ -136,9 +140,10 @@ For Claude Code, `connect claude` copies `SKILL.md` to `~/.claude/skills/icm-gui
 - It is not a hosted memory service and has no server.
 - It is not a database or vector store.
 - It is not an MCP server.
-- It does not send telemetry, make network calls, or need API keys.
+- It does not send telemetry or need API keys.
+- Core commands make no network calls. `icm graph clone` runs `git` only when you explicitly ask it to clone a repository.
 - It does not edit shell profiles or global agent configuration.
-- Memory is per repository. Share it through git or copy the files; there is no global cross-repo memory store.
+- Memory is per repository. Share it through git or copy the files; use `icm graph global` to build a local combined graph across repositories.
 
 Those limits keep it portable, private, and easy to inspect.
 
@@ -148,5 +153,5 @@ Those limits keep it portable, private, and easy to inspect.
 2. **No clobber.** Existing files and foreign hooks are preserved.
 3. **Safe defaults.** Cleanup is narrow and refuses dangerous roots.
 4. **One interface, many agents.** Rule files and shell commands work everywhere.
-5. **Graceful degradation.** Missing Graphify, missing Python, or unknown harness never breaks the core loop.
+5. **Local-first graph engine.** Extraction, clustering, visualization, and exports run inside the binary with no external service.
 6. **Portable binary.** Pure Go standard library at runtime, cross-compiled for six targets.

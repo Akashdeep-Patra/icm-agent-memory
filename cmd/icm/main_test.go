@@ -92,6 +92,8 @@ func TestRunDispatchesEachCommand(t *testing.T) {
 		{"detect", []string{"detect"}, 0},
 		{"session", []string{"session"}, 0},
 		{"connect", []string{"connect", "agents"}, 0},
+		{"graph-help", []string{"graph", "help"}, 0},
+		{"graph-update", []string{"graph", "update", "."}, 0},
 		{"hook-bad", []string{"hook"}, 2},
 	}
 	for _, c := range cases {

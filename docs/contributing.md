@@ -9,7 +9,6 @@ Requirements:
 - Go 1.24 or newer
 - Git
 - `make` (optional; you can run the Go commands directly)
-- Python 3 is only needed if you work on the legacy shell scripts
 
 ```bash
 git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
@@ -38,8 +37,16 @@ See [Testing](../TESTING.md) for the test layers, mocks, and fuzz test.
 - Use `filepath` helpers and `0o755`/`0o644` permissions.
 - Never overwrite existing user files. New writes to project files should use `writeIfMissing` or an explicit replace path.
 - Keep cleanup patterns narrow and update docs/tests when adding one.
-- Return exit code `2` for usage errors and `1` for runtime or guardrail errors.
+- Return exit code `2` for usage errors, `1` for runtime or guardrail errors, and `4` for graph lookups with no match.
 - Write clear error messages to stderr and normal output to stdout.
+
+## Changing the graph engine
+
+- Keep graph extraction, clustering, queries, and exports in the `cmd/icm/graph_*.go` files.
+- Use the standard library only. Do not add runtime dependencies or network calls.
+- Keep extraction and clustering deterministic so generated outputs are stable.
+- When adding an extractor, export format, or graph command, update `graphUsage()` and `docs/graphify.md` and `docs/cli-reference.md`.
+- Add unit tests and an integration test that runs with an empty `PATH`.
 
 ## Changing embedded files
 
@@ -63,8 +70,8 @@ Keep embedded rule files self-contained. They are copied into user projects, so 
 
 ## Adding a command or option
 
-1. Add usage text in `cmd/icm/main.go`.
-2. Dispatch the command in `(*app).run`.
+1. Add usage text in `cmd/icm/main.go` or `graphUsage()` for graph commands.
+2. Dispatch the command in `(*app).run` or `cmdGraph`.
 3. Implement it using `app` fields, not direct OS calls.
 4. Add unit tests in `cmd/icm/*_test.go`.
 5. Add an integration test in `cmd/icm/integration_test.go` when it touches the CLI boundary.
@@ -82,9 +89,8 @@ Keep embedded rule files self-contained. They are copied into user projects, so 
 ## Adding a cleanup pattern
 
 1. Add the pattern to `stalePatterns` in `cmd/icm/cleanup.go`.
-2. Update the legacy `graphify/auto_cleanup.py` if the pattern should match there too.
-3. Add unit tests for removal and for files that must be kept.
-4. Update docs: [Concepts](concepts.md), [CLI Reference](cli-reference.md), [Security and Privacy](security-privacy.md), and guardrail text in rule files if needed.
+2. Add unit tests for removal and for files that must be kept.
+3. Update docs: [Concepts](concepts.md), [CLI Reference](cli-reference.md), [Security and Privacy](security-privacy.md), and guardrail text in rule files if needed.
 
 ## Commits and pull requests
 

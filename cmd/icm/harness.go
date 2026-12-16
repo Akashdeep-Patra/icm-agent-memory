@@ -371,10 +371,10 @@ func (a *app) cmdStatus(root string) int {
 	fmt.Fprintf(a.stdout, "project: %s\n", root)
 	fmt.Fprintf(a.stdout, "harness: %s\n", a.detectHarnessRuntime())
 	fmt.Fprintf(a.stdout, "icm: %s\n", effectiveVersion())
-	if p, err := a.lookPath("graphify"); err == nil {
-		fmt.Fprintf(a.stdout, "graphify: installed (%s)\n", p)
+	if g, err := a.loadGraphFile(graphJSONPath(root)); err == nil {
+		fmt.Fprintf(a.stdout, "graph: built-in (%d nodes, %d edges)\n", len(g.Nodes), len(g.Edges))
 	} else {
-		fmt.Fprintln(a.stdout, "graphify: not installed (local fallback is active)")
+		fmt.Fprintln(a.stdout, "graph: built-in (not built yet; run 'icm graph update')")
 	}
 	if data, err := a.fs.ReadFile(lessonsPath(root)); err == nil {
 		count := 0
