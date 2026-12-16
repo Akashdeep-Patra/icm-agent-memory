@@ -2,6 +2,40 @@
 
 A single GitHub repo that sets up reproducible AI agent memory with ICM folder structure and Graphify knowledge graph.
 
+## Documentation Map
+
+Start here. Every document in this repo is linked from this README.
+
+| Document | What it covers |
+|----------|----------------|
+| [README.md](README.md) | Overview, setup, workflow, benefits, and comparison (this file) |
+| [HARNESSES.md](HARNESSES.md) | Per-harness setup: Claude Code, Cursor, Codex, Gemini CLI, and any other harness |
+| [SKILL.md](SKILL.md) | Skill format, trigger points, real Graphify vs local fallback |
+| [AGENTS.md](AGENTS.md) | Rule file and guardrails any harness can read |
+| [CLAUDE.md](CLAUDE.md) | Rule file for Claude Code |
+| [GEMINI.md](GEMINI.md) | Rule file for Gemini CLI |
+| [.cursor/rules/icm-agent-memory.mdc](.cursor/rules/icm-agent-memory.mdc) | Rule file for Cursor |
+| [icm/01-problem/CONTEXT.md](icm/01-problem/CONTEXT.md) | Stage 1: problem, goal, constraints |
+| [icm/02-planning/CONTEXT.md](icm/02-planning/CONTEXT.md) | Stage 2: approach, steps, trade-offs |
+| [icm/03-implementation/CONTEXT.md](icm/03-implementation/CONTEXT.md) | Stage 3: code structure |
+| [icm/04-testing/CONTEXT.md](icm/04-testing/CONTEXT.md) | Stage 4: test strategy |
+| [icm/05-reflection/CONTEXT.md](icm/05-reflection/CONTEXT.md) | Stage 5: what worked, lessons learned |
+| [LICENSE](LICENSE) | MIT License |
+
+### Contents
+
+- [Problem it Solves](#problem-it-solves)
+- [One-Click Setup](#one-click-setup)
+- [How It Works](#how-it-works)
+- [Works With Any Agent Harness](#works-with-any-agent-harness)
+- [Quick Start](#quick-start)
+- [Usage Modes](#usage-modes)
+- [How This Helps](#how-this-helps)
+- [Optimal Use in Your System](#optimal-use-in-your-system)
+- [How It Compares](#how-it-compares)
+- [Repository Structure](#repository-structure)
+- [License](#license)
+
 ## Problem it Solves
 
 AI coding agents (Claude Code, Cursor, Codex, Gemini CLI, or any harness) face two persistent challenges:
@@ -300,6 +334,8 @@ Many open-source projects now give coding agents memory. Most are database-backe
 3. **Both problems, one install** — memory persistence and stale-artifact cleanup ship together behind one `./install.sh`. Other projects cover one or the other.
 
 ## Repository Structure
+
+Files in this tree are linked from the [Documentation Map](#documentation-map).
 
 ```
 icm-agent-memory/
