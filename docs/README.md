@@ -36,7 +36,7 @@ This is the full documentation index. Start with Getting Started if you are new,
 | [Troubleshooting](troubleshooting.md) | Fix common setup, PATH, detection, cleanup, and Windows issues |
 | [Contributing](contributing.md) | Development setup, tests, docs checks, and pull requests |
 | [Testing](../TESTING.md) | Unit, integration, fuzz tests, OS mocks, and CI matrix |
-| [Releasing](../RELEASING.md) | CI on main, release cut branches, tags, and artifacts |
+| [Releasing](../RELEASING.md) | One-click Actions releases, dry runs, tag pushes, artifacts, and rollback |
 
 ## Quick links to top-level files
 

@@ -10,7 +10,7 @@
 | Legacy workflow | Bash + Python 3 | `install.sh`, `icm-memory.sh`, `graphify/*.py` |
 | Optional graph | Graphify (`graphifyy`) | Called only when the `graphify` command is on PATH |
 | CI | GitHub Actions | Test matrix, race detector, coverage, cross-compile |
-| Release | GitHub Actions + `gh` | Release cut branches, tags, GitHub Releases |
+| Release | GitHub Actions + `gh` | One-click version bumps, tag pushes, GitHub Releases |
 | Docs | Markdown | `README.md`, `docs/`, top-level rule docs |
 
 ### Runtime dependencies
@@ -113,7 +113,7 @@ The Go binary and the scripts share the same file formats: `icm/*/CONTEXT.md` an
 ## CI and release
 
 - `.github/workflows/ci.yml`: tests on Ubuntu, macOS, and Windows; separate Ubuntu race job; cross-compiles six binaries after tests pass.
-- `.github/workflows/release.yml`: runs on `release/v*` branches, `v*` tags, and manual dispatch. It tests, builds all six binaries with the version stamped, creates the tag, and publishes a GitHub Release with `SHA256SUMS`.
+- `.github/workflows/release.yml`: runs on `v*` tags and manual dispatch. Manual dispatch supports patch/minor/major bumps, an explicit version, and a dry-run mode. It tests, builds all six binaries with the version stamped, verifies `SHA256SUMS`, creates the tag, and publishes a GitHub Release.
 
 See [Releasing](../RELEASING.md).
 

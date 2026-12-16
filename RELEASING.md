@@ -1,56 +1,67 @@
 # Releasing icm-agent-memory
 
-This repo uses two GitHub Actions workflows: CI on `main` and the release pipeline on release cut branches.
+Releases are automatic through GitHub Actions. You do not need to create a branch, tag, or release by hand.
 
-## CI on main
+## One-click release (recommended)
 
-`.github/workflows/ci.yml` runs on every push to `main`, every pull request to `main`, and manual dispatch.
+1. Make sure [CI on `main`](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/ci.yml) is green.
+2. Open the [release workflow](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/release.yml).
+3. Click **Run workflow**.
+4. Keep the branch set to `main`.
+5. Choose a **bump**:
+   - `patch`: `v1.2.3` becomes `v1.2.4`
+   - `minor`: `v1.2.3` becomes `v1.3.0`
+   - `major`: `v1.2.3` becomes `v2.0.0`
+6. Leave **version** empty to use the bump, or enter an exact version such as `v1.2.3` or `v1.3.0-rc.1`.
+7. Leave **dry_run** off to publish, or turn it on to test the full build and packaging without creating a tag or release.
+8. Click **Run workflow**.
 
-It runs:
-- On Ubuntu, macOS, and Windows: `gofmt` check, `go vet ./...`, and `go test -coverprofile=coverage.out ./...` (the Ubuntu run uploads the coverage file)
-- A separate Ubuntu job runs `go test -race ./...`
-- Cross-compiles all 6 binaries (`darwin`/`linux`/`windows` on `amd64` and `arm64`)
-- Uploads the binaries as build artifacts (no release is published)
+The workflow then:
+- Resolves the next version from the latest stable `vX.Y.Z` tag, or uses the version you entered.
+- Rejects an existing tag that points to a different commit.
+- Runs `go vet ./...` and the full `go test ./...` suite.
+- Builds all 6 binaries with the version stamped into `icm version`.
+- Creates `SHA256SUMS` and verifies every checksum.
+- Creates the `vX.Y.Z` git tag if it does not exist.
+- Creates or updates the GitHub Release with all 6 binaries and `SHA256SUMS`, and generates release notes.
 
-See [TESTING.md](TESTING.md) for the test layers and how to run tests locally.
+If no version tag exists yet, the bump starts from `v0.0.0`. Use `major` for `v1.0.0`, or enter `v1.0.0` in the version field.
 
-## Cut a release branch
+## Other release trigger: tag push
 
-1. Start from an up-to-date `main`:
-   ```bash
-   git checkout main
-   git pull
-   ```
-2. Create a release cut branch with the next semantic version:
-   ```bash
-   git checkout -b release/v1.2.3
-   git push -u origin release/v1.2.3
-   ```
-3. The release workflow (`.github/workflows/release.yml`) starts on the branch push. It:
-   - Validates the version in the branch name (`release/v1.2.3` -> `v1.2.3`)
-   - Runs `go vet` and the full `go test ./...` suite (unit, integration, and fuzz seeds)
-   - Builds all 6 binaries with the version stamped into `icm version`
-   - Creates the `v1.2.3` git tag if it does not exist
-   - Creates the GitHub Release `v1.2.3` with all binaries and `SHA256SUMS`
+You can still release from Git:
 
-4. When the release is green, merge any changes back into `main` (if you made fixes on the branch), then delete the branch:
-   ```bash
-   git checkout main
-   git merge --no-ff release/v1.2.3
-   git push origin main
-   git push origin --delete release/v1.2.3
-   ```
+```bash
+git tag -a v1.2.3 -m "v1.2.3"
+git push origin v1.2.3
+```
 
-## Other release triggers
+Pushing a `v*` tag runs the same test, build, checksum, and release steps. The tag must match `vMAJOR.MINOR.PATCH` with an optional prerelease or build suffix.
 
-- **Tag push**: pushing an existing tag that matches `v*` (for example `v1.2.4`) runs the release pipeline for that tag.
-- **Manual dispatch**: run the `release` workflow from the Actions tab and enter a version like `v1.2.4`.
+## Re-running and updating a release
 
-If you re-run a release for a tag that already has a release, the binaries and checksums are uploaded with `--clobber`.
+- Re-running a failed workflow uses the same commit and tag.
+- Running the workflow again for an existing tag at the same commit updates the release assets with `--clobber`.
+- A tag that points to a different commit is rejected. Delete the wrong tag and release first, or use a new version.
+
+## Why not GitHub Pages?
+
+GitHub Pages only serves static files. It cannot run tests, build binaries, create git tags, or upload GitHub Release assets. GitHub Actions gives you the **Run workflow** button and runs the full release pipeline. No Node.js setup is needed in this repo; the workflow uses GitHub's hosted actions, which now run on Node.js 24.
+
+## Dry run
+
+Use **dry_run** in the release workflow to verify:
+- version resolution and checks
+- tests and vet
+- all 6 cross-compiled binaries
+- checksum creation and verification
+- upload of the packaged `release-assets` artifact
+
+A dry run does not create a tag or GitHub Release. The `publish release` job is skipped.
 
 ## Versioning
 
-- The branch name or tag sets the version: `release/v1.2.3` gives tag `v1.2.3` and `icm version` prints `icm 1.2.3`.
+- The tag sets the version: `v1.2.3` gives `icm version` output `icm 1.2.3`.
 - Local builds stamp a version with `make build` or `make release`:
   ```bash
   make release VERSION=1.2.3
@@ -68,8 +79,18 @@ Each release publishes:
 - `icm-windows-arm64.exe`
 - `SHA256SUMS`
 
-Beta and release candidate versions are supported, for example `release/v1.3.0-rc.1` gives tag `v1.3.0-rc.1`.
+## CI on main
+
+`.github/workflows/ci.yml` runs on every push to `main`, every pull request to `main`, and manual dispatch.
+
+It runs:
+- On Ubuntu, macOS, and Windows: `gofmt` check, `go vet ./...`, and `go test -coverprofile=coverage.out ./...` (the Ubuntu run uploads the coverage file)
+- A separate Ubuntu job runs `go test -race ./...`
+- Cross-compiles all 6 binaries (`darwin`/`linux`/`windows` on `amd64` and `arm64`)
+- Uploads the binaries as build artifacts (no release is published)
+
+See [TESTING.md](TESTING.md) for the test layers and how to run tests locally.
 
 ## Rollback
 
-Delete the GitHub Release and the tag, fix the problem on `main`, and cut a new patch release branch (for example `release/v1.2.4`).
+Delete the GitHub Release and the tag, fix the problem on `main`, and run the release workflow with a new patch version. For example, if `v1.2.3` is bad, delete it and release `v1.2.4`.

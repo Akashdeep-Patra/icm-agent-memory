@@ -51,7 +51,7 @@ AI coding agents forget what they learn between sessions. They also leave stale 
 - **Optional git hook** that runs cleanup after each commit and refuses to overwrite foreign hooks.
 - **Legacy shell + Python workflow** for users who prefer a cloned repo and background loop.
 - **Layered test suite**: unit tests with OS mocks, real-filesystem tests, integration tests against the compiled binary, and a fuzz test.
-- **CI and release automation** on Ubuntu, macOS, and Windows with release cut branches and checksums.
+- **CI and release automation** on Ubuntu, macOS, and Windows, with one-click GitHub Actions releases, version bumps, and checksums.
 
 ## Quick Start
 
@@ -222,7 +222,7 @@ Start at the [documentation index](docs/README.md).
 | [Troubleshooting](docs/troubleshooting.md) | Fix common setup and runtime issues |
 | [Contributing](docs/contributing.md) | Development setup, code style, docs rules, pull requests |
 | [Testing](TESTING.md) | Unit, integration, fuzz tests, OS mocks, CI matrix |
-| [Releasing](RELEASING.md) | CI on main, release cut branches, tags, checksums |
+| [Releasing](RELEASING.md) | One-click Actions releases, dry runs, tag pushes, checksums, rollback |
 | [HARNESSES.md](HARNESSES.md) | Per-harness guide copied into initialized repos |
 | [SKILL.md](SKILL.md) | Agent skill format and trigger points |
 | [AGENTS.md](AGENTS.md) | Universal agent rules and guardrails |
@@ -279,7 +279,7 @@ icm help
 - `make test-cover` writes `coverage.out` and prints a summary.
 - `make docs-check` validates Markdown links, anchors, and the docs index.
 - CI runs on Ubuntu, macOS, and Windows, plus a separate race job and cross-compile build.
-- Releases are cut from `release/v*` branches (or tags/manual runs) and publish all six binaries with `SHA256SUMS`.
+- Releases run from the Actions tab in one click (choose patch, minor, or major), or from a `v*` tag. They publish all six binaries with `SHA256SUMS`.
 
 See [TESTING.md](TESTING.md) and [RELEASING.md](RELEASING.md).
 

@@ -96,7 +96,7 @@ Keep embedded rule files self-contained. They are copied into user projects, so 
 
 ## Releases
 
-Maintainers release from release cut branches. See [Releasing](../RELEASING.md) for the branch, tag, checksum, and rollback process.
+Maintainers release from the GitHub Actions **release** workflow with one click, or by pushing a `v*` tag. See [Releasing](../RELEASING.md) for the version bump, dry-run, checksum, and rollback process.
 
 ## License
 
