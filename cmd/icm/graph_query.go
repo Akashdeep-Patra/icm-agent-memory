@@ -50,10 +50,16 @@ func graphFindNodes(g *Graph, query string) []*GraphNode {
 		case file != "" && strings.Contains(file, q):
 			score = 50
 		default:
-			hay := label + " " + id + " " + file + " " + strings.ToLower(n.Kind)
+			kind := strings.ToLower(n.Kind)
 			overlap := 0
 			for _, tok := range qTokens {
-				if len(tok) >= 2 && strings.Contains(hay, tok) {
+				if len(tok) < 2 {
+					continue
+				}
+				// Equivalent to searching label + " " + id + " " + file + " " + kind,
+				// without allocating the joined string for every node.
+				if strings.Contains(label, tok) || strings.Contains(id, tok) ||
+					strings.Contains(file, tok) || strings.Contains(kind, tok) {
 					overlap++
 				}
 			}
@@ -158,21 +164,13 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 		fmt.Fprintln(a.stderr, "no matching nodes for query")
 		return 4
 	}
-	adj := map[string][]GraphEdge{}
+	adj := make(map[string][]GraphEdge, len(g.Nodes))
 	for _, e := range g.Edges {
-		if !graphEdgeAllowed(e, contexts) {
+		if len(contexts) > 0 && !graphEdgeAllowed(e, contexts) {
 			continue
 		}
 		adj[e.Source] = append(adj[e.Source], e)
 		adj[e.Target] = append(adj[e.Target], e)
-	}
-	for id := range adj {
-		sort.Slice(adj[id], func(i, j int) bool {
-			if adj[id][i].Source != adj[id][j].Source {
-				return adj[id][i].Source < adj[id][j].Source
-			}
-			return adj[id][i].Target < adj[id][j].Target
-		})
 	}
 	nodeMap := graphNodeMap(g)
 	visited := map[string]bool{}
@@ -204,7 +202,7 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 			truncated = true
 			break
 		}
-		var neighbors []string
+		neighbors := make([]string, 0, len(adj[id]))
 		for _, e := range adj[id] {
 			other := e.Target
 			if other == id {
@@ -215,11 +213,18 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 			}
 		}
 		sort.Strings(neighbors)
-		if dfs {
-			stack = append(stack, neighbors...)
-		} else {
-			stack = append(stack, neighbors...)
+		if len(neighbors) > 1 {
+			// Multiple relations can link the same pair; keep one entry.
+			j := 1
+			for i := 1; i < len(neighbors); i++ {
+				if neighbors[i] != neighbors[j-1] {
+					neighbors[j] = neighbors[i]
+					j++
+				}
+			}
+			neighbors = neighbors[:j]
 		}
+		stack = append(stack, neighbors...)
 	}
 	traversal := "BFS"
 	if dfs {
@@ -247,7 +252,7 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 	}
 	seenEdges := map[string]bool{}
 	for _, e := range g.Edges {
-		if !visited[e.Source] || !visited[e.Target] || !graphEdgeAllowed(e, contexts) {
+		if !visited[e.Source] || !visited[e.Target] || (len(contexts) > 0 && !graphEdgeAllowed(e, contexts)) {
 			continue
 		}
 		key := graphEdgeKey(e)
@@ -296,29 +301,28 @@ func (a *app) cmdGraphExplain(root string, args []string) int {
 	if n.Summary != "" {
 		fmt.Fprintf(a.stdout, "Summary: %s\n", n.Summary)
 	}
-	fmt.Fprintln(a.stdout, "\nOutgoing:")
-	count := 0
+	var outgoing, incoming []GraphEdge
 	for _, e := range g.Edges {
-		if e.Source != n.ID {
-			continue
+		if e.Source == n.ID {
+			outgoing = append(outgoing, e)
 		}
-		fmt.Fprintf(a.stdout, "  --%s [%s]--> %s (%s)\n", e.Relation, e.Confidence, graphNodeDisplay(nodeMap[e.Target]), graphNodeLocation(nodeMap[e.Target]))
-		count++
+		if e.Target == n.ID {
+			incoming = append(incoming, e)
+		}
 	}
-	if count == 0 {
+	fmt.Fprintln(a.stdout, "\nOutgoing:")
+	if len(outgoing) == 0 {
 		fmt.Fprintln(a.stdout, "  (none)")
+	}
+	for _, e := range outgoing {
+		fmt.Fprintf(a.stdout, "  --%s [%s]--> %s (%s)\n", e.Relation, e.Confidence, graphNodeDisplay(nodeMap[e.Target]), graphNodeLocation(nodeMap[e.Target]))
 	}
 	fmt.Fprintln(a.stdout, "\nIncoming:")
-	count = 0
-	for _, e := range g.Edges {
-		if e.Target != n.ID {
-			continue
-		}
-		fmt.Fprintf(a.stdout, "  <--%s [%s]-- %s (%s)\n", e.Relation, e.Confidence, graphNodeDisplay(nodeMap[e.Source]), graphNodeLocation(nodeMap[e.Source]))
-		count++
-	}
-	if count == 0 {
+	if len(incoming) == 0 {
 		fmt.Fprintln(a.stdout, "  (none)")
+	}
+	for _, e := range incoming {
+		fmt.Fprintf(a.stdout, "  <--%s [%s]-- %s (%s)\n", e.Relation, e.Confidence, graphNodeDisplay(nodeMap[e.Source]), graphNodeLocation(nodeMap[e.Source]))
 	}
 	return 0
 }
@@ -354,20 +358,21 @@ func (a *app) cmdGraphPath(root string, args []string) int {
 		id   string
 		edge GraphEdge
 	}
-	adj := map[string][]GraphEdge{}
+	adj := make(map[string][]GraphEdge, len(g.Nodes))
 	for _, e := range g.Edges {
 		adj[e.Source] = append(adj[e.Source], e)
 		if undirected {
 			adj[e.Target] = append(adj[e.Target], e)
 		}
 	}
-	queue := []string{start.ID}
-	seen := map[string]bool{start.ID: true}
-	parent := map[string]prev{}
+	queue := make([]string, 0, len(g.Nodes))
+	queue = append(queue, start.ID)
+	seen := make(map[string]bool, len(g.Nodes))
+	seen[start.ID] = true
+	parent := make(map[string]prev, len(g.Nodes))
 	found := false
-	for len(queue) > 0 && !found {
-		id := queue[0]
-		queue = queue[1:]
+	for head := 0; head < len(queue) && !found; head++ {
+		id := queue[head]
 		for _, e := range adj[id] {
 			next := e.Target
 			if undirected && next == id {
@@ -452,7 +457,7 @@ func (a *app) cmdGraphAffected(root string, args []string) int {
 		return 4
 	}
 	nodeMap := graphNodeMap(g)
-	incoming := map[string][]GraphEdge{}
+	incoming := make(map[string][]GraphEdge, len(g.Nodes))
 	for _, e := range g.Edges {
 		if relation != "" && !strings.EqualFold(e.Relation, relation) {
 			continue
@@ -467,8 +472,10 @@ func (a *app) cmdGraphAffected(root string, args []string) int {
 		depth int
 		edge  GraphEdge
 	}
-	seen := map[string]bool{start.ID: true}
-	queue := []string{start.ID}
+	seen := make(map[string]bool, len(g.Nodes))
+	seen[start.ID] = true
+	queue := make([]string, 0, len(g.Nodes))
+	queue = append(queue, start.ID)
 	var results []affected
 	for d := 0; d < depth && len(queue) > 0; d++ {
 		var next []string

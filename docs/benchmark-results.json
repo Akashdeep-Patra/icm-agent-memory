@@ -1,0 +1,186 @@
+{
+  "generated_at": "2026-12-17T06:17:19Z",
+  "platform": "darwin/arm64",
+  "cpus": 8,
+  "icm_version": "icm 1.0.1-0.20261217053435-028e3d8572f2+dirty",
+  "graphify_version": "graphify 0.9.130",
+  "packages": 64,
+  "files": 321,
+  "lines": 3772,
+  "warmup": 3,
+  "ingest_warmup": 1,
+  "iterations": 15,
+  "ingest_iterations": 5,
+  "icm_graph": {
+    "nodes": 1278,
+    "edges": 1404,
+    "files": 320
+  },
+  "graphify_graph": {
+    "nodes": 1088,
+    "edges": 2296,
+    "files": 321
+  },
+  "results": [
+    {
+      "name": "ingest",
+      "category": "ingest/index",
+      "description": "cold code-only build after removing graphify-out",
+      "graphify": {
+        "median_ms": 741.402333,
+        "mean_ms": 752.744725,
+        "min_ms": 738.306042,
+        "max_ms": 798.54525,
+        "runs": 5
+      },
+      "icm": {
+        "median_ms": 25.957541,
+        "mean_ms": 25.544216600000002,
+        "min_ms": 24.15,
+        "max_ms": 26.748167,
+        "runs": 5
+      },
+      "speedup": 28.562117382382255
+    },
+    {
+      "name": "query-keyword",
+      "category": "keyword search",
+      "description": "BFS query for the exact symbol RetryBilling000Queue",
+      "graphify": {
+        "median_ms": 132.377125,
+        "mean_ms": 132.44428346666666,
+        "min_ms": 131.114875,
+        "max_ms": 134.158125,
+        "runs": 15
+      },
+      "icm": {
+        "median_ms": 12.238125,
+        "mean_ms": 12.231375066666667,
+        "min_ms": 12.065875,
+        "max_ms": 12.401667,
+        "runs": 15
+      },
+      "speedup": 10.816781573974772
+    },
+    {
+      "name": "query-natural",
+      "category": "semantic-style search",
+      "description": "BFS query for the multi-word question \"billing retry queue pipeline\"",
+      "graphify": {
+        "median_ms": 138.687375,
+        "mean_ms": 139.34821666666664,
+        "min_ms": 137.697125,
+        "max_ms": 145.717625,
+        "runs": 15
+      },
+      "icm": {
+        "median_ms": 11.964583,
+        "mean_ms": 11.945597066666666,
+        "min_ms": 11.745667,
+        "max_ms": 12.160083,
+        "runs": 15
+      },
+      "speedup": 11.591492574375556
+    },
+    {
+      "name": "query-dfs",
+      "category": "traversal",
+      "description": "DFS query for RetryBilling000Queue",
+      "graphify": {
+        "median_ms": 132.756,
+        "mean_ms": 134.11267506666667,
+        "min_ms": 131.8315,
+        "max_ms": 142.673917,
+        "runs": 15
+      },
+      "icm": {
+        "median_ms": 12.242125,
+        "mean_ms": 12.3833418,
+        "min_ms": 12.165125,
+        "max_ms": 13.605,
+        "runs": 15
+      },
+      "speedup": 10.84419575849781
+    },
+    {
+      "name": "explain",
+      "category": "context assembly",
+      "description": "node context and neighbors for RetryBilling000Queue",
+      "graphify": {
+        "median_ms": 129.318083,
+        "mean_ms": 129.9319916,
+        "min_ms": 128.631291,
+        "max_ms": 134.633459,
+        "runs": 15
+      },
+      "icm": {
+        "median_ms": 11.029417,
+        "mean_ms": 11.011580533333333,
+        "min_ms": 10.84175,
+        "max_ms": 11.44675,
+        "runs": 15
+      },
+      "speedup": 11.72483395994548
+    },
+    {
+      "name": "path",
+      "category": "traversal",
+      "description": "undirected shortest path from StartBilling000Service to RetryBilling000Queue",
+      "graphify": {
+        "median_ms": 132.535334,
+        "mean_ms": 132.62595566666667,
+        "min_ms": 131.950375,
+        "max_ms": 133.371417,
+        "runs": 15
+      },
+      "icm": {
+        "median_ms": 11.420541,
+        "mean_ms": 11.415044466666666,
+        "min_ms": 11.273708,
+        "max_ms": 11.592666,
+        "runs": 15
+      },
+      "speedup": 11.604996120586582
+    },
+    {
+      "name": "affected",
+      "category": "reverse traversal",
+      "description": "reverse impact traversal for RetryBilling000Queue at depth 3",
+      "graphify": {
+        "median_ms": 128.304709,
+        "mean_ms": 128.2484334,
+        "min_ms": 127.416083,
+        "max_ms": 128.92425,
+        "runs": 15
+      },
+      "icm": {
+        "median_ms": 10.9735,
+        "mean_ms": 10.9969582,
+        "min_ms": 10.879292,
+        "max_ms": 11.215375,
+        "runs": 15
+      },
+      "speedup": 11.692232104615666
+    },
+    {
+      "name": "god-nodes",
+      "category": "ranking",
+      "description": "top 10 most connected nodes",
+      "graphify": {
+        "median_ms": 140.198125,
+        "mean_ms": 140.32148886666667,
+        "min_ms": 139.011209,
+        "max_ms": 142.445292,
+        "runs": 15
+      },
+      "icm": {
+        "median_ms": 11.310458,
+        "mean_ms": 11.3128974,
+        "min_ms": 11.179208,
+        "max_ms": 11.428709,
+        "runs": 15
+      },
+      "speedup": 12.395441899877087
+    }
+  ]
+}

@@ -20,6 +20,7 @@ Works with Claude Code, Cursor, Codex, Gemini CLI, or any agent that reads files
 - [Documentation](#documentation)
 - [CLI Quick Reference](#cli-quick-reference)
 - [Platforms and Installation](#platforms-and-installation)
+- [Benchmark Results](#benchmark-results)
 - [Testing, CI, and Releases](#testing-ci-and-releases)
 - [Guardrails](#guardrails)
 - [Tech Stack](#tech-stack)
@@ -44,7 +45,7 @@ AI coding agents forget what they learn between sessions. They also leave stale 
 - **One static binary** for macOS, Linux, and Windows on `amd64` and `arm64`.
 - **Embedded templates**: rule files, stage context, guides, and license live inside the binary.
 - **Built-in Go graph engine**: extraction, clustering, reports, queries, impact analysis, self-contained HTML visualization, and a live local dashboard.
-- **Benchmarks**: `icm graph benchmark` measures load, query, traversal, path, impact, clustering, report, HTML, JSON, and save speed; Go benchmarks cover the same paths.
+- **Benchmarks**: `icm graph benchmark` measures load, query, traversal, path, impact, clustering, report, HTML, JSON, and save speed; Go benchmarks cover the same paths; `make bench-compare` runs a reproducible comparison against Graphify.
 - **Easy install**: curl installer, `go install`, or release binaries with SHA-256 verification.
 - **Graph exports**: HTML, callflow HTML, SVG, GraphML, Neo4j/FalkorDB Cypher, Markdown wiki, Obsidian vault, and JSON.
 - **Graph workflows**: watch mode, work results, reflections, graph merging, and multi-repository global graphs.
@@ -234,6 +235,7 @@ Start at the [documentation index](docs/README.md).
 | [Gemini CLI](docs/agents/gemini-cli.md) | `GEMINI.md` setup |
 | [Any Other Agent](docs/agents/generic-agents.md) | Generic prompt and integration patterns |
 | [Built-in Graph Engine](docs/graphify.md) | Local extraction, queries, clustering, visualization, exports, work memory |
+| [Benchmarks](docs/benchmarks.md) | Reproducible Graphify comparison, methodology, results, and optimization evidence |
 | [Architecture](docs/architecture.md) | Tech stack, components, data flow, extension points |
 | [Security and Privacy](docs/security-privacy.md) | Local-only design, cleanup safety, sensitive lessons |
 | [Security Policy](SECURITY.md) | Supported versions and private vulnerability reporting |
@@ -304,6 +306,27 @@ icm help
 icm graph help
 ```
 
+## Benchmark Results
+
+`make bench-compare` runs `icm` and the open-source Graphify CLI on the same generated 64-package Go corpus, with warm-up runs and median wall-clock times for each complete CLI command. Results on 2026-12-17, Apple M1 (8 CPUs), macOS 14.5, Graphify 0.9.130:
+
+| Workload | Graphify median (ms) | icm median (ms) | Speedup (Graphify / icm) |
+|---|---:|---:|---:|
+| `ingest` | 741.402 | 25.958 | 28.56x |
+| `query-keyword` | 132.377 | 12.238 | 10.82x |
+| `query-natural` | 138.687 | 11.965 | 11.59x |
+| `query-dfs` | 132.756 | 12.242 | 10.84x |
+| `explain` | 129.318 | 11.029 | 11.72x |
+| `path` | 132.535 | 11.421 | 11.60x |
+| `affected` | 128.305 | 10.973 | 11.69x |
+| `god-nodes` | 140.198 | 11.310 | 12.40x |
+
+`icm` was faster on every workload. See [Benchmarks](docs/benchmarks.md) for the corpus, methodology, scope limits, saved results, and internal engine before/after numbers. Rerun with:
+
+```bash
+make bench-compare
+```
+
 ## Testing, CI, and Releases
 
 - `make test` runs unit and integration tests with the race detector.
@@ -343,6 +366,7 @@ icm-agent-memory/
 ├── README.md                  Project overview
 ├── docs/                      Full documentation (index: docs/README.md)
 ├── cmd/icm/                   Go CLI, graph engine source, and tests
+├── tools/graphbench/          Reproducible Graphify comparison harness
 ├── install.sh                 Curl installer for GitHub Release binaries
 ├── embed.go                   Embedded rule files and templates
 ├── go.mod, go.sum             Go module

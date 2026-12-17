@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strings"
+	"strconv"
 	"time"
 )
 
@@ -205,7 +205,7 @@ func normalizeGraph(g *Graph) {
 }
 
 func graphEdgeKey(e GraphEdge) string {
-	return strings.Join([]string{e.Source, e.Target, e.Relation, e.Context, e.File, fmt.Sprint(e.Line)}, "\x00")
+	return e.Source + "\x00" + e.Target + "\x00" + e.Relation + "\x00" + e.Context + "\x00" + e.File + "\x00" + strconv.Itoa(e.Line)
 }
 
 func computeGraphStats(g *Graph) {
