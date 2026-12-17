@@ -80,6 +80,8 @@ Build and explore:
                               Extract a graph locally (alias of update with code-only/deep options)
   watch [path] [--interval 2s] [--once]
                               Rebuild the graph when files change
+  serve [path] [--port 8765] [--interval 2s] [--watch=false]
+                              Start a live local dashboard and rebuild on file changes
   cluster-only [path] [--no-label] [--no-viz] [--graph PATH]
                               Recompute communities and outputs from an existing graph
   label [path] [--graph PATH] Label communities locally
@@ -91,7 +93,8 @@ Query:
   affected <symbol> [--depth N] [--relation R] [--graph PATH]
   god-nodes [--limit N] [--graph PATH]
   tree [--graph PATH]
-  benchmark [--graph PATH]
+  benchmark [--iterations N] [--json] [--graph PATH]
+                              Measure load, query, traversal, clustering, and export speed
 
 Work memory and exports:
   export <format> [--graph PATH] [--out PATH]
@@ -123,6 +126,8 @@ func (a *app) cmdGraph(root string, args []string) int {
 		return a.cmdGraphUpdate(root, sub, rest)
 	case "watch":
 		return a.cmdGraphWatch(root, rest)
+	case "serve":
+		return a.cmdGraphServe(root, rest)
 	case "cluster-only":
 		return a.cmdGraphClusterOnly(root, rest)
 	case "label":

@@ -58,7 +58,13 @@ icm graph export obsidian
 icm graph export callflow-html
 ```
 
-For watch mode during editing:
+For a live dashboard during editing:
+
+```bash
+icm graph serve . --port 8765
+```
+
+Open `http://127.0.0.1:8765` in a browser. The page updates when the graph is rebuilt. For terminal-only watch mode, use:
 
 ```bash
 icm graph watch . --interval 2s

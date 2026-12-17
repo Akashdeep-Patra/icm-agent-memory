@@ -122,6 +122,7 @@ Exit code `4` means the command ran correctly but found no match:
 - Confirm `graphify-out/graph.json` has nodes: `icm graph status`.
 - Rebuild with `icm graph update . --force`.
 - Open `graphify-out/graph.html` directly in a browser. It needs no server; it embeds its own styles and scripts.
+- For live updates while editing, run `icm graph serve .` and open `http://127.0.0.1:8765`. Check that the port is free or pass `--port`.
 - For code-only extraction, skip docs with `icm graph extract . --code-only`.
 
 ## Graph output directory is wrong

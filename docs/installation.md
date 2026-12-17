@@ -1,6 +1,22 @@
 # Installation
 
-You can install `icm` as a static binary, with `go install`, or from source. Every install includes the built-in graph engine.
+You can install `icm` with the curl installer, as a static binary, with `go install`, or from source. Every install includes the built-in graph engine.
+
+## Install with curl
+
+The installer detects macOS or Linux and `amd64` or `arm64`, downloads the matching binary and `SHA256SUMS` from GitHub Releases, verifies the SHA-256 checksum, and installs `icm` to `~/.local/bin`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | sh
+```
+
+Choose a specific release or install folder with environment variables:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | ICM_VERSION=v1.1.0 ICM_INSTALL_DIR="$HOME/bin" sh
+```
+
+The installer supports macOS and Linux. On Windows, download the `.exe` asset below. The installer never edits your shell profile; add `~/.local/bin` to your PATH yourself if needed.
 
 ## Release binaries
 
@@ -119,7 +135,7 @@ The production binary uses only the Go standard library. Test dependencies (`afe
 
 ## Upgrade
 
-- **Release binary**: download the new asset and replace the old binary. Run `icm doctor` after upgrading.
+- **Release binary**: run the curl installer again, or download the new asset and replace the old binary. Run `icm doctor` after upgrading.
 - **Go install**: `go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest`.
 - **Source build**: `git pull`, then `make build`.
 

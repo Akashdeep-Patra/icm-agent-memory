@@ -43,7 +43,9 @@ AI coding agents forget what they learn between sessions. They also leave stale 
 
 - **One static binary** for macOS, Linux, and Windows on `amd64` and `arm64`.
 - **Embedded templates**: rule files, stage context, guides, and license live inside the binary.
-- **Built-in Go graph engine**: extraction, clustering, reports, queries, impact analysis, and self-contained HTML visualization.
+- **Built-in Go graph engine**: extraction, clustering, reports, queries, impact analysis, self-contained HTML visualization, and a live local dashboard.
+- **Benchmarks**: `icm graph benchmark` measures load, query, traversal, path, impact, clustering, report, HTML, JSON, and save speed; Go benchmarks cover the same paths.
+- **Easy install**: curl installer, `go install`, or release binaries with SHA-256 verification.
 - **Graph exports**: HTML, callflow HTML, SVG, GraphML, Neo4j/FalkorDB Cypher, Markdown wiki, Obsidian vault, and JSON.
 - **Graph workflows**: watch mode, work results, reflections, graph merging, and multi-repository global graphs.
 - **`icm init`** sets up any repository in one step and never overwrites existing files.
@@ -57,9 +59,12 @@ AI coding agents forget what they learn between sessions. They also leave stale 
 
 ## Quick Start
 
-Install `icm` from [GitHub Releases](https://github.com/Akashdeep-Patra/icm-agent-memory/releases), with Go, or from source:
+Install `icm` from [GitHub Releases](https://github.com/Akashdeep-Patra/icm-agent-memory/releases), with the curl installer, with Go, or from source:
 
 ```bash
+curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | sh
+
+# or with Go:
 go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest
 
 # or from a clone:
@@ -82,7 +87,9 @@ Build and explore the local knowledge graph:
 ```bash
 icm graph update .          # writes graph.json, GRAPH_REPORT.md, graph.html
 open graphify-out/graph.html
+icm graph serve .           # live dashboard at http://127.0.0.1:8765
 icm graph query "how does authentication work"
+icm graph benchmark --iterations 20
 ```
 
 During work:
@@ -267,6 +274,8 @@ Start at the [documentation index](docs/README.md).
 | `icm graph export <format>` | Export html, callflow-html, svg, graphml, neo4j, falkordb, wiki, obsidian, or json |
 | `icm graph cluster-only` | Recompute communities from an existing graph |
 | `icm graph watch` | Rebuild the graph when files change |
+| `icm graph serve` | Start a live local dashboard and rebuild on file changes |
+| `icm graph benchmark` | Measure query, traversal, clustering, and export speed |
 | `icm graph merge-graphs` | Merge graph files |
 | `icm graph global` | Build or merge a global graph |
 | `icm graph status` | Show graph location and counts |
@@ -283,7 +292,7 @@ Full details, exit codes, and environment variables are in [CLI Reference](docs/
 | Linux | x86_64, arm64 | `icm-linux-amd64`, `icm-linux-arm64` |
 | Windows | x86_64, arm64 | `icm-windows-amd64.exe`, `icm-windows-arm64.exe` |
 
-Each release includes `SHA256SUMS`. The binary is static (`CGO_ENABLED=0`) and has no runtime dependencies. See [Installation](docs/installation.md) and [Operating Systems](docs/operating-systems.md).
+Each release includes `SHA256SUMS`. The curl installer downloads the matching asset, verifies its SHA-256 checksum, and installs to `~/.local/bin`. The binary is static (`CGO_ENABLED=0`) and has no runtime dependencies. See [Installation](docs/installation.md) and [Operating Systems](docs/operating-systems.md).
 
 ```bash
 # Check the version
@@ -333,6 +342,7 @@ icm-agent-memory/
 ├── README.md                  Project overview
 ├── docs/                      Full documentation (index: docs/README.md)
 ├── cmd/icm/                   Go CLI, graph engine source, and tests
+├── install.sh                 Curl installer for GitHub Release binaries
 ├── embed.go                   Embedded rule files and templates
 ├── go.mod, go.sum             Go module
 ├── AGENTS.md                  Universal agent rules

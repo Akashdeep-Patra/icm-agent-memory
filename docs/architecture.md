@@ -106,6 +106,8 @@ The graph engine is part of the `icm` binary and writes JSON with a stable schem
 
 Extraction is deterministic: Go files use the standard AST, other languages use line and pattern extraction, Markdown uses headings and links, and lessons become memory nodes. Clustering uses deterministic label propagation with stable tie-breaking. All outputs derive from the same graph data, so reports, HTML visualization, and exports stay consistent.
 
+`icm graph serve` runs a local HTTP server bound to `127.0.0.1`. It serves an embedded dashboard (HTML, CSS, and JavaScript) at `/`, graph JSON at `/api/graph` with ETag and `304` support, and a health check at `/api/health`. A watcher rebuilds the graph when source files change. The dashboard uses only browser APIs and has no external assets.
+
 ### Guardrails in code
 
 - `writeIfMissing` checks for an existing file before creating it.

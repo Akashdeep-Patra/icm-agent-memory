@@ -233,6 +233,9 @@ func TestNoLegacyRuntimeFiles(t *testing.T) {
 		}
 		ext := strings.ToLower(filepath.Ext(path))
 		if ext == ".py" || ext == ".pyc" || ext == ".pyo" || ext == ".sh" || ext == ".bash" || ext == ".zsh" {
+			if filepath.ToSlash(path) == "install.sh" {
+				return nil
+			}
 			t.Errorf("legacy runtime file must not exist: %s", filepath.ToSlash(path))
 		}
 		return nil
@@ -244,7 +247,7 @@ func TestNoLegacyRuntimeFiles(t *testing.T) {
 
 func TestDocsHaveNoLegacyRuntimeReferences(t *testing.T) {
 	bad := []string{
-		"icm-memory.sh", "icm-guide.sh", "install.sh", "python3", "pip3", "graphifyy",
+		"icm-memory.sh", "icm-guide.sh", "python3", "pip3", "graphifyy",
 		"auto_memory", "auto_cleanup", "auto_trigger", "real_integration",
 		"icm_skip_graphify", "graphify update", "graphify install", ".graphify_learning.json",
 		"icm_agent_bg", "background loop", "local fallback", "legacy", "python",

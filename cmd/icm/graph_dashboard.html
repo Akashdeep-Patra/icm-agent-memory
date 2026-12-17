@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>icm graph</title>
+<style>__GRAPH_CSS__</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 8h3l2-4 2 8 1.5-4H13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">icm graph</div>
+        <div class="brand-sub" id="projectName">local knowledge graph</div>
+      </div>
+    </div>
+    <label class="search-box">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.4"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+      <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="Search nodes, files, or kinds">
+      <kbd>/</kbd>
+    </label>
+    <div class="top-actions">
+      <div class="live" id="live" title="Graph updates automatically when the file changes"><span class="live-dot"></span><span id="liveText">Snapshot</span></div>
+      <button class="icon-btn" id="theme" type="button" title="Toggle theme" aria-label="Toggle theme">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M8 2.5v1.2M8 12.3v1.2M2.5 8h1.2M12.3 8h1.2M4.1 4.1l.9.9M11 11l.9.9M11.9 4.1l-.9.9M5 11l-.9.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="8" cy="8" r="2.4" stroke="currentColor" stroke-width="1.3"/></svg>
+      </button>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="section-head"><h2>Overview</h2></div>
+      <div class="stats-grid">
+        <div class="stat"><div class="stat-value" id="statFiles">0</div><div class="stat-label">Files</div></div>
+        <div class="stat"><div class="stat-value" id="statNodes">0</div><div class="stat-label">Nodes</div></div>
+        <div class="stat"><div class="stat-value" id="statEdges">0</div><div class="stat-label">Edges</div></div>
+        <div class="stat"><div class="stat-value" id="statCommunities">0</div><div class="stat-label">Groups</div></div>
+      </div>
+      <div class="section-head"><h2>Communities</h2><button class="link-btn" id="allCommunities" type="button">Show all</button></div>
+      <div class="community-list" id="communities"></div>
+      <div class="section-head"><h2>Kinds</h2><button class="link-btn" id="allKinds" type="button">Show all</button></div>
+      <div class="kind-list" id="kinds"></div>
+      <div class="meta" id="meta"></div>
+    </aside>
+    <main class="canvas-wrap">
+      <div class="canvas-toolbar">
+        <button class="tool-btn" id="zoomOut" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button class="tool-btn" id="zoomIn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+        <span class="tool-divider"></span>
+        <button class="tool-btn" id="fit" type="button">Fit</button>
+        <button class="tool-btn active" id="toggleLabels" type="button">Labels</button>
+        <button class="tool-btn" id="relayout" type="button">Re-layout</button>
+      </div>
+      <canvas id="canvas"></canvas>
+      <div class="canvas-empty" id="empty">No nodes match your filters.</div>
+      <div class="canvas-hint">Drag to move · Scroll to zoom · Click a node to inspect</div>
+    </main>
+    <aside class="inspector" id="inspector">
+      <div class="inspector-title"><h2>Inspector</h2><button class="icon-btn" id="closeInspector" type="button" aria-label="Close inspector" style="display:none">×</button></div>
+      <div id="details" class="detail-empty">Select a node to see its details and connections.</div>
+    </aside>
+  </div>
+</div>
+<script type="application/json" id="graph-data">__GRAPH_JSON__</script>
+<script>__GRAPH_JS__</script>
+</body>
+</html>

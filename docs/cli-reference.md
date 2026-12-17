@@ -254,6 +254,10 @@ Extraction-focused entry point. `--code-only` skips docs and notes; `--deep` ena
 
 Rebuild the graph when files change. `--once` runs one update and exits.
 
+### `icm graph serve [path] [--port 8765] [--interval 2s] [--watch=false]`
+
+Start a local live dashboard at `http://127.0.0.1:8765`. The server builds the graph if it is missing, serves the dashboard at `/`, serves graph JSON at `/api/graph` with ETag support, and rebuilds the graph when files change. Use `--watch=false` to serve a fixed snapshot. The server binds to localhost only.
+
 ### `icm graph cluster-only [path] [--no-label] [--no-viz] [--graph PATH]`
 
 Recompute communities from an existing graph and rewrite outputs.
@@ -286,9 +290,9 @@ List the most connected nodes.
 
 Print a compact hierarchy view of the graph.
 
-### `icm graph benchmark [--graph PATH]`
+### `icm graph benchmark [--iterations N] [--json] [--graph PATH]`
 
-Print graph size and load/build timing information.
+Measure load, query (BFS and DFS), explain, shortest path, affected, clustering, report, HTML, JSON, and save speed. `--iterations N` sets the sample count (default 20); `--json` prints machine-readable results.
 
 ### `icm graph export <format> [--graph PATH] [--out PATH]`
 

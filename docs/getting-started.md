@@ -74,7 +74,7 @@ This scans source code, docs, notes, and lessons and writes:
 - `graphify-out/GRAPH_REPORT.md` - report and communities
 - `graphify-out/graph.html` - self-contained interactive visualization
 
-Open `graphify-out/graph.html` in a browser to explore the graph.
+Open `graphify-out/graph.html` in a browser to explore the graph, or run `icm graph serve .` for a live dashboard at `http://127.0.0.1:8765`.
 
 ## 4. Check the setup
 

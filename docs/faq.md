@@ -23,7 +23,7 @@ No. Each repository has its own files. To share across machines or teammates, co
 
 ### How do I see the graph?
 
-Run `icm graph update .` and open `graphify-out/graph.html` in a browser. The page is self-contained and needs no server. You can also use `icm graph query`, `explain`, `path`, `affected`, `god-nodes`, and `tree`.
+Run `icm graph update .` and open `graphify-out/graph.html` in a browser. The page is self-contained and needs no server. For a live dashboard that rebuilds on file changes, run `icm graph serve .` and open `http://127.0.0.1:8765`. You can also use `icm graph query`, `explain`, `path`, `affected`, `god-nodes`, and `tree`.
 
 ### What can I export?
 

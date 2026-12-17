@@ -562,40 +562,6 @@ func (a *app) cmdGraphTree(root string, args []string) int {
 	return 0
 }
 
-func (a *app) cmdGraphBenchmark(root string, args []string) int {
-	graphPath := ""
-	pos, err := parseGraphFlags(args, map[string]*string{"graph": &graphPath}, nil, nil)
-	if err != nil {
-		fmt.Fprintln(a.stderr, "error:", err)
-		return 2
-	}
-	_ = pos
-	g, path, err := a.graphLoadForCommand(root, graphPath)
-	if err != nil {
-		fmt.Fprintf(a.stderr, "error: graph not found at %s (run 'icm graph update' first)\n", path)
-		return 1
-	}
-	fmt.Fprintf(a.stdout, "Graph benchmark: %s\n", path)
-	fmt.Fprintf(a.stdout, "  files: %d\n  nodes: %d\n  edges: %d\n  communities: %d\n", g.Stats.Files, g.Stats.Nodes, g.Stats.Edges, g.Stats.Communities)
-	langs := make([]string, 0, len(g.Stats.Languages))
-	for l := range g.Stats.Languages {
-		langs = append(langs, l)
-	}
-	sort.Strings(langs)
-	for _, l := range langs {
-		fmt.Fprintf(a.stdout, "  language %s: %d nodes\n", l, g.Stats.Languages[l])
-	}
-	rels := make([]string, 0, len(g.Stats.Relations))
-	for r := range g.Stats.Relations {
-		rels = append(rels, r)
-	}
-	sort.Strings(rels)
-	for _, r := range rels {
-		fmt.Fprintf(a.stdout, "  relation %s: %d edges\n", r, g.Stats.Relations[r])
-	}
-	return 0
-}
-
 func (a *app) cmdGraphMerge(root string, args []string) int {
 	outPath := ""
 	pos, err := parseGraphFlags(args, map[string]*string{"out": &outPath}, nil, nil)

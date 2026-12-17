@@ -23,12 +23,21 @@ icm graph query "how does authentication work"
 
 Open `graphify-out/graph.html` directly in a browser. It has no external assets or server requirement.
 
+For a live view that updates as you edit, run:
+
+```bash
+icm graph serve .
+```
+
+The dashboard opens at `http://127.0.0.1:8765`. It shows the graph on a canvas with search, community and kind filters, a node inspector, zoom and fit controls, and light and dark themes. The server rebuilds the graph when files change and the page refreshes automatically. Use `--port` to change the port, `--interval` to change the file check interval, and `--watch=false` to serve a fixed snapshot.
+
 ## Building and refreshing
 
 ```bash
 icm graph update [path] [--no-cluster] [--no-viz] [--force] [--out DIR]
 icm graph extract [path] [--code-only] [--deep] [--out DIR]
 icm graph watch [path] [--interval 2s] [--once]
+icm graph serve [path] [--port 8765] [--interval 2s] [--watch=false]
 icm graph cluster-only [path] [--no-label] [--no-viz] [--graph PATH]
 icm graph label [path] [--graph PATH]
 ```
@@ -36,6 +45,7 @@ icm graph label [path] [--graph PATH]
 - `update` scans the repository, extracts the graph, clusters it, and writes all default outputs. `--no-cluster` skips community detection, `--no-viz` skips `graph.html`, `--force` bypasses the change check, and `--out DIR` changes the output directory.
 - `extract` is the extraction-focused entry point. `--code-only` skips documentation and notes; `--deep` includes larger files and more relation detail.
 - `watch` rebuilds when files change. Use `--once` for CI or scripts.
+- `serve` starts the live local dashboard and rebuilds the graph when files change.
 - `cluster-only` recomputes communities from an existing `graph.json` without rescanning source files.
 - `label` assigns readable labels to communities in the existing graph.
 
@@ -60,7 +70,7 @@ icm graph path <from> <to> [--undirected] [--graph PATH]
 icm graph affected <symbol> [--depth N] [--relation R] [--graph PATH]
 icm graph god-nodes [--limit N] [--graph PATH]
 icm graph tree [--graph PATH]
-icm graph benchmark [--graph PATH]
+icm graph benchmark [--iterations N] [--json] [--graph PATH]
 icm graph status [--graph PATH]
 ```
 
@@ -69,7 +79,7 @@ icm graph status [--graph PATH]
 - `path` finds the shortest path between two symbols. `--undirected` ignores edge direction.
 - `affected` finds dependents of a symbol up to a depth. Structural edges (`contains`, `rationale`, `references`) are ignored by default so impact results stay useful.
 - `god-nodes` lists the most connected symbols.
-- `tree` prints a compact hierarchy and `benchmark` reports graph size and load/build timings.
+- `tree` prints a compact hierarchy. `benchmark` measures load, query (BFS and DFS), explain, path, affected, clustering, report, HTML, JSON, and save speed. Use `--iterations N` for the sample count and `--json` for machine-readable output.
 
 Commands exit with code `4` when a query, path, explanation, or affected lookup finds no match.
 
