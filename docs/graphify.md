@@ -80,6 +80,7 @@ icm graph status [--graph PATH]
 - `affected` finds dependents of a symbol up to a depth. Structural edges (`contains`, `rationale`, `references`) are ignored by default so impact results stay useful.
 - `god-nodes` lists the most connected symbols.
 - `tree` prints a compact hierarchy. `benchmark` measures load, query (BFS and DFS), explain, path, affected, clustering, report, HTML, JSON, and save speed. Use `--iterations N` for the sample count and `--json` for machine-readable output.
+- For the reproducible comparison against Graphify, its methodology, and the measured results, see [Benchmarks](benchmarks.md) and run `make bench-compare`.
 
 Commands exit with code `4` when a query, path, explanation, or affected lookup finds no match.
 

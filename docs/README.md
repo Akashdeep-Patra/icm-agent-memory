@@ -29,6 +29,7 @@ This is the full documentation index. Start with Getting Started if you are new,
 | Document | What it covers |
 |----------|----------------|
 | [Built-in Graph Engine](graphify.md) | Local graph extraction, visualization, queries, clustering, exports, work memory |
+| [Benchmarks](benchmarks.md) | Reproducible Graphify comparison, methodology, results, and optimization evidence |
 | [Architecture](architecture.md) | Tech stack, components, data flow, repository layout, extension points |
 | [Security and Privacy](security-privacy.md) | Local-only design, cleanup rules, hooks, sensitive lessons |
 | [Comparison](comparison.md) | How this project compares with graph and memory tools |

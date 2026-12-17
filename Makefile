@@ -1,4 +1,10 @@
-.PHONY: build test test-short test-cover docs-check vet release graph icm clean help
+.PHONY: build test test-short test-cover docs-check vet release graph bench-compare icm clean help
+
+GRAPHIFY ?= graphify
+BENCH_PACKAGES ?= 64
+BENCH_WARMUP ?= 3
+BENCH_ITERATIONS ?= 15
+BENCH_INGEST_ITERATIONS ?= 5
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)
 LDFLAGS := -s -w -X main.version=$(VERSION)
@@ -33,6 +39,10 @@ release: ## Cross-compile icm for all targets into dist/ (VERSION=1.2.3 to stamp
 
 graph: ## Build the built-in graph for this repo
 	go run ./cmd/icm graph update .
+
+bench-compare: ## Compare icm and Graphify on the same generated Go corpus (needs graphify CLI)
+	go build -trimpath -o bin/icm ./cmd/icm
+	go run ./tools/graphbench -icm ./bin/icm -graphify "$(GRAPHIFY)" -packages $(BENCH_PACKAGES) -warmup $(BENCH_WARMUP) -iterations $(BENCH_ITERATIONS) -ingest-iterations $(BENCH_INGEST_ITERATIONS)
 
 icm: ## Show ICM folder structure and CONTEXT.md
 	@echo "ICM folders:"

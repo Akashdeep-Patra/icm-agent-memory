@@ -13,52 +13,57 @@ func clusterGraph(g *Graph, noLabel bool) {
 		g.Communities = nil
 		return
 	}
-	adj := map[string]map[string]bool{}
+	adjSet := make(map[string]map[string]struct{}, len(g.Nodes))
 	for _, n := range g.Nodes {
-		adj[n.ID] = map[string]bool{}
+		adjSet[n.ID] = map[string]struct{}{}
 	}
 	for _, e := range g.Edges {
-		if _, ok := adj[e.Source]; !ok {
+		src, ok := adjSet[e.Source]
+		if !ok {
 			continue
 		}
-		if _, ok := adj[e.Target]; !ok {
+		dst, ok := adjSet[e.Target]
+		if !ok {
 			continue
 		}
-		adj[e.Source][e.Target] = true
-		adj[e.Target][e.Source] = true
+		src[e.Target] = struct{}{}
+		dst[e.Source] = struct{}{}
+	}
+	adj := make(map[string][]string, len(adjSet))
+	for id, set := range adjSet {
+		neighbors := make([]string, 0, len(set))
+		for nb := range set {
+			neighbors = append(neighbors, nb)
+		}
+		adj[id] = neighbors
 	}
 
 	label := make(map[string]string, len(g.Nodes))
-	for _, n := range g.Nodes {
-		label[n.ID] = n.ID
-	}
 	ids := make([]string, 0, len(g.Nodes))
 	for _, n := range g.Nodes {
+		label[n.ID] = n.ID
 		ids = append(ids, n.ID)
 	}
 	sort.Strings(ids)
 
+	counts := make(map[string]int)
 	for round := 0; round < 25; round++ {
 		changed := false
 		for _, id := range ids {
-			neighbors := make([]string, 0, len(adj[id]))
-			for nb := range adj[id] {
-				neighbors = append(neighbors, nb)
-			}
+			neighbors := adj[id]
 			if len(neighbors) == 0 {
 				continue
 			}
-			sort.Strings(neighbors)
-			counts := map[string]int{}
+			clear(counts)
 			for _, nb := range neighbors {
 				counts[label[nb]]++
 			}
 			best := label[id]
 			bestCount := counts[best]
-			for _, candidate := range sortedMapKeys(counts) {
-				if counts[candidate] > bestCount || (counts[candidate] == bestCount && candidate < best) {
+			for candidate, count := range counts {
+				if count > bestCount || (count == bestCount && candidate < best) {
 					best = candidate
-					bestCount = counts[candidate]
+					bestCount = count
 				}
 			}
 			if best != label[id] {
@@ -149,13 +154,7 @@ func communityLabel(members []string, nodes map[string]*GraphNode) string {
 	if bestDir != "" {
 		return bestDir
 	}
-	// Fall back to the highest-degree member label.
-	deg := map[string]int{}
-	for _, id := range members {
-		if n := nodes[id]; n != nil {
-			deg[id] = 0
-		}
-	}
+	// Fall back to the lexically smallest member label.
 	best := ""
 	for _, id := range members {
 		n := nodes[id]
