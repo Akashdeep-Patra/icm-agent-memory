@@ -202,6 +202,15 @@ func (a *app) cmdInit(root string, args []string) int {
 		}
 	}
 
+	autoCreated, err := a.ensureAutoConfig(root)
+	if err != nil {
+		fmt.Fprintln(a.stderr, "error:", err)
+		return 1
+	}
+	if autoCreated {
+		created = append(created, autoConfigRelPath)
+	}
+
 	lessons := lessonsPath(root)
 	ok, err := a.writeIfMissing(lessons, []byte("# Lessons Learned\n\nAuto-created by icm init. Agent saves lessons here automatically.\n"), 0o644)
 	if err != nil {
@@ -238,6 +247,17 @@ func (a *app) cmdInit(root string, args []string) int {
 	}
 	if code := a.connectHarness(root, target, true); code != 0 {
 		return code
+	}
+	installedHooks, skippedHooks, err := a.installHooksForInit(root)
+	if err != nil {
+		fmt.Fprintln(a.stderr, "error:", err)
+		return 1
+	}
+	for _, p := range installedHooks {
+		fmt.Fprintf(a.stdout, "  hook installed: %s\n", p)
+	}
+	for _, p := range skippedHooks {
+		fmt.Fprintf(a.stdout, "  hook skipped (existing hook): %s\n", p)
 	}
 	fmt.Fprintln(a.stdout, "Next: run 'icm doctor', then 'icm session' in your agent.")
 	return 0

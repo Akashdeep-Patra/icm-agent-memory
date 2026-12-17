@@ -19,6 +19,7 @@ type fileSystem interface {
 	WriteFile(name string, data []byte, perm os.FileMode) error
 	Remove(name string) error
 	RemoveAll(path string) error
+	Rename(oldpath, newpath string) error
 	ReadDir(name string) ([]fs.DirEntry, error)
 	WalkDir(root string, fn fs.WalkDirFunc) error
 }
@@ -33,6 +34,7 @@ func (osFS) WriteFile(name string, data []byte, perm os.FileMode) error {
 }
 func (osFS) Remove(name string) error                     { return os.Remove(name) }
 func (osFS) RemoveAll(path string) error                  { return os.RemoveAll(path) }
+func (osFS) Rename(oldpath, newpath string) error         { return os.Rename(oldpath, newpath) }
 func (osFS) ReadDir(name string) ([]fs.DirEntry, error)   { return os.ReadDir(name) }
 func (osFS) WalkDir(root string, fn fs.WalkDirFunc) error { return filepath.WalkDir(root, fn) }
 
@@ -51,6 +53,23 @@ type app struct {
 	goos      string
 	stdout    io.Writer
 	stderr    io.Writer
+}
+
+// writeFileAtomic writes data to a temporary file next to path and renames it
+// into place, so readers never see a partial write.
+func (a *app) writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	if err := a.fs.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := path + ".icm-tmp"
+	if err := a.fs.WriteFile(tmp, data, perm); err != nil {
+		return err
+	}
+	if err := a.fs.Rename(tmp, path); err != nil {
+		_ = a.fs.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 func newApp() *app {

@@ -157,3 +157,98 @@ func TestCmdDoctor(t *testing.T) {
 		assert.NotContains(t, te.stdout.String(), "cleanup refuses home directory")
 	})
 }
+
+func TestCmdHookUpdatesOnlyManagedBlock(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".git")
+	te.write(".git/hooks/post-commit", "#!/bin/sh\necho before\n"+hookBegin+"\nold block\n"+hookEnd+"\necho after\n")
+
+	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"install"}))
+	content := te.read(".git/hooks/post-commit")
+	assert.Contains(t, content, "echo before")
+	assert.Contains(t, content, "echo after")
+	assert.Contains(t, content, hookMarker)
+	assert.Contains(t, content, "icm auto run --trigger post-commit")
+	assert.NotContains(t, content, "old block")
+
+	te.clearOutput()
+	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"uninstall"}))
+	assert.True(t, te.exists(".git/hooks/post-commit"), "file with user content must remain")
+	content = te.read(".git/hooks/post-commit")
+	assert.Contains(t, content, "echo before")
+	assert.Contains(t, content, "echo after")
+	assert.NotContains(t, content, hookMarker)
+}
+
+func TestCmdHookConfiguredEvents(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".git")
+	te.write("icm/auto.json", `{"hooks":{"post_commit":true,"post_merge":true,"pre_push":true}}`)
+
+	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"install"}))
+	for _, ev := range []string{"post-commit", "post-merge", "pre-push"} {
+		content := te.read(".git/hooks/" + ev)
+		assert.Contains(t, content, "icm auto run --trigger "+ev)
+	}
+
+	te.clearOutput()
+	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"uninstall"}))
+	for _, ev := range []string{"post-commit", "post-merge", "pre-push"} {
+		assert.False(t, te.exists(".git/hooks/"+ev))
+	}
+}
+
+func TestCmdHookUpgradesOldManagedHook(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".git")
+	te.write(".git/hooks/post-commit", "#!/bin/sh\n"+hookMarker+"\n(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || true\n")
+
+	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"install"}))
+	assert.Equal(t, hookBody, te.read(".git/hooks/post-commit"))
+}
+
+func TestInitCreatesAutoConfigAndInstallsHooks(t *testing.T) {
+	t.Run("installs managed hook", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".git")
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		assert.True(t, te.exists("icm/auto.json"))
+		assert.Equal(t, hookBody, te.read(".git/hooks/post-commit"))
+		assert.Contains(t, te.stdout.String(), "hook installed:")
+	})
+
+	t.Run("keeps foreign hook and reports skip", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".git")
+		te.write("icm/auto.json", `{"hooks":{"post_commit":true,"post_merge":true}}`)
+		te.write(".git/hooks/post-merge", "#!/bin/sh\necho foreign\n")
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		assert.Contains(t, te.read(".git/hooks/post-commit"), hookMarker)
+		assert.Equal(t, "#!/bin/sh\necho foreign\n", te.read(".git/hooks/post-merge"))
+		assert.Contains(t, te.stdout.String(), "hook skipped (existing hook):")
+	})
+
+	t.Run("does not install when disabled", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".git")
+		te.write("icm/auto.json", `{"enabled":false}`)
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		assert.False(t, te.exists(".git/hooks/post-commit"))
+	})
+
+	t.Run("respects env disable", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".git")
+		te.env["ICM_AUTO"] = "0"
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		assert.False(t, te.exists(".git/hooks/post-commit"))
+	})
+
+	t.Run("no git repo skips hooks", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".")
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		assert.True(t, te.exists("icm/auto.json"))
+		assert.NotContains(t, te.stdout.String(), "hook installed:")
+	})
+}

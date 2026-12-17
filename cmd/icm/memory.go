@@ -5,46 +5,73 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 func lessonsPath(root string) string {
 	return filepath.Join(root, "graphify-out", "memory", "LESSONS.md")
 }
 
-// saveLesson appends a lesson to graphify-out/memory/LESSONS.md.
-// It keeps the header, avoids exact duplicates, and keeps the last 100 lines.
-func (a *app) saveLesson(root, text, stage string) (string, error) {
-	text = strings.TrimSpace(text)
-	if text == "" {
-		return "", fmt.Errorf("lesson text is required")
-	}
-	text = strings.ReplaceAll(strings.ReplaceAll(text, "\r", " "), "\n", " ")
-	stage = strings.TrimSpace(stage)
-	stage = strings.ReplaceAll(strings.ReplaceAll(stage, "\r", " "), "\n", " ")
+// sanitizeLessonField trims outer space and replaces line breaks with spaces.
+func sanitizeLessonField(s string) string {
+	s = strings.TrimSpace(s)
+	return strings.ReplaceAll(strings.ReplaceAll(s, "\r", " "), "\n", " ")
+}
 
-	p := lessonsPath(root)
-	if err := a.fs.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		return "", err
-	}
-	if _, err := a.fs.Stat(p); os.IsNotExist(err) {
-		if err := a.fs.WriteFile(p, []byte("# Lessons Learned\n\n"), 0o644); err != nil {
-			return "", err
-		}
-	}
-
-	data, err := a.fs.ReadFile(p)
-	if err != nil {
-		return "", err
-	}
-	content := string(data)
-
-	timestamp := a.now().Format("2006-01-02 15:04:05")
+func formatLessonEntry(ts time.Time, text, stage string) string {
 	stageLabel := ""
 	if stage != "" {
 		stageLabel = " [" + stage + "]"
 	}
-	entry := fmt.Sprintf("- [%s]%s %s", timestamp, stageLabel, text)
+	return fmt.Sprintf("- [%s]%s %s", ts.Format("2006-01-02 15:04:05"), stageLabel, text)
+}
 
+// parseLessonLine splits a lesson line into text and optional stage.
+func parseLessonLine(line string) (text, stage string, ok bool) {
+	if !strings.HasPrefix(line, "- [") {
+		return "", "", false
+	}
+	idx := strings.Index(line, "] ")
+	if idx < 0 {
+		return "", "", false
+	}
+	rest := line[idx+2:]
+	if strings.HasPrefix(rest, "[") {
+		end := strings.Index(rest, "] ")
+		if end < 0 {
+			return "", "", false
+		}
+		stage = rest[1:end]
+		rest = rest[end+2:]
+	}
+	return rest, stage, true
+}
+
+// appendLessonMax appends a lesson to graphify-out/memory/LESSONS.md and
+// caps the file. It keeps the header, avoids exact duplicates, and returns
+// whether a new entry was written. It does not refresh the graph.
+func (a *app) appendLessonMax(root, text, stage string, maxLines int) (string, bool, error) {
+	text = sanitizeLessonField(text)
+	if text == "" {
+		return "", false, fmt.Errorf("lesson text is required")
+	}
+	stage = sanitizeLessonField(stage)
+	if maxLines <= 0 || maxLines > 100 {
+		maxLines = 100
+	}
+	if maxLines < 3 {
+		maxLines = 3
+	}
+
+	p := lessonsPath(root)
+	content := "# Lessons Learned\n\n"
+	if data, err := a.fs.ReadFile(p); err == nil {
+		content = string(data)
+	} else if !os.IsNotExist(err) {
+		return "", false, err
+	}
+
+	entry := formatLessonEntry(a.now(), text, stage)
 	existing := strings.Split(content, "\n")
 	duplicate := false
 	for _, line := range existing {
@@ -60,20 +87,30 @@ func (a *app) saveLesson(root, text, stage string) (string, error) {
 		content += entry + "\n"
 	}
 
-	// Cap at the last 100 lines, keeping the two header lines.
+	// Cap lines, keeping the two header lines.
 	body := strings.TrimSuffix(content, "\n")
 	if body != "" {
 		lines := strings.Split(body, "\n")
-		if len(lines) > 100 {
-			lines = append(append([]string{}, lines[:2]...), lines[len(lines)-98:]...)
+		if len(lines) > maxLines {
+			lines = append(append([]string{}, lines[:2]...), lines[len(lines)-(maxLines-2):]...)
 			content = strings.Join(lines, "\n") + "\n"
 		}
 	}
 
-	if err := a.fs.WriteFile(p, []byte(content), 0o644); err != nil {
+	if err := a.writeFileAtomic(p, []byte(content), 0o644); err != nil {
+		return "", false, err
+	}
+	return p, !duplicate, nil
+}
+
+// saveLesson appends a lesson to graphify-out/memory/LESSONS.md.
+// It keeps the header, avoids exact duplicates, keeps the last 100 lines,
+// and refreshes the graph best-effort.
+func (a *app) saveLesson(root, text, stage string) (string, error) {
+	p, _, err := a.appendLessonMax(root, text, stage, 100)
+	if err != nil {
 		return "", err
 	}
-
 	a.refreshGraph(root)
 	return p, nil
 }

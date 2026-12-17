@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -411,6 +412,155 @@ func TestIntegrationConnectAndNoClobber(t *testing.T) {
 	res = c.run(c.repo, nil, "connect", "bogus")
 	assert.Equal(t, 2, res.exitCode)
 	assert.Contains(t, res.stderr, "unknown harness: bogus")
+}
+
+func TestIntegrationAutoMemoryAndCleanup(t *testing.T) {
+	c := newCLIRunner(t)
+	require.NoError(t, os.MkdirAll(filepath.Join(c.repo, ".git", "hooks"), 0o755))
+
+	// init creates the config and installs the managed post-commit hook.
+	res := c.run(c.repo, nil, "init", "--harness", "agents")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "hook installed:")
+	data, err := os.ReadFile(filepath.Join(c.repo, "icm", "auto.json"))
+	require.NoError(t, err)
+	assert.Contains(t, string(data), `"enabled": true`)
+	hookData, err := os.ReadFile(filepath.Join(c.repo, ".git", "hooks", "post-commit"))
+	require.NoError(t, err)
+	assert.Contains(t, string(hookData), "icm auto run --trigger post-commit")
+	assert.Contains(t, string(hookData), hookMarker)
+
+	c.write(".git/COMMIT_EDITMSG", "Add auto mode\n\nLesson: Check planning steps before coding\nLesson: Run tests with cache disabled\n")
+	c.write("src/a.bak", "x")
+	c.write("src/__pycache__/a.pyc", "x")
+	c.write("src/keep.go", "package src\n")
+
+	res = c.run(c.repo, nil, "auto", "run", "--trigger", "post-commit", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	var out autoRunResult
+	require.NoError(t, json.Unmarshal([]byte(res.stdout), &out))
+	assert.True(t, out.Enabled)
+	assert.Equal(t, "post-commit", out.Trigger)
+	assert.Equal(t, []string{"Check planning steps before coding", "Run tests with cache disabled"}, out.Saved)
+	assert.Len(t, out.Removed, 2)
+
+	lessons := c.read("graphify-out/memory/LESSONS.md")
+	assert.Contains(t, lessons, "[02-planning] Check planning steps before coding")
+	assert.Contains(t, lessons, "[04-testing] Run tests with cache disabled")
+	for _, rel := range []string{"src/a.bak", "src/__pycache__"} {
+		_, err := os.Stat(filepath.Join(c.repo, filepath.FromSlash(rel)))
+		assert.True(t, os.IsNotExist(err), "%s should be removed", rel)
+	}
+	_, err = os.Stat(filepath.Join(c.repo, "src", "keep.go"))
+	require.NoError(t, err)
+	_, err = os.Stat(filepath.Join(c.repo, "graphify-out", "auto", "audit.log"))
+	require.NoError(t, err)
+	_, err = os.Stat(filepath.Join(c.repo, "graphify-out", "auto.lock"))
+	assert.True(t, os.IsNotExist(err), "lock must be released")
+
+	// A second run skips duplicates.
+	res = c.run(c.repo, nil, "auto", "run", "--trigger", "post-commit", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	out = autoRunResult{}
+	require.NoError(t, json.Unmarshal([]byte(res.stdout), &out))
+	assert.Empty(t, out.Saved)
+	assert.Len(t, out.Skipped, 2)
+
+	// Dry-run predicts changes without writing.
+	c.write(".git/COMMIT_EDITMSG", "Lesson: Dry run only lesson\n")
+	c.write("src/b.bak", "x")
+	res = c.run(c.repo, nil, "auto", "run", "--trigger", "manual", "--dry-run", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	out = autoRunResult{}
+	require.NoError(t, json.Unmarshal([]byte(res.stdout), &out))
+	assert.True(t, out.DryRun)
+	assert.Equal(t, []string{"Dry run only lesson"}, out.Saved)
+	assert.Len(t, out.Removed, 1)
+	assert.Equal(t, lessons, c.read("graphify-out/memory/LESSONS.md"))
+	_, err = os.Stat(filepath.Join(c.repo, "src", "b.bak"))
+	require.NoError(t, err, "dry-run must keep files")
+
+	// Lock file blocks a concurrent run.
+	c.write("graphify-out/auto.lock", "pid=1\n")
+	res = c.run(c.repo, nil, "auto", "run")
+	assert.Equal(t, 1, res.exitCode)
+	assert.Contains(t, res.stderr, "in progress")
+	require.NoError(t, os.Remove(filepath.Join(c.repo, "graphify-out", "auto.lock")))
+
+	// status reports state.
+	res = c.run(c.repo, nil, "auto", "status", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	var status map[string]any
+	require.NoError(t, json.Unmarshal([]byte(res.stdout), &status))
+	assert.Equal(t, true, status["enabled"])
+
+	// disable stops the next run.
+	res = c.run(c.repo, nil, "auto", "disable")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	res = c.run(c.repo, nil, "auto", "run", "--trigger", "manual")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "auto: disabled")
+	_, err = os.Stat(filepath.Join(c.repo, "src", "b.bak"))
+	require.NoError(t, err, "disabled auto must not clean")
+
+	res = c.run(c.repo, nil, "auto", "enable")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "auto: enabled")
+
+	// Hook uninstall removes the managed hook.
+	res = c.run(c.repo, nil, "hook", "uninstall")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	_, err = os.Stat(filepath.Join(c.repo, ".git", "hooks", "post-commit"))
+	assert.True(t, os.IsNotExist(err))
+}
+
+func TestIntegrationAutoHookRunsAfterRealCommit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell hook execution is covered on Unix runners")
+	}
+	if testing.Short() {
+		t.Skip("skipping integration test in short mode")
+	}
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git is not available")
+	}
+	c := newCLIRunner(t)
+	runGit := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command(gitPath, args...)
+		cmd.Dir = c.repo
+		cmd.Env = append(os.Environ(), "HOME="+c.home, "GIT_CONFIG_NOSYSTEM=1")
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, "git %v: %s", args, out)
+	}
+	runGit("init", "-q")
+	runGit("config", "user.email", "test@example.com")
+	runGit("config", "user.name", "Test User")
+	// Point the managed hook at the compiled test binary.
+	wrapped := filepath.Join(c.emptyPath, "icm")
+	require.NoError(t, os.WriteFile(wrapped, []byte("#!/bin/sh\nexec \""+testBinary+"\" \"$@\"\n"), 0o755))
+	c.write("hello.txt", "hello\n")
+	res := c.run(c.repo, nil, "init", "--harness", "agents")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+
+	c.write("src/a.bak", "x")
+	runGit("add", "hello.txt")
+
+	cmd := exec.Command(gitPath, "commit", "-q", "-m", "Add file", "-m", "Lesson: Commit trailer lesson")
+	cmd.Dir = c.repo
+	cmd.Env = append(os.Environ(), "HOME="+c.home, "PATH="+c.emptyPath+string(os.PathListSeparator)+os.Getenv("PATH"), "GIT_CONFIG_NOSYSTEM=1")
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "git commit: %s", out)
+
+	// The managed post-commit hook must run the compiled binary automatically.
+	lessons, err := os.ReadFile(filepath.Join(c.repo, "graphify-out", "memory", "LESSONS.md"))
+	require.NoError(t, err)
+	assert.Contains(t, string(lessons), "Commit trailer lesson")
+	_, err = os.Stat(filepath.Join(c.repo, "src", "a.bak"))
+	assert.True(t, os.IsNotExist(err), "hook must clean stale artifacts after commit")
+	_, err = os.Stat(filepath.Join(c.repo, "graphify-out", "auto", "audit.log"))
+	require.NoError(t, err, "hook must write the audit log")
 }
 
 func (c *cliRunner) read(rel string) string {

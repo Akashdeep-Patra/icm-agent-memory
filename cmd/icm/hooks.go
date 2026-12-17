@@ -1,27 +1,161 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
 )
 
 const hookMarker = "# icm-agent-memory post-commit cleanup"
+const hookBegin = "# >>> icm-agent-memory managed block >>>"
+const hookEnd = "# <<< icm-agent-memory managed block <<<"
 
-const hookBody = "#!/bin/sh\n" + hookMarker + "\n" +
-	"(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || true\n"
+var errForeignHook = errors.New("foreign hook")
+
+func hookBlock(trigger string) string {
+	return hookBegin + "\n" +
+		hookMarker + "\n" +
+		"(command -v icm >/dev/null 2>&1 && icm auto run --trigger " + trigger + " >/dev/null 2>&1) || true\n" +
+		hookEnd + "\n"
+}
+
+var hookBody = "#!/bin/sh\n" + hookBlock("post-commit")
+
+func (a *app) hookGitDir(root string) string {
+	if override := a.getenv("ICM_GIT_DIR"); override != "" {
+		return override
+	}
+	return filepath.Join(root, ".git")
+}
+
+func hookEventPath(gitDir, event string) string {
+	return filepath.Join(gitDir, "hooks", event)
+}
+
+func configuredHookEvents(cfg autoConfig) []string {
+	var events []string
+	if cfg.Hooks.PostCommit {
+		events = append(events, "post-commit")
+	}
+	if cfg.Hooks.PostMerge {
+		events = append(events, "post-merge")
+	}
+	if cfg.Hooks.PrePush {
+		events = append(events, "pre-push")
+	}
+	return events
+}
+
+// managedHookContent returns the updated hook content. It preserves content
+// outside the managed block and rejects foreign hooks.
+func managedHookContent(existing, trigger string) (string, error) {
+	if existing == "" {
+		return "#!/bin/sh\n" + hookBlock(trigger), nil
+	}
+	if !strings.Contains(existing, hookBegin) && !strings.Contains(existing, hookMarker) {
+		return "", errForeignHook
+	}
+	if start := strings.Index(existing, hookBegin); start >= 0 {
+		if endRel := strings.Index(existing[start:], hookEnd); endRel >= 0 {
+			end := start + endRel + len(hookEnd)
+			if end < len(existing) && existing[end] == '\n' {
+				end++
+			}
+			return existing[:start] + hookBlock(trigger) + existing[end:], nil
+		}
+	}
+	// Older managed hook format: replace the whole managed file.
+	return "#!/bin/sh\n" + hookBlock(trigger), nil
+}
+
+func (a *app) installHook(root, event string) error {
+	gitDir := a.hookGitDir(root)
+	hookFile := hookEventPath(gitDir, event)
+	existing := ""
+	if _, err := a.fs.Stat(hookFile); err == nil {
+		data, err := a.fs.ReadFile(hookFile)
+		if err != nil {
+			return err
+		}
+		existing = string(data)
+	}
+	content, err := managedHookContent(existing, event)
+	if err != nil {
+		return err
+	}
+	return a.writeFileAtomic(hookFile, []byte(content), 0o755)
+}
+
+// uninstallHook removes the managed block. It returns removed=true when the
+// hook file itself was deleted, and changed=true when any icm block was found.
+func (a *app) uninstallHook(root, event string) (removed, changed bool, err error) {
+	gitDir := a.hookGitDir(root)
+	hookFile := hookEventPath(gitDir, event)
+	data, err := a.fs.ReadFile(hookFile)
+	if err != nil {
+		return false, false, nil
+	}
+	existing := string(data)
+	if !strings.Contains(existing, hookBegin) && !strings.Contains(existing, hookMarker) {
+		return false, false, nil
+	}
+	if start := strings.Index(existing, hookBegin); start >= 0 {
+		if endRel := strings.Index(existing[start:], hookEnd); endRel >= 0 {
+			end := start + endRel + len(hookEnd)
+			if end < len(existing) && existing[end] == '\n' {
+				end++
+			}
+			remain := existing[:start] + existing[end:]
+			trimmed := strings.TrimSpace(remain)
+			if trimmed == "" || trimmed == "#!/bin/sh" {
+				if err := a.fs.Remove(hookFile); err != nil {
+					return false, false, err
+				}
+				return true, true, nil
+			}
+			if err := a.writeFileAtomic(hookFile, []byte(remain), 0o755); err != nil {
+				return false, false, err
+			}
+			return false, true, nil
+		}
+	}
+	if err := a.fs.Remove(hookFile); err != nil {
+		return false, false, err
+	}
+	return true, true, nil
+}
+
+func (a *app) installHooksForInit(root string) (installed, skipped []string, err error) {
+	gitDir := a.hookGitDir(root)
+	if st, statErr := a.fs.Stat(gitDir); statErr != nil || !st.IsDir() {
+		return nil, nil, nil
+	}
+	cfg, err := a.loadAutoConfig(root)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !autoEnabled(a, cfg) {
+		return nil, nil, nil
+	}
+	for _, event := range configuredHookEvents(cfg) {
+		if err := a.installHook(root, event); err != nil {
+			if errors.Is(err, errForeignHook) {
+				skipped = append(skipped, hookEventPath(gitDir, event))
+				continue
+			}
+			return installed, skipped, err
+		}
+		installed = append(installed, hookEventPath(gitDir, event))
+	}
+	return installed, skipped, nil
+}
 
 func (a *app) cmdHook(root string, args []string) int {
-	hookFile := filepath.Join(root, ".git", "hooks", "post-commit")
-	gitDir := filepath.Join(root, ".git")
+	gitDir := a.hookGitDir(root)
 	sub := ""
 	if len(args) > 0 {
 		sub = args[0]
-	}
-	// Allow overriding the .git dir for tests.
-	if override := a.getenv("ICM_GIT_DIR"); override != "" {
-		gitDir = override
-		hookFile = filepath.Join(override, "hooks", "post-commit")
 	}
 
 	switch sub {
@@ -30,34 +164,48 @@ func (a *app) cmdHook(root string, args []string) int {
 			fmt.Fprintf(a.stderr, "error: %s is not a git repository\n", root)
 			return 1
 		}
-		if existing, err := a.fs.ReadFile(hookFile); err == nil {
-			if !strings.Contains(string(existing), hookMarker) {
-				fmt.Fprintf(a.stderr, "error: %s already exists and is not managed by icm. Refusing to overwrite it.\n", hookFile)
-				fmt.Fprintln(a.stderr, "       Add this line to it manually: icm clean >/dev/null 2>&1 || true")
-				return 1
-			}
-		}
-		if err := a.fs.MkdirAll(filepath.Dir(hookFile), 0o755); err != nil {
+		cfg, err := a.loadAutoConfig(root)
+		if err != nil {
 			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		if err := a.fs.WriteFile(hookFile, []byte(hookBody), 0o755); err != nil {
-			fmt.Fprintln(a.stderr, "error:", err)
-			return 1
+		events := configuredHookEvents(cfg)
+		if len(events) == 0 {
+			fmt.Fprintln(a.stdout, "no hooks enabled in config")
+			return 0
 		}
-		fmt.Fprintf(a.stdout, "installed: %s\n", hookFile)
-		return 0
-	case "uninstall":
-		existing, err := a.fs.ReadFile(hookFile)
-		if err == nil && strings.Contains(string(existing), hookMarker) {
-			if err := a.fs.Remove(hookFile); err != nil {
+		for _, event := range events {
+			if err := a.installHook(root, event); err != nil {
+				if errors.Is(err, errForeignHook) {
+					hookFile := hookEventPath(gitDir, event)
+					fmt.Fprintf(a.stderr, "error: %s already exists and is not managed by icm. Refusing to overwrite it.\n", hookFile)
+					fmt.Fprintln(a.stderr, "       Add this line to it manually: icm auto run --trigger "+event+" >/dev/null 2>&1 || true")
+					return 1
+				}
 				fmt.Fprintln(a.stderr, "error:", err)
 				return 1
 			}
-			fmt.Fprintf(a.stdout, "removed: %s\n", hookFile)
-			return 0
+			fmt.Fprintf(a.stdout, "installed: %s\n", hookEventPath(gitDir, event))
 		}
-		fmt.Fprintln(a.stdout, "nothing to remove: no icm-agent-memory hook found")
+		return 0
+	case "uninstall":
+		any := false
+		for _, event := range []string{"post-commit", "post-merge", "pre-push"} {
+			removed, changed, err := a.uninstallHook(root, event)
+			if err != nil {
+				fmt.Fprintln(a.stderr, "error:", err)
+				return 1
+			}
+			if changed {
+				any = true
+			}
+			if removed {
+				fmt.Fprintf(a.stdout, "removed: %s\n", hookEventPath(gitDir, event))
+			}
+		}
+		if !any {
+			fmt.Fprintln(a.stdout, "nothing to remove: no icm-agent-memory hook found")
+		}
 		return 0
 	default:
 		fmt.Fprintln(a.stderr, "usage: icm hook install|uninstall")
@@ -96,6 +244,12 @@ func (a *app) cmdDoctor(root string) int {
 		ok("cleanup refuses home directory", !a.isSafeBase(home))
 	}
 	ok("harness detection runs", a.detectHarnessRuntime() != "")
+
+	if _, err := a.loadAutoConfig(root); err != nil {
+		ok("auto config is valid", false)
+	} else {
+		ok("auto config is valid", true)
+	}
 
 	if _, err := a.fs.Stat(graphJSONPath(root)); err == nil {
 		fmt.Fprintln(a.stdout, "info - graph engine: built-in Go (graph exists; run 'icm graph update' to refresh)")

@@ -95,6 +95,8 @@ func TestRunDispatchesEachCommand(t *testing.T) {
 		{"graph-help", []string{"graph", "help"}, 0},
 		{"graph-update", []string{"graph", "update", "."}, 0},
 		{"hook-bad", []string{"hook"}, 2},
+		{"auto-status", []string{"auto", "status"}, 0},
+		{"auto-run", []string{"auto", "run"}, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

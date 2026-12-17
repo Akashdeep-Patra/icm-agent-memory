@@ -17,8 +17,11 @@ The graph engine is built into the `icm` binary. Extraction, clustering, visuali
 Inside the project:
 
 - `icm/01-problem/CONTEXT.md` through `icm/05-reflection/CONTEXT.md`
+- `icm/auto.json` (automatic mode config)
 - `graphify-out/memory/LESSONS.md`
 - `graphify-out/memory/RESULTS.md` and `REFLECTIONS.md` when you use graph work memory
+- `graphify-out/auto/audit.log` (JSON lines of automatic saved and removed items)
+- `graphify-out/auto.lock` while an automatic run is active
 - `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html`
 - Optional graph exports under `graphify-out/`
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`
@@ -27,7 +30,7 @@ Inside the project:
 Outside the project, only when you request it:
 
 - `~/.claude/skills/icm-guide/SKILL.md` via `icm connect claude`
-- `<repo>/.git/hooks/post-commit` via `hook install`
+- `<repo>/.git/hooks/post-commit`, `post-merge`, and `pre-push` via `hook install`, or via `icm init` when `.git` exists
 
 The tool never edits `~/.bashrc`, `~/.zshrc`, PowerShell profiles, or global agent config.
 
@@ -60,26 +63,36 @@ Protections:
 - Refuses the home directory (`HOME` or `USERPROFILE`).
 - Resolves symlinks before safety checks.
 - Skips `.git` during traversal.
+- Protects `icm` and `graphify-out/memory` from removal.
+- Skips files tracked by git when `git` is available.
 - Refuses missing paths and non-directories.
+- Automatic cleanup also honors configured patterns, a minimum file age, and exclusions.
 
 Caveat: empty directories are removed. If a project needs to keep an empty directory, add a file such as `.gitkeep` inside it.
 
 ### No overwrite
 
-- `icm init` and `connect` never overwrite existing rule files, stage files, or `LESSONS.md`.
-- `hook install` refuses to overwrite an existing hook unless it has the managed marker line.
+- `icm init` and `connect` never overwrite existing rule files, stage files, `icm/auto.json`, or `LESSONS.md`.
+- `hook install` updates only its marked block and refuses an existing foreign hook.
+- `icm init` reports a foreign hook and leaves it untouched.
 
 ### Hooks
 
-The installed `post-commit` hook is a small shell script that runs cleanup and ignores errors. Review it before installing:
+The managed hook is a small shell script that runs automatic memory and cleanup and ignores errors. Review it before installing:
 
 ```sh
 #!/bin/sh
+# >>> icm-agent-memory managed block >>>
 # icm-agent-memory post-commit cleanup
-(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || true
+(command -v icm >/dev/null 2>&1 && icm auto run --trigger post-commit >/dev/null 2>&1) || true
+# <<< icm-agent-memory managed block <<<
 ```
 
-`icm hook uninstall` removes only hooks with the managed marker. A foreign hook is preserved.
+`icm hook uninstall` removes only the managed block. A foreign hook is preserved. Automatic mode can be disabled with `enabled: false` in `icm/auto.json` or with `ICM_AUTO=0` / `ICM_AUTO_DISABLE=1`; a disabled run changes nothing and exits `0`.
+
+### Automatic mode data
+
+The audit log records saved lesson text and removed file paths. It stays inside `graphify-out/` and follows the same handling as other local artifacts. Automatic lesson capture only picks up lines that match explicit configured rules, such as `Lesson:` commit trailers.
 
 ## Harness detection and privacy
 
@@ -103,6 +116,8 @@ Before running a downloaded binary:
 ## Environment variables
 
 - `ICM_SKIP_GRAPH=1` disables the automatic graph refresh after saving a lesson.
+- `ICM_AUTO=0` (or `false`, `off`, `no`, `disabled`) disables automatic mode for one process.
+- `ICM_AUTO_DISABLE=1` disables automatic mode for one process.
 - `ICM_GIT_DIR` overrides the `.git` folder path for hooks and graph clone (mainly for tests and unusual layouts).
 - Harness-detection variables are listed in [Agent Overview](agents/README.md).
 

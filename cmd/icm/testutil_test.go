@@ -30,6 +30,9 @@ func (a aferoFS) WriteFile(name string, data []byte, perm os.FileMode) error {
 }
 func (a aferoFS) Remove(name string) error    { return a.fs.Remove(name) }
 func (a aferoFS) RemoveAll(path string) error { return a.fs.RemoveAll(path) }
+func (a aferoFS) Rename(oldpath, newpath string) error {
+	return a.fs.Rename(oldpath, newpath)
+}
 func (a aferoFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	infos, err := afero.ReadDir(a.fs, name)
 	if err != nil {
