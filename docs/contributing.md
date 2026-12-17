@@ -100,9 +100,31 @@ Keep embedded rule files self-contained. They are copied into user projects, so 
 - Describe what you changed and what checks you ran.
 - Link related issues.
 
+## Branch protection for `main`
+
+The `main` branch uses the `main-pr-only` ruleset. The rule is simple: change `main` only through a pull request.
+
+- Direct pushes, force pushes, and deletion of `main` are blocked for everyone, including maintainers.
+- Pull requests are squash-merged only. Merge commits and rebase merges are disabled.
+- A pull request must pass the `test (ubuntu-latest)`, `test (macos-latest)`, `test (windows-latest)`, and `race detector` checks before merge.
+- All review conversations must be resolved before merge.
+- The head branch is deleted automatically after merge.
+- Required approvals are set to `0` so a maintainer can merge their own pull request after checks pass. Contributors should still request review when the change is substantial.
+
+Create a branch, push it, open a pull request, and wait for CI:
+
+```bash
+git switch -c fix/short-description origin/main
+# make and test your change
+git push -u origin fix/short-description
+gh pr create --fill
+```
+
+The pull request template lists the checks to run. Report security issues privately as described in [SECURITY.md](../SECURITY.md).
+
 ## Releases
 
-Maintainers release from the GitHub Actions **release** workflow with one click, or by pushing a `v*` tag. See [Releasing](../RELEASING.md) for the version bump, dry-run, checksum, and rollback process.
+Maintainers release from the GitHub Actions **release** workflow with one click, or by pushing a `v*` tag. Release tags are not affected by the `main` pull request rule. See [Releasing](../RELEASING.md) for the version bump, dry-run, checksum, and rollback process.
 
 ## License
 
