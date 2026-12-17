@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Akashdeep-Patra/icm-agent-memory/security/advisories/new
+    about: Report vulnerabilities privately. Do not open a public issue.
+  - name: Documentation
+    url: https://github.com/Akashdeep-Patra/icm-agent-memory/tree/main/docs
+    about: Read the guides, CLI reference, and troubleshooting pages.

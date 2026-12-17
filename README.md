@@ -236,6 +236,7 @@ Start at the [documentation index](docs/README.md).
 | [Built-in Graph Engine](docs/graphify.md) | Local extraction, queries, clustering, visualization, exports, work memory |
 | [Architecture](docs/architecture.md) | Tech stack, components, data flow, extension points |
 | [Security and Privacy](docs/security-privacy.md) | Local-only design, cleanup safety, sensitive lessons |
+| [Security Policy](SECURITY.md) | Supported versions and private vulnerability reporting |
 | [Comparison](docs/comparison.md) | How this project compares with other memory tools |
 | [FAQ](docs/faq.md) | Scope, data, agents, platforms, limits |
 | [Troubleshooting](docs/troubleshooting.md) | Fix common setup and runtime issues |
