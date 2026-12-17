@@ -126,8 +126,8 @@ func validateAutoConfig(cfg *autoConfig) error {
 		}
 	}
 	for _, ex := range cfg.Cleanup.Exclude {
-		if filepath.IsAbs(ex) || strings.Contains(ex, "..") {
-			return fmt.Errorf("cleanup exclude must be relative to the project root: %q", ex)
+		if err := validateRelativePath(ex, "cleanup exclude"); err != nil {
+			return err
 		}
 	}
 	if err := validateRelativePath(cfg.AuditLog, "audit_log"); err != nil {

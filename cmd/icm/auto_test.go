@@ -130,7 +130,7 @@ func TestAutoRunSavesLessonsCleansAndAudits(t *testing.T) {
 	assert.Equal(t, "post-commit", entry.Trigger)
 	assert.Equal(t, []string{"Check planning stage decisions", "Keep implementation small"}, entry.Saved)
 	assert.Len(t, entry.Removed, 2)
-	assert.Contains(t, audit, te.path("src/a.bak"))
+	assert.Contains(t, entry.Removed, te.path("src/a.bak"))
 
 	// Rerun skips duplicates and writes a second audit line.
 	te.clearOutput()
