@@ -10,6 +10,7 @@ This is the full documentation index. Start with Getting Started if you are new,
 | [Installation](installation.md) | Release binaries, `go install`, source builds, checksums, upgrades |
 | [Operating Systems](operating-systems.md) | macOS, Linux, Windows, WSL, containers, CI runners, PATH setup |
 | [Concepts](concepts.md) | What ICM folders, lessons, graph engine, cleanup, and harness detection are |
+| [Automatic Memory and Cleanup](auto.md) | Config, automatic lesson capture, safe cleanup, hooks, audit log |
 | [CLI Reference](cli-reference.md) | Every command, argument, exit code, environment variable, and output file |
 | [Workflows](workflows.md) | Daily use, stage-by-stage work, team and multi-agent memory, CI use |
 

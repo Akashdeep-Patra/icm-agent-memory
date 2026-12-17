@@ -73,10 +73,21 @@ It supports queries, shortest paths, symbol explanations, affected-symbol lookup
 
 Safety rules:
 
-- It skips every `.git` directory.
+- It skips every `.git` directory and protects `icm` and `graphify-out/memory`.
 - It refuses `/` (or the Windows volume root), your home directory, missing paths, and non-directories.
 - It resolves symlinks before checking the path.
 - It never deletes files outside the repository root.
+- It skips tracked files when `git` is available.
+- `icm auto run` adds configurable patterns, minimum file age, and exclusions on top of the same guardrails.
+
+### 5. Automatic mode
+
+`icm/auto.json` with safe defaults drives two automatic jobs:
+
+- **Automatic memory**: read lines matching explicit rules (default: `Lesson: <text>` commit trailers) from the commit message, map each to a stage, reject empty and duplicate lessons, and apply the 100-line cap.
+- **Automatic cleanup**: remove stale files that match the narrow patterns, are older than the minimum age, are not excluded, and are not tracked or protected.
+
+`icm auto run` executes both jobs once. A lock file stops overlapping runs, writes are atomic, and each run appends one JSON line to `graphify-out/auto/audit.log`. `icm auto status` shows the state; `icm auto enable` and `icm auto disable` toggle it. `icm init` creates the config and installs managed hooks when `.git` exists. See [Automatic Memory and Cleanup](auto.md).
 
 ## Memory lifecycle
 
@@ -120,7 +131,7 @@ Detection never blocks work. It only chooses which rule file to show and connect
 
 ## Automatic graph refresh
 
-When `ICM_SKIP_GRAPH` is not `1`, `icm remember` refreshes `graphify-out/graph.json` from the repo after saving a lesson. Failures are ignored. Run `icm graph update .` directly for clustering, the report, and HTML visualization.
+When `ICM_SKIP_GRAPH` is not `1`, `icm remember` and `icm auto run` refresh `graphify-out/graph.json` from the repo after saving lessons. Failures are ignored. Run `icm graph update .` directly for clustering, the report, and HTML visualization.
 
 ## Rule files
 

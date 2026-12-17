@@ -53,8 +53,9 @@ AI coding agents forget what they learn between sessions. They also leave stale 
 - **Harness detection** from environment variables and parent process names.
 - **Per-harness connection** for Claude Code, Cursor, Codex, Gemini CLI, and generic agents.
 - **Lesson management** with newline sanitization, duplicate skipping, and a 100-line cap.
-- **Guardrailed cleanup** that refuses filesystem roots and your home directory.
-- **Optional git hook** that runs cleanup after each commit and refuses to overwrite foreign hooks.
+- **Automatic memory and cleanup**: `icm/auto.json` with safe defaults, `Lesson:` commit rules, configurable cleanup rules, a local audit log, and a lock file.
+- **Guardrailed cleanup** that refuses filesystem roots and your home directory and protects tracked and memory files.
+- **Managed git hooks** that run automatic memory and cleanup after commits and update only their marked block.
 - **Layered test suite**: unit tests with OS mocks, real-filesystem tests, integration tests against the compiled binary, and a fuzz test.
 - **CI and release automation** on Ubuntu, macOS, and Windows, with one-click GitHub Actions releases, version bumps, and checksums.
 
@@ -112,7 +113,8 @@ your-project/
 │   ├── 02-planning/CONTEXT.md
 │   ├── 03-implementation/CONTEXT.md
 │   ├── 04-testing/CONTEXT.md
-│   └── 05-reflection/CONTEXT.md
+│   ├── 05-reflection/CONTEXT.md
+│   └── auto.json
 ├── graphify-out/
 │   └── memory/
 │       └── LESSONS.md
@@ -126,7 +128,20 @@ your-project/
         └── icm-agent-memory.mdc
 ```
 
-Existing files are never overwritten. If everything already exists, `icm init` reports that nothing was overwritten.
+Existing files are never overwritten. If everything already exists, `icm init` reports that nothing was overwritten. When the folder has a `.git` directory, `init` also installs the managed `post-commit` hook and leaves any foreign hook untouched.
+
+### Automatic memory and cleanup
+
+`icm/auto.json` controls automatic behavior. Defaults capture `Lesson: <text>` lines from the commit message, map them to a stage, skip duplicates, and remove stale artifacts with narrow patterns while protecting `.git`, `icm`, `graphify-out/memory`, and tracked files.
+
+```bash
+icm auto status
+icm auto run --dry-run --json
+icm hook install      # manage post-commit hook
+icm auto disable      # master switch
+```
+
+The `post-commit` hook runs `icm auto run --trigger post-commit` and never fails the commit. Each run writes one JSON line to `graphify-out/auto/audit.log`. See [Automatic Memory and Cleanup](docs/auto.md).
 
 ## How It Works
 
@@ -226,6 +241,7 @@ Start at the [documentation index](docs/README.md).
 | [Installation](docs/installation.md) | Release binaries, checksums, Go install, source builds, upgrades, uninstall |
 | [Operating Systems](docs/operating-systems.md) | macOS, Linux, Windows, WSL, containers, CI, PATH setup |
 | [Concepts](docs/concepts.md) | ICM folders, lessons, graph engine, cleanup, harness detection |
+| [Automatic Memory and Cleanup](docs/auto.md) | Config, automatic lesson capture, safe cleanup, hooks, audit log |
 | [CLI Reference](docs/cli-reference.md) | Every command, argument, exit code, environment variable, and file |
 | [Workflows](docs/workflows.md) | Daily use, stage workflow, teams, multiple agents, CI, hooks |
 | [Agent Overview](docs/agents/README.md) | Support matrix and auto-detection details |
@@ -267,7 +283,8 @@ Start at the [documentation index](docs/README.md).
 | `icm doctor` | Check setup and guardrails |
 | `icm detect` | Print detected harness or `unknown` |
 | `icm connect [harness]` | Connect to a harness; defaults to auto |
-| `icm hook install\|uninstall` | Manage optional git post-commit cleanup hook |
+| `icm auto run\|status\|enable\|disable` | Automatic lesson capture and safe cleanup from config |
+| `icm hook install\|uninstall` | Manage managed git hooks for automatic memory and cleanup |
 | `icm graph update [path]` | Build graph.json, GRAPH_REPORT.md, and graph.html |
 | `icm graph query "<question>"` | Search and traverse the graph with a token budget |
 | `icm graph explain <symbol>` | Show one symbol and its relations |
@@ -343,7 +360,8 @@ See [TESTING.md](TESTING.md) and [RELEASING.md](RELEASING.md).
 
 - **Plain files only**: `LESSONS.md`, `icm/*/CONTEXT.md`, and `graph.json` are the source of truth. No database or MCP server.
 - **No clobber**: `init` and `connect` never overwrite existing files; `hook install` refuses foreign hooks.
-- **Safe cleanup**: refuses `/`, the Windows root, and your home directory; skips `.git`; removes only known generated artifacts and empty directories.
+- **Safe cleanup**: refuses `/`, the Windows root, and your home directory; skips `.git`, `icm`, `graphify-out/memory`, and tracked files; removes only known generated artifacts and empty directories.
+- **Automatic mode**: `icm/auto.json` defaults are safe; `ICM_AUTO=0` disables automatic runs; hooks never block commits.
 - **No global edits**: the binary never edits shell profiles or global agent config. Only the optional Claude skill file is written outside the project.
 - **No network or keys**: no telemetry, no API calls, no accounts. The graph engine runs locally.
 - **Honest reporting**: a lesson is saved, cleanup ran, or a graph was built only when the command exits `0`.

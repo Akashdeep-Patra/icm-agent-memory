@@ -56,6 +56,7 @@ Set up the current directory as an ICM repository.
 What it creates if missing:
 
 - `icm/01-problem/CONTEXT.md` through `icm/05-reflection/CONTEXT.md`
+- `icm/auto.json` (automatic memory and cleanup config)
 - `graphify-out/memory/LESSONS.md`
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`
 - `.cursor/rules/icm-agent-memory.mdc`
@@ -214,23 +215,49 @@ Checks:
 icm doctor
 ```
 
+### `icm auto run|status|enable|disable`
+
+Automatic lesson capture and safe cleanup driven by `icm/auto.json`.
+
+```bash
+icm auto run [--trigger manual|post-commit|post-merge|pre-push] [--dry-run] [--json]
+icm auto status [--json]
+icm auto enable
+icm auto disable
+```
+
+`run` reads the commit message from `.git/COMMIT_EDITMSG` (or `.git/MERGE_MSG` for `post-merge`), extracts lines matching the configured patterns (default: `Lesson: <text>`), maps each lesson to a stage, skips empty and duplicate lessons, and appends them to `graphify-out/memory/LESSONS.md` with the configured line cap. It then cleans stale artifacts using the configured patterns, minimum age, exclusions, and tracked-file protection. A non-dry run uses a lock file, writes atomically, refreshes `graph.json` once when new lessons exist unless `ICM_SKIP_GRAPH=1`, and appends one JSON line to the audit log.
+
+- `--dry-run` predicts saved lessons and removals without changing files, the audit log, or the lock.
+- `--json` prints one machine-readable object.
+- A disabled config or environment override exits `0` and changes nothing.
+- Exit `0` on success, `1` on config, lock, guardrail, or write errors, and `2` on usage errors.
+
+`status` prints enabled state, config path, memory and cleanup settings, hook state, lesson count, and audit log path. `enable` and `disable` update only the `enabled` field in `icm/auto.json`.
+
+See [Automatic Memory and Cleanup](auto.md) for the config format, defaults, rules, and audit log.
+
 ### `icm hook install|uninstall`
 
-Manage an optional git `post-commit` hook that runs cleanup after each commit.
+Manage managed git hooks (`post-commit`, `post-merge`, `pre-push`) selected in `icm/auto.json` (default: `post-commit` only).
 
-Hook body:
+Hook body for `post-commit`:
 
 ```sh
 #!/bin/sh
+# >>> icm-agent-memory managed block >>>
 # icm-agent-memory post-commit cleanup
-(command -v icm >/dev/null 2>&1 && icm clean >/dev/null 2>&1) || true
+(command -v icm >/dev/null 2>&1 && icm auto run --trigger post-commit >/dev/null 2>&1) || true
+# <<< icm-agent-memory managed block <<<
 ```
 
 Behavior:
 
 - `install` requires a `.git` directory in the project root.
-- `install` refuses to overwrite an existing hook that does not contain the `# icm-agent-memory post-commit cleanup` marker.
-- `uninstall` removes the hook only if it is managed by this tool. A foreign hook is left in place and exits `0`.
+- `install` updates only the marked block and keeps lines outside it.
+- `install` refuses to overwrite an existing foreign hook with no managed marker.
+- `uninstall` removes only the managed block. A foreign hook is left in place and exits `0`.
+- `icm init` installs enabled hooks when `.git` exists, never overwrites a foreign hook, and reports skipped hooks.
 - Missing or unknown subcommand exits `2` with usage.
 
 ```bash
@@ -332,7 +359,9 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 
 | Variable | Used by | Effect |
 |----------|---------|--------|
-| `ICM_SKIP_GRAPH` | `remember`, `guide` | Set to `1` to skip the automatic graph refresh |
+| `ICM_SKIP_GRAPH` | `remember`, `guide`, `auto` | Set to `1` to skip the automatic graph refresh |
+| `ICM_AUTO` | `auto`, `init`, `hook` | Set to `0`, `false`, `off`, `no`, or `disabled` to disable automatic mode for one process |
+| `ICM_AUTO_DISABLE` | `auto`, `init`, `hook` | Set to `1` (or `true`, `yes`, `on`) to disable automatic mode for one process |
 | `ICM_GIT_DIR` | `hook`, `graph clone`, `graph hook` | Override the `.git` directory path (mainly for tests and custom layouts) |
 | `HOME` / `USERPROFILE` | `connect`, `clean`, `doctor` | Home directory used for the Claude skill path and home cleanup guardrail |
 | Harness variables | `detect`, `session`, `init`, `connect` | See [Agent Overview](agents/README.md) |
@@ -342,10 +371,13 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | Path | Written by |
 |------|------------|
 | `icm/01-problem/CONTEXT.md` ... `icm/05-reflection/CONTEXT.md` | `init` (only if missing) |
-| `graphify-out/memory/LESSONS.md` | `init` (if missing), `remember`, `guide` |
+| `icm/auto.json` | `init` (if missing), `auto enable`, `auto disable` |
+| `graphify-out/memory/LESSONS.md` | `init` (if missing), `remember`, `guide`, `auto run` |
+| `graphify-out/auto/audit.log` | `auto run` (non-dry, enabled) |
+| `graphify-out/auto.lock` | `auto run` (held during a non-dry run, removed after) |
 | `graphify-out/memory/RESULTS.md`, `REFLECTIONS.md` | `graph save-result`, `graph reflect` |
 | `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html` | `graph update`, `remember` (graph.json only), `cluster-only` |
 | Graph exports (SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON) | `graph export` |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc` | `init`/`connect` (only if missing) |
 | `~/.claude/skills/icm-guide/SKILL.md` | `connect claude` |
-| `.git/hooks/post-commit` | `hook install` |
+| `.git/hooks/post-commit`, `post-merge`, `pre-push` | `hook install`, `init` (managed block only) |

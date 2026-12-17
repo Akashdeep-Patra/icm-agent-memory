@@ -41,8 +41,9 @@ cmd/icm/
 ├── app.go            OS dependency container: filesystem, env, commands, clock, process info
 ├── harness.go        Harness detection, init, connect, session, status, rule file handling
 ├── memory.go         Lessons file read/write, remember, recall, guide, graph refresh hook
-├── cleanup.go        Safe artifact removal and guardrails
-├── hooks.go          Git post-commit hook management and doctor checks
+├── cleanup.go        Safe artifact removal, options, guardrails
+├── auto.go           Auto config, `icm auto`, lesson extraction, lock, audit log
+├── hooks.go          Managed git hook blocks and doctor checks
 ├── graph_types.go    Graph schema, paths, load/save/normalize, stats
 ├── graph_extract.go  Local extraction, clustering orchestration, default graph outputs
 ├── graph_cluster.go  Deterministic label-propagation communities and labels
@@ -70,6 +71,9 @@ icm init ────────────────┼──► icm/*/CONT
 icm session / recall ◄───┤
 icm remember ────────────┤──► LESSONS.md (+ best-effort built-in graph refresh)
 icm guide ───────────────┤──► LESSONS.md + cleanup
+icm auto run ────────────┤──► commit `Lesson:` rules ──► LESSONS.md
+                         │    cleanup rules ──► removed paths
+                         │    audit log ──► graphify-out/auto/audit.log
 icm clean ───────────────┘──► removes only generated artifacts
 
 icm graph update . ──────► scan code/docs/notes/lessons
@@ -111,11 +115,13 @@ Extraction is deterministic: Go files use the standard AST, other languages use 
 ### Guardrails in code
 
 - `writeIfMissing` checks for an existing file before creating it.
+- `writeFileAtomic` writes a temporary file and renames it into place for lessons, audit, config, and hooks.
 - `isSafeBase` rejects filesystem roots, home directories, missing paths, and non-directories. It resolves symlinks when the filesystem supports them.
-- `cleanRoot` skips `.git` directories during the walk and never follows a path outside the root.
-- `cmdHook` checks for the managed marker before overwriting a hook, and only removes managed hooks.
+- `cleanRootWithOptions` protects `.git`, `icm`, and `graphify-out/memory`, skips excluded and tracked files, honors minimum age, and never follows a path outside the root.
+- `managedHookContent` updates only the marked block and rejects foreign hooks.
+- `auto run` uses `graphify-out/auto.lock` to stop overlapping runs.
 - `saveLesson` rejects empty text and sanitizes newlines in text and stage.
-- Graph refresh after `saveLesson` is best-effort and skipped when `ICM_SKIP_GRAPH=1`.
+- Graph refresh after `saveLesson` and `auto run` is best-effort and skipped when `ICM_SKIP_GRAPH=1`.
 
 ## Embedded assets
 

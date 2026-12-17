@@ -51,7 +51,9 @@ Commands:
   session                     Session start: detect harness, show rule file, print saved lessons
   connect [harness]           Connect this repo to a harness (auto, claude, cursor, codex, gemini, agents)
   graph <command>             Build, query, cluster, and export the built-in knowledge graph
-  hook install|uninstall      Manage the optional git post-commit cleanup hook
+  auto run|status|enable|disable
+                              Automatic lesson capture and safe cleanup from config
+  hook install|uninstall      Manage managed git hooks for automatic memory and cleanup
   version                     Print the icm version
   help                        Show this help
 
@@ -114,6 +116,8 @@ func (a *app) run(args []string) int {
 		return a.cmdGraph(root, rest)
 	case "hook":
 		return a.cmdHook(root, rest)
+	case "auto":
+		return a.cmdAuto(root, rest)
 	default:
 		fmt.Fprintf(a.stderr, "error: unknown command: %s\n", cmd)
 		a.usage()

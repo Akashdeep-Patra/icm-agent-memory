@@ -51,6 +51,7 @@ icm/
   03-implementation/CONTEXT.md
   04-testing/CONTEXT.md
   05-reflection/CONTEXT.md
+  auto.json
 graphify-out/memory/LESSONS.md
 AGENTS.md
 CLAUDE.md
@@ -61,6 +62,8 @@ HARNESSES.md
 ```
 
 `--harness auto` detects your agent from environment variables and parent process names. If detection is unclear, it connects generic `AGENTS.md` rules. You can also pick one explicitly: `--harness claude`, `cursor`, `codex`, `gemini`, or `agents`.
+
+If the folder is a git repository, `init` also installs the managed `post-commit` hook and prints `hook installed:`. A foreign hook is reported and left untouched.
 
 ## 3. Build the knowledge graph
 
@@ -101,6 +104,15 @@ This prints the detected harness, the matching rule file, the latest saved lesso
   ```bash
   icm remember "Always run migrations before tests" 03-implementation
   ```
+
+- Or let automatic mode capture `Lesson:` commit trailers and clean stale artifacts after each commit:
+
+  ```bash
+  icm auto status
+  icm auto run --dry-run
+  ```
+
+  See [Automatic Memory and Cleanup](auto.md).
 
 - Read lessons back at any time:
 

@@ -167,17 +167,28 @@ In CI, lessons are visible inside the job. Commit or upload `graphify-out/memory
 
 ## Git hook automation
 
-Install the optional post-commit hook to clean artifacts after each commit:
+`icm init` installs the managed `post-commit` hook when `.git` exists. To install or reinstall hooks later:
 
 ```bash
 icm hook install
 ```
 
-The hook runs `icm clean` when `icm` is on PATH and never fails the commit. Remove it with:
+The hook runs `icm auto run --trigger post-commit` when `icm` is on PATH. It captures `Lesson:` lines from the commit message, removes stale artifacts, writes `graphify-out/auto/audit.log`, and never fails the commit. Configure it in `icm/auto.json`; for example, add `"post_merge": true` or `"pre_push": true` under `hooks` to manage more events. Remove managed hooks with:
 
 ```bash
 icm hook uninstall
 ```
+
+Check or toggle automatic mode:
+
+```bash
+icm auto status
+icm auto run --dry-run --json
+icm auto disable
+icm auto enable
+```
+
+See [Automatic Memory and Cleanup](auto.md) for every setting and safety rule.
 
 ## Graph automation
 
