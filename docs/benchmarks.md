@@ -32,6 +32,8 @@ The same corpus is generated twice from the same deterministic generator, once f
 
 A speedup above `1.00x` means `icm` was faster. `icm` was faster on all eight workloads, by 10.82x to 28.56x in this run. The raw numbers are saved in [`benchmark-results.json`](benchmark-results.json).
 
+![icm vs Graphify benchmark comparison](assets/benchmarks.jpg)
+
 Timing runs vary with hardware and system load. Rerun `make bench-compare` on your machine to reproduce the table.
 
 ## Methodology

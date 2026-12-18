@@ -4,6 +4,8 @@
 
 The engine keeps the `graphify-out/` output path so existing repos, `.gitignore` rules, and scripts continue to work. All commands are part of the installable `icm` binary.
 
+![Local graph dashboard showing communities, filters, and inspector](assets/graphdashboard.jpg)
+
 ## Quick start
 
 ```bash
@@ -62,6 +64,8 @@ icm graph label [path] [--graph PATH]
 Extraction is deterministic and local. It does not call a model or upload source code.
 
 ## Querying the graph
+
+![icm graph explain, affected, and god-nodes terminal output](assets/graphqueries.jpg)
 
 ```bash
 icm graph query "<question>" [--budget N] [--dfs] [--seed X] [--context C] [--graph PATH]

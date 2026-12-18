@@ -2,6 +2,8 @@
 
 This guide takes you from zero to a working agent memory and graph setup in one repository.
 
+![Quick start terminal session: icm init, doctor, remember, session, and clean](assets/quickstart.jpg)
+
 ## What you need
 
 - The `icm` binary. It is self-contained and includes the built-in graph engine.
