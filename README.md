@@ -20,9 +20,9 @@ Lessons, stage context, and graph data live in plain files inside your repositor
 
 </div>
 
----
+<img src="docs/assets/hero.jpg" alt="ICM: agent memory, local code graph, and cleanup for coding agents" width="100%" />
 
-One static Go binary with embedded templates and a built-in graph engine. No database, no MCP server, no API key, no network calls.
+---
 
 One static Go binary with embedded templates and a built-in graph engine. No database, no MCP server, no API key, no network calls.
 
