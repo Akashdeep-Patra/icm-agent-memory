@@ -61,7 +61,7 @@ AI coding agents forget what they learn between sessions. They also leave stale 
 
 ## Quick Start
 
-Install `icm` from [GitHub Releases](https://github.com/Akashdeep-Patra/icm-agent-memory/releases), with Homebrew, with Scoop, with the curl installer, with Go, or from source:
+Install `icm` with Homebrew, Scoop, winget, Go, the curl installer, a direct GitHub Releases download, or from source:
 
 ```bash
 # Homebrew (macOS and Linux)
@@ -71,17 +71,30 @@ brew install Akashdeep-Patra/tap/icm
 scoop bucket add icm https://github.com/Akashdeep-Patra/scoop-bucket
 scoop install icm
 
+# winget (Windows; available after the winget-pkgs PR #510049 is accepted)
+winget install --id AkashdeepPatra.IcmAgentMemory
+
+# Go
+go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest
+
+# Direct download from GitHub Releases (example: macOS Apple Silicon)
+mkdir -p "$HOME/.local/bin"
+curl -fL -o "$HOME/.local/bin/icm" \
+  https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest/download/icm-darwin-arm64
+curl -fLO https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest/download/SHA256SUMS
+chmod +x "$HOME/.local/bin/icm"
+shasum -a 256 "$HOME/.local/bin/icm"   # compare with the matching line in SHA256SUMS
+
 # or with the curl installer (macOS and Linux)
 curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | sh
 
-# or with Go:
-go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest
-
-# or from a clone:
+# or from a clone
 git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
 cd icm-agent-memory
 make build          # writes bin/icm
 ```
+
+For other OSes and architectures, use the asset name from the table in [Platforms and Installation](#platforms-and-installation) with the same `releases/latest/download/<asset>` URL path. On Linux, verify with `sha256sum` instead of `shasum`.
 
 Then set up any repository:
 
@@ -320,7 +333,16 @@ Full details, exit codes, and environment variables are in [CLI Reference](docs/
 | Linux | x86_64, arm64 | `icm-linux-amd64`, `icm-linux-arm64` |
 | Windows | x86_64, arm64 | `icm-windows-amd64.exe`, `icm-windows-arm64.exe` |
 
-You can install with Homebrew (`brew install Akashdeep-Patra/tap/icm`) or Scoop (`scoop bucket add icm https://github.com/Akashdeep-Patra/scoop-bucket` then `scoop install icm`). Each release includes `SHA256SUMS`. The curl installer downloads the matching asset, verifies its SHA-256 checksum, and installs to `~/.local/bin`. The binary is static (`CGO_ENABLED=0`) and has no runtime dependencies. See [Installation](docs/installation.md) and [Operating Systems](docs/operating-systems.md).
+Install channels:
+
+- **Homebrew** (macOS and Linux): `brew install Akashdeep-Patra/tap/icm`
+- **Scoop** (Windows): `scoop bucket add icm https://github.com/Akashdeep-Patra/scoop-bucket` then `scoop install icm`
+- **winget** (Windows): `winget install --id AkashdeepPatra.IcmAgentMemory` (available after the winget-pkgs PR #510049 is accepted)
+- **Go**: `go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest`
+- **Direct release download**: fetch `https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest/download/<asset>` for your asset from the table above, make it executable, and put it on your PATH
+- **Curl installer** (macOS and Linux): `curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | sh`
+
+Each release includes `SHA256SUMS`. Verify direct downloads against it. The binary is static (`CGO_ENABLED=0`) and has no runtime dependencies. See [Installation](docs/installation.md) and [Operating Systems](docs/operating-systems.md).
 
 ```bash
 # Check the version

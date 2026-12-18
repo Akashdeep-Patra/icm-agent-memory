@@ -1,6 +1,6 @@
 # Installation
 
-You can install `icm` with Homebrew, Scoop, the curl installer, as a static binary, with `go install`, or from source. Every install includes the built-in graph engine.
+You can install `icm` with Homebrew, Scoop, winget, the curl installer, as a static binary, with `go install`, or from source. Every install includes the built-in graph engine.
 
 ## Install with Homebrew
 
@@ -22,6 +22,16 @@ scoop install icm
 ```
 
 Upgrade with `scoop update icm`. Remove with `scoop uninstall icm`.
+
+## Install with winget
+
+winget works on Windows. The package waits for acceptance of the [winget-pkgs PR #510049](https://github.com/microsoft/winget-pkgs/pull/510049):
+
+```powershell
+winget install --id AkashdeepPatra.IcmAgentMemory
+```
+
+Upgrade with `winget upgrade AkashdeepPatra.IcmAgentMemory`. Remove with `winget uninstall AkashdeepPatra.IcmAgentMemory`.
 
 ## Install with curl
 
@@ -158,6 +168,7 @@ The production binary uses only the Go standard library. Test dependencies (`afe
 
 - **Homebrew**: `brew update && brew upgrade icm`.
 - **Scoop**: `scoop update icm`.
+- **winget**: `winget upgrade AkashdeepPatra.IcmAgentMemory`.
 - **Release binary**: run the curl installer again, or download the new asset and replace the old binary. Run `icm doctor` after upgrading.
 - **Go install**: `go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest`.
 - **Source build**: `git pull`, then `make build`.
