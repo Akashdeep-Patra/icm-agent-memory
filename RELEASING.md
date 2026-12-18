@@ -22,8 +22,25 @@ The workflow then:
 - Runs `go vet ./...` and the full `go test ./...` suite.
 - Builds all 6 binaries with the version stamped into `icm version`.
 - Creates `SHA256SUMS` and verifies every checksum.
+- Generates Homebrew, Scoop, and winget manifests with `tools/packagegen`.
 - Creates the `vX.Y.Z` git tag if it does not exist.
 - Creates or updates the GitHub Release with all 6 binaries and `SHA256SUMS`, and generates release notes.
+- If the `PACKAGE_REPO_TOKEN` secret is set, pushes the Homebrew formula to `Akashdeep-Patra/homebrew-tap` and the Scoop manifest to `Akashdeep-Patra/scoop-bucket`.
+
+## Package managers
+
+- Homebrew: `brew install Akashdeep-Patra/tap/icm` (macOS and Linux). The formula lives in `Akashdeep-Patra/homebrew-tap` as `icm.rb`.
+- Scoop: `scoop bucket add icm https://github.com/Akashdeep-Patra/scoop-bucket` then `scoop install icm` (Windows). The manifest lives in `bucket/icm.json`.
+- winget: manifests are generated in the release artifacts under the `package-manifests` artifact and can be submitted to `microsoft/winget-pkgs`.
+- Go: `go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest`.
+
+To enable automatic tap and bucket updates, add a repository secret named `PACKAGE_REPO_TOKEN`. It needs write access to `Akashdeep-Patra/homebrew-tap` and `Akashdeep-Patra/scoop-bucket`. Without it, the release still works and the manifest artifact is available for manual updates.
+
+To update the tap or bucket by hand, generate the files and copy them:
+
+```bash
+go run ./tools/packagegen -version 1.2.0 -sums SHA256SUMS -out dist/packages
+```
 
 If no version tag exists yet, the bump starts from `v0.0.0`. Use `major` for `v1.0.0`, or enter `v1.0.0` in the version field.
 

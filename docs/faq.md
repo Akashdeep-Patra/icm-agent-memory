@@ -93,7 +93,7 @@ This only skips the refresh after `icm remember`. Explicit `icm graph` commands 
 
 ### How do I upgrade?
 
-Download the new release binary and replace the old one, or run `go install ...@latest`. See [Installation](installation.md).
+Use `brew upgrade icm`, `scoop update icm`, `go install ...@latest`, or download the new release binary. See [Installation](installation.md).
 
 ### How do I uninstall?
 
