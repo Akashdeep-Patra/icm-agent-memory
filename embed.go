@@ -4,7 +4,7 @@ package icmassets
 
 import "embed"
 
-//go:embed AGENTS.md CLAUDE.md GEMINI.md HARNESSES.md SKILL.md LICENSE
+//go:embed AGENTS.md CLAUDE.md GEMINI.md HARNESSES.md ICM_RULES.md SKILL.md LICENSE
 //go:embed icm/*/CONTEXT.md
 //go:embed all:.cursor/rules
 var FS embed.FS

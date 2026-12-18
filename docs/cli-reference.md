@@ -58,7 +58,7 @@ What it creates if missing:
 - `icm/01-problem/CONTEXT.md` through `icm/05-reflection/CONTEXT.md`
 - `icm/auto.json` (automatic memory and cleanup config)
 - `graphify-out/memory/LESSONS.md`
-- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`
+- `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`
 - `.cursor/rules/icm-agent-memory.mdc`
 
 Existing files are never overwritten. If a file exists, it is left as-is.
@@ -392,6 +392,6 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | `graphify-out/memory/RESULTS.md`, `REFLECTIONS.md` | `graph save-result`, `graph reflect` |
 | `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html` | `graph update`, `cluster-only`; `remember`, `guide`, and `auto run` refresh `graph.json` only |
 | Graph exports (SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON) | `graph export` |
-| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc` | `init`/`connect` (only if missing) |
+| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc` | `init`/`connect` (only if missing) |
 | `~/.claude/skills/icm-guide/SKILL.md` | `connect claude` |
 | `.git/hooks/post-commit`, `post-merge`, `pre-push` | `hook install`, `init` (managed block only) |

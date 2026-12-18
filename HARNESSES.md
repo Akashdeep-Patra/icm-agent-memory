@@ -1,5 +1,7 @@
 # Using icm-agent-memory with different agent harnesses
 
+Canonical agent rules live in `ICM_RULES.md`.
+
 This repo keeps memory in plain files and runs through the single `icm` Go binary. It does not depend on one agent tool, an MCP server, a database, or an API key.
 
 ## Quick reference
@@ -24,7 +26,7 @@ icm init --harness auto
 ## Auto-detect the harness
 
 ```bash
-icm detect     # prints: claude, cursor, codex, gemini, or unknown
+icm detect     # prints: claude, cursor, codex, gemini, agents, or unknown
 icm session    # detect + rule file + recent lessons + stages
 icm connect    # connect using the detected harness (falls back to agents)
 ```
