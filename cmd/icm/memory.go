@@ -85,7 +85,7 @@ func lessonImportance(line string, decayDays int) int {
 		seen[match] = true
 		score += lessonImportantTermScore
 	}
-// Apply decay: each decay day reduces effective score by 1, minimum 0
+	// Apply decay: each decay day reduces effective score by 1, minimum 0
 	if score > 0 && decayDays > 0 {
 		if score > decayDays {
 			score -= decayDays

@@ -57,7 +57,7 @@ type autoMemoryConfig struct {
 	DefaultStage string            `json:"default_stage"`
 	MaxLines     int               `json:"max_lines"`
 	RefreshGraph bool              `json:"refresh_graph"`
-	DecayDays      int               `json:"decay_days"`
+	DecayDays    int               `json:"decay_days"`
 }
 
 type autoCleanupConfig struct {
@@ -95,9 +95,9 @@ func defaultAutoConfig() autoConfig {
 			},
 			DefaultStage: "05-reflection",
 			MaxLines:     100,
-		DecayDays:      0,
-		RefreshGraph: true,
-	},
+			DecayDays:    0,
+			RefreshGraph: true,
+		},
 		Cleanup: autoCleanupConfig{
 
 			Enabled:         true,
