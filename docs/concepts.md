@@ -2,6 +2,8 @@
 
 `icm-agent-memory` is a portable memory, knowledge graph, and cleanup layer for coding agents. It stores everything in plain files inside your repository, so the same memory works across sessions, agents, operating systems, and machines.
 
+![How icm works: init, session, remember, graph, and clean](assets/workflow.jpg)
+
 ## What the system allows you to do
 
 - **Carry lessons across sessions.** Save what worked or failed, then read it back at the start of the next session.

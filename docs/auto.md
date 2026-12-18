@@ -2,6 +2,8 @@
 
 `icm` can capture lessons from explicit commit-message rules and clean stale artifacts automatically. The feature is driven by one small JSON config file with safe defaults and can be disabled at any time.
 
+![Automatic memory and cleanup terminal output](assets/automemory.jpg)
+
 ## Quick start
 
 ```bash

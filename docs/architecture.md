@@ -159,6 +159,7 @@ icm-agent-memory/
 ├── packaging/                 Package manager notes and output
 ├── tools/packagegen/          Generates Homebrew, Scoop, and winget manifests
 ├── docs/                      Full documentation
+├── docs/assets/               Screenshots and visual assets
 ├── .cursor/rules/             Cursor rule
 ├── .github/workflows/         CI and release workflows
 ├── icm/                       Stage templates

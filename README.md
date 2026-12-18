@@ -7,6 +7,8 @@
 
 Portable memory, a local knowledge graph, and safe cleanup for coding agents. Keep lessons in plain files inside your repository and share them across sessions, agents, operating systems, and teammates.
 
+![icm-agent-memory overview: terminal memory, local graph, and cleanup for coding agents](docs/assets/hero.jpg)
+
 Works with Claude Code, Cursor, Codex, Gemini CLI, or any agent that reads files or runs commands. Ships as one static Go binary with embedded templates and a built-in graph engine. No external runtime, no database, no MCP server, no API key, no network calls.
 
 ## Contents
@@ -96,6 +98,8 @@ make build          # writes bin/icm
 
 For other OSes and architectures, use the asset name from the table in [Platforms and Installation](#platforms-and-installation) with the same `releases/latest/download/<asset>` URL path. On Linux, verify with `sha256sum` instead of `shasum`.
 
+![Quick start terminal session: icm init, doctor, remember, session, and clean](docs/assets/quickstart.jpg)
+
 Then set up any repository:
 
 ```bash
@@ -155,6 +159,8 @@ Existing files are never overwritten. If everything already exists, `icm init` r
 
 `icm/auto.json` controls automatic behavior. Defaults capture `Lesson: <text>` lines from the commit message, map them to a stage, skip duplicates, and remove stale artifacts with narrow patterns while protecting `.git`, `icm`, `graphify-out/memory`, and tracked files.
 
+![Automatic memory and cleanup terminal output](docs/assets/automemory.jpg)
+
 ```bash
 icm auto status
 icm auto run --dry-run --json
@@ -165,6 +171,8 @@ icm auto disable      # master switch
 The `post-commit` hook runs `icm auto run --trigger post-commit` and never fails the commit. Each run writes one JSON line to `graphify-out/auto/audit.log`. See [Automatic Memory and Cleanup](docs/auto.md).
 
 ## How It Works
+
+![How icm works: init, session, remember, graph, and clean](docs/assets/workflow.jpg)
 
 ### 1. ICM stage folders
 
@@ -212,6 +220,8 @@ It skips `.git`, refuses `/`, the Windows volume root, and your home directory, 
 - `graphify-out/GRAPH_REPORT.md` - god nodes, communities, relation counts, and rationale notes
 
 The engine uses the Go standard library: Go AST extraction for Go files, deterministic line and pattern extraction for other languages, headings and links for Markdown, and memory nodes for lessons. Clustering uses deterministic label propagation.
+
+![Local graph dashboard showing communities, filters, and inspector](docs/assets/graphdashboard.jpg)
 
 Query and export the graph:
 
@@ -357,6 +367,8 @@ icm graph help
 
 `make bench-compare` runs `icm` and the open-source Graphify CLI on the same generated 64-package Go corpus, with warm-up runs and median wall-clock times for each complete CLI command. Results on 2026-12-17, Apple M1 (8 CPUs), macOS 14.5, Graphify 0.9.130:
 
+![icm vs Graphify benchmark comparison](docs/assets/benchmarks.jpg)
+
 | Workload | Graphify median (ms) | icm median (ms) | Speedup (Graphify / icm) |
 |---|---:|---:|---:|
 | `ingest` | 741.402 | 25.958 | 28.56x |
@@ -413,6 +425,7 @@ See [Architecture](docs/architecture.md) for components, data flow, and extensio
 icm-agent-memory/
 ├── README.md                  Project overview
 ├── docs/                      Full documentation (index: docs/README.md)
+├── docs/assets/               Screenshots and visual assets
 ├── cmd/icm/                   Go CLI, graph engine source, and tests
 ├── tools/graphbench/          Reproducible Graphify comparison harness
 ├── install.sh                 Curl installer for GitHub Release binaries
