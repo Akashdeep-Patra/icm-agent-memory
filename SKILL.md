@@ -2,6 +2,8 @@
 
 Agent skill for plain-file memory, stage context, built-in knowledge graph, and safe cleanup. Works with any coding agent that can read files or run commands.
 
+Follow `ICM_RULES.md` for the canonical commands, guardrails, and design limits.
+
 ## What it does
 
 - Reads numbered ICM folders (`01-problem` through `05-reflection`)

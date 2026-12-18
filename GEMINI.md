@@ -1,6 +1,6 @@
 # icm-agent-memory
 
-Follow `AGENTS.md` and `SKILL.md`. Use the plain-file memory and built-in graph system through the `icm` Go binary.
+Follow `ICM_RULES.md`. It is the single source of truth. `AGENTS.md` and `SKILL.md` point to it.
 
 - Load lessons at session start: `icm session` or `icm recall`
 - Save a lesson after each ICM stage: `icm remember "lesson text" <stage>`

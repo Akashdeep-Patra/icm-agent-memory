@@ -5,7 +5,7 @@ alwaysApply: true
 
 # icm-agent-memory
 
-This project keeps agent memory in plain files. Follow `AGENTS.md` and `SKILL.md`.
+This project keeps agent memory in plain files. Follow `ICM_RULES.md`. It is the single source of truth.
 
 ## Commands
 

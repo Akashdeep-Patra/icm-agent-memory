@@ -27,6 +27,9 @@ func detectFromEnv(getenv func(string) string) string {
 	if getenv("GEMINI_CLI") != "" || getenv("GEMINI_CLI_VERSION") != "" || getenv("GCLI_SESSION_ID") != "" {
 		return "gemini"
 	}
+	if getenv("FREEBUFF_DESKTOP_STATE_PATH") != "" || getenv("FREEBUFF_APP_VERSION") != "" || getenv("CODEBUFF_WASM_DIR") != "" || strings.Contains(strings.ToLower(getenv("__CFBundleIdentifier")), "freebuff") {
+		return "agents"
+	}
 	return ""
 }
 
@@ -39,6 +42,9 @@ func (a *app) detectProcessHint() string {
 			if strings.Contains(lower, h) {
 				return h
 			}
+		}
+		if strings.Contains(lower, "freebuff") || strings.Contains(lower, "codebuff") {
+			return "agents"
 		}
 		next := a.parentPID(pid)
 		if next <= 1 || next == pid {
@@ -140,6 +146,7 @@ func (a *app) ensureRuleFiles(root string) ([]string, error) {
 	var created []string
 	files := []struct{ rel, asset string }{
 		{"AGENTS.md", "AGENTS.md"},
+		{"ICM_RULES.md", "ICM_RULES.md"},
 		{"CLAUDE.md", "CLAUDE.md"},
 		{"GEMINI.md", "GEMINI.md"},
 		{"SKILL.md", "SKILL.md"},

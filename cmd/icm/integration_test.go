@@ -160,7 +160,7 @@ func TestIntegrationFullWorkflowWithoutExternalTools(t *testing.T) {
 		"icm/04-testing/CONTEXT.md",
 		"icm/05-reflection/CONTEXT.md",
 		"graphify-out/memory/LESSONS.md",
-		"AGENTS.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md",
+		"AGENTS.md", "ICM_RULES.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md",
 		cursorRulePath,
 	} {
 		_, err := os.Stat(filepath.Join(c.repo, filepath.FromSlash(rel)))

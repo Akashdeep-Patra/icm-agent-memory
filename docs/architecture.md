@@ -37,7 +37,7 @@ cmd/icm/
 ├── graph_cmd.go      `icm graph` dispatch, flags, watch, export, cluster-only, clone
 └── *_test.go         Unit, adapter, integration, and fuzz tests
 
-embed.go              Embeds AGENTS.md, CLAUDE.md, GEMINI.md, HARNESSES.md, SKILL.md,
+embed.go              Embeds AGENTS.md, CLAUDE.md, GEMINI.md, HARNESSES.md, ICM_RULES.md, SKILL.md,
                       LICENSE, icm/*/CONTEXT.md, and .cursor/rules
 ```
 
@@ -91,7 +91,7 @@ The engine writes JSON with a stable schema: nodes (ID, label, kind, file, line,
 
 ## Embedded assets
 
-`embed.go` (package `icmassets`) embeds `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `HARNESSES.md`, `SKILL.md`, `LICENSE`, `icm/01-problem/CONTEXT.md` through `icm/05-reflection/CONTEXT.md`, and `.cursor/rules/icm-agent-memory.mdc`. Changing a template takes effect on the next build. Tests check that every required asset exists and has no internal brand markers.
+`embed.go` (package `icmassets`) embeds `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `HARNESSES.md`, `ICM_RULES.md`, `SKILL.md`, `LICENSE`, `icm/01-problem/CONTEXT.md` through `icm/05-reflection/CONTEXT.md`, and `.cursor/rules/icm-agent-memory.mdc`. Changing a template takes effect on the next build. Tests check that every required asset exists and has no internal brand markers.
 
 ## CI and release
 
@@ -114,7 +114,7 @@ icm-agent-memory/
 ├── install.sh                 Curl installer for release binaries
 ├── packaging/                 Package manager notes and output
 ├── Makefile                   Build, test, graph, docs, release targets
-├── AGENTS.md, CLAUDE.md, GEMINI.md, HARNESSES.md, SKILL.md
+├── AGENTS.md, CLAUDE.md, GEMINI.md, HARNESSES.md, ICM_RULES.md, SKILL.md
 ├── RELEASING.md, TESTING.md
 ├── .github/workflows/         CI and release workflows
 ├── .cursor/rules/             Cursor rule

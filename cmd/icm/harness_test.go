@@ -266,7 +266,7 @@ func TestEnsureRuleFiles(t *testing.T) {
 	te := newTestEnv(t)
 	created, err := te.app.ensureRuleFiles(te.root)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md", cursorRulePath}, created)
+	assert.Equal(t, []string{"AGENTS.md", "ICM_RULES.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md", cursorRulePath}, created)
 	for _, rel := range created {
 		assert.True(t, te.exists(rel), rel)
 	}
@@ -285,7 +285,7 @@ func TestCmdInit(t *testing.T) {
 		for _, f := range icmFolders {
 			assert.True(t, te.exists(filepath.ToSlash(filepath.Join("icm", f.name, "CONTEXT.md"))))
 		}
-		for _, rel := range []string{"graphify-out/memory/LESSONS.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md", cursorRulePath} {
+		for _, rel := range []string{"graphify-out/memory/LESSONS.md", "AGENTS.md", "ICM_RULES.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md", cursorRulePath} {
 			assert.True(t, te.exists(rel), rel)
 		}
 		embedded, err := embeddedAsset("AGENTS.md")
