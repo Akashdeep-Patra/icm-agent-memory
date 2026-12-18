@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -93,15 +94,23 @@ func (c *cliRunner) run(dir string, extraEnv map[string]string, args ...string) 
 	c.t.Helper()
 	cmd := exec.Command(testBinary, args...)
 	cmd.Dir = dir
-	env := []string{"HOME=" + c.home, "USERPROFILE=" + c.home, "PATH=" + c.emptyPath}
+	envMap := map[string]string{
+		"HOME":        c.home,
+		"USERPROFILE": c.home,
+		"PATH":        c.emptyPath,
+	}
 	if runtime.GOOS == "windows" {
 		for _, k := range []string{"SystemRoot", "TEMP", "TMP", "PATHEXT"} {
 			if v := os.Getenv(k); v != "" {
-				env = append(env, k+"="+v)
+				envMap[k] = v
 			}
 		}
 	}
 	for k, v := range extraEnv {
+		envMap[k] = v
+	}
+	env := make([]string, 0, len(envMap))
+	for k, v := range envMap {
 		env = append(env, k+"="+v)
 	}
 	cmd.Env = env
@@ -415,8 +424,19 @@ func TestIntegrationConnectAndNoClobber(t *testing.T) {
 }
 
 func TestIntegrationAutoMemoryAndCleanup(t *testing.T) {
+	gitPath, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git is not available")
+	}
 	c := newCLIRunner(t)
-	require.NoError(t, os.MkdirAll(filepath.Join(c.repo, ".git", "hooks"), 0o755))
+	cmd := exec.Command(gitPath, "init", "-q")
+	cmd.Dir = c.repo
+	cmd.Env = append(os.Environ(), "HOME="+c.home, "GIT_CONFIG_NOSYSTEM=1")
+	initOut, err := cmd.CombinedOutput()
+	require.NoError(t, err, "git init: %s", initOut)
+	autoEnv := map[string]string{
+		"PATH": filepath.Dir(gitPath) + string(os.PathListSeparator) + os.Getenv("PATH"),
+	}
 
 	// init creates the config and installs the managed post-commit hook.
 	res := c.run(c.repo, nil, "init", "--harness", "agents")
@@ -435,7 +455,7 @@ func TestIntegrationAutoMemoryAndCleanup(t *testing.T) {
 	c.write("src/__pycache__/a.pyc", "x")
 	c.write("src/keep.go", "package src\n")
 
-	res = c.run(c.repo, nil, "auto", "run", "--trigger", "post-commit", "--json")
+	res = c.run(c.repo, autoEnv, "auto", "run", "--trigger", "post-commit", "--json")
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	var out autoRunResult
 	require.NoError(t, json.Unmarshal([]byte(res.stdout), &out))
@@ -459,7 +479,7 @@ func TestIntegrationAutoMemoryAndCleanup(t *testing.T) {
 	assert.True(t, os.IsNotExist(err), "lock must be released")
 
 	// A second run skips duplicates.
-	res = c.run(c.repo, nil, "auto", "run", "--trigger", "post-commit", "--json")
+	res = c.run(c.repo, autoEnv, "auto", "run", "--trigger", "post-commit", "--json")
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	out = autoRunResult{}
 	require.NoError(t, json.Unmarshal([]byte(res.stdout), &out))
@@ -469,7 +489,7 @@ func TestIntegrationAutoMemoryAndCleanup(t *testing.T) {
 	// Dry-run predicts changes without writing.
 	c.write(".git/COMMIT_EDITMSG", "Lesson: Dry run only lesson\n")
 	c.write("src/b.bak", "x")
-	res = c.run(c.repo, nil, "auto", "run", "--trigger", "manual", "--dry-run", "--json")
+	res = c.run(c.repo, autoEnv, "auto", "run", "--trigger", "manual", "--dry-run", "--json")
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	out = autoRunResult{}
 	require.NoError(t, json.Unmarshal([]byte(res.stdout), &out))
@@ -480,9 +500,9 @@ func TestIntegrationAutoMemoryAndCleanup(t *testing.T) {
 	_, err = os.Stat(filepath.Join(c.repo, "src", "b.bak"))
 	require.NoError(t, err, "dry-run must keep files")
 
-	// Lock file blocks a concurrent run.
-	c.write("graphify-out/auto.lock", "pid=1\n")
-	res = c.run(c.repo, nil, "auto", "run")
+	// A fresh lock owned by a live process blocks a concurrent run.
+	c.write("graphify-out/auto.lock", string(encodeAutoLockOwner(os.Getpid(), time.Now(), "integration-lock")))
+	res = c.run(c.repo, autoEnv, "auto", "run")
 	assert.Equal(t, 1, res.exitCode)
 	assert.Contains(t, res.stderr, "in progress")
 	require.NoError(t, os.Remove(filepath.Join(c.repo, "graphify-out", "auto.lock")))

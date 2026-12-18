@@ -12,7 +12,7 @@ Inside the project:
 
 - `icm/01-problem/CONTEXT.md` through `icm/05-reflection/CONTEXT.md`
 - `icm/auto.json`
-- `graphify-out/memory/LESSONS.md`, `RESULTS.md`, `REFLECTIONS.md`
+- `graphify-out/memory/LESSONS.md`, `LESSONS.lock` (temporary), `RESULTS.md`, `REFLECTIONS.md`
 - `graphify-out/auto/audit.log` and `graphify-out/auto.lock`
 - `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html`
 - Optional graph exports under `graphify-out/`
@@ -28,7 +28,7 @@ The tool never edits `~/.bashrc`, `~/.zshrc`, PowerShell profiles, or global age
 
 ## Sensitive lessons and graph data
 
-`LESSONS.md` and `graph.json` are plain text. Lessons can hold file paths, internal names, error messages, or secrets an agent decides to save. Graph nodes include source paths, symbol names, code excerpts, documentation links, and rationale notes. The tool does not redact content.
+`LESSONS.md` and `graph.json` are plain text. Lessons can hold file paths, internal names, error messages, or secrets an agent decides to save. Graph nodes include source paths, symbol names, labels from matching note lines, documentation links, and lesson text. The tool does not redact content.
 
 - Never save tokens, passwords, private keys, or customer data.
 - Review `graphify-out/memory/LESSONS.md` before committing it.
@@ -42,18 +42,19 @@ There is no encryption or access control. File permissions and git repository pe
 
 ### Cleanup
 
-`clean` removes only `__pycache__/`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, and empty directories.
+`icm clean` and `icm auto run` remove only paths selected by `cleanup.patterns` in `icm/auto.json`, plus empty directories when `remove_empty_dirs` is true. If config is missing or has no patterns, the defaults are `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, and `.DS_Store`. Patterns match file or directory names; a matching directory is removed with its contents.
 
 Protections:
 
 - Refuses `/`, the Windows volume root, and the home directory (`HOME` or `USERPROFILE`).
 - Resolves symlinks before safety checks.
-- Skips `.git`; protects `icm` and `graphify-out/memory`.
-- Skips tracked files when `git` is available.
+- Skips `.git`; protects `icm`, `graphify-out/memory` (lessons and lesson lock), `graphify-out/auto` (audit log and backups), `graphify-out/auto.lock` with stale lock files, and the configured audit log with its backups.
+- Skips tracked files using `git ls-files`. Inside a git repository, a failure to get that list is reported as an error and the run exits `1`.
+- Per-path cleanup failures (walk, directory read, remove) are collected and reported (`stderr` for `icm clean`; result and audit entry for `icm auto run`), and the command or run exits `1`.
 - Refuses missing paths and non-directories.
-- Automatic cleanup also honors configured patterns, minimum age, and exclusions.
+- Both commands honor configured patterns, minimum age, exclusions, and empty-directory removal from the same config path.
 
-Empty directories are removed. Add a file such as `.gitkeep` to keep one.
+Empty directories are removed when `remove_empty_dirs` is true (the default). Add a file such as `.gitkeep` to keep one.
 
 ### No overwrite
 
@@ -77,7 +78,7 @@ The managed hook is a small shell script that runs automatic memory and cleanup 
 
 ### Automatic mode data
 
-The audit log records saved lesson text and removed file paths inside `graphify-out/`. Lesson capture only reads lines that match explicit configured rules, such as `Lesson:` commit trailers.
+The audit log records saved lesson text, skipped duplicate text, removed file paths, and errors inside `graphify-out/`. It rotates at 256 KiB and keeps up to three backups. Oversized entries are compacted to fit the cap by truncating long strings, dropping tail items, and adding `"truncated":true`. Lesson capture reads the commit-message file and stores only lines that match explicit configured rules, such as `Lesson:` commit trailers. Unmatched lines are not saved to memory or the audit log. When `cleanup.enabled` is false, `icm clean`, the guide, and automatic runs remove no files.
 
 ## Agent detection and privacy
 

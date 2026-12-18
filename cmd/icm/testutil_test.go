@@ -28,6 +28,23 @@ func (a aferoFS) ReadFile(name string) ([]byte, error)         { return afero.Re
 func (a aferoFS) WriteFile(name string, data []byte, perm os.FileMode) error {
 	return afero.WriteFile(a.fs, name, data, perm)
 }
+func (a aferoFS) CreateExclusive(name string, data []byte, perm os.FileMode) error {
+	f, err := a.fs.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
+	if err != nil {
+		return err
+	}
+	_, writeErr := f.Write(data)
+	closeErr := f.Close()
+	if writeErr != nil {
+		_ = a.fs.Remove(name)
+		return writeErr
+	}
+	if closeErr != nil {
+		_ = a.fs.Remove(name)
+		return closeErr
+	}
+	return nil
+}
 func (a aferoFS) Remove(name string) error    { return a.fs.Remove(name) }
 func (a aferoFS) RemoveAll(path string) error { return a.fs.RemoveAll(path) }
 func (a aferoFS) Rename(oldpath, newpath string) error {
@@ -94,15 +111,19 @@ func newTestEnv(t *testing.T, opts ...testEnvOption) *testEnv {
 		},
 		runOutput: func(name string, args ...string) ([]byte, error) {
 			te.commands = append(te.commands, recordedCommand{name, append([]string(nil), args...)})
+			if name == "git" && len(args) >= 2 && args[len(args)-2] == "ls-files" {
+				return nil, nil
+			}
 			return nil, os.ErrNotExist
 		},
-		homeDir: func() (string, error) { return te.home, nil },
-		now:     func() time.Time { return time.Date(2026, 12, 16, 10, 30, 0, 0, time.UTC) },
-		getwd:   func() (string, error) { return te.root, nil },
-		getppid: func() int { return 1 },
-		goos:    runtime.GOOS,
-		stdout:  te.stdout,
-		stderr:  te.stderr,
+		processAlive: func(pid int) bool { return pid == 1 || pid == os.Getpid() },
+		homeDir:      func() (string, error) { return te.home, nil },
+		now:          func() time.Time { return time.Date(2026, 12, 16, 10, 30, 0, 0, time.UTC) },
+		getwd:        func() (string, error) { return te.root, nil },
+		getppid:      func() int { return 1 },
+		goos:         runtime.GOOS,
+		stdout:       te.stdout,
+		stderr:       te.stderr,
 	}
 	for _, opt := range opts {
 		opt(te)

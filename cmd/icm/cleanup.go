@@ -10,7 +10,41 @@ import (
 	"time"
 )
 
-var stalePatterns = []string{"*.pyc", "*.pyo", "*.bak", ".DS_Store"}
+// defaultCleanupPatterns is the single built-in pattern list. Patterns match
+// simple file or directory names relative to the repository root.
+var defaultCleanupPatterns = []string{"__pycache__", "*.pyc", "*.pyo", "*.bak", ".DS_Store"}
+
+// resolveCleanupPatterns returns configured patterns, or the built-in defaults
+// when no patterns are configured.
+func resolveCleanupPatterns(patterns []string) []string {
+	if len(patterns) == 0 {
+		return append([]string{}, defaultCleanupPatterns...)
+	}
+	return append([]string{}, patterns...)
+}
+
+func matchesCleanupPattern(name string, patterns []string) bool {
+	for _, pat := range patterns {
+		if ok, _ := filepath.Match(pat, name); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func pathStartsWith(rel, dirRel string) bool {
+	return rel == dirRel || strings.HasPrefix(rel, dirRel+"/")
+}
+
+func anyPathUnder(paths []string, dirRel string) bool {
+	prefix := dirRel + "/"
+	for _, p := range paths {
+		if strings.HasPrefix(p, prefix) {
+			return true
+		}
+	}
+	return false
+}
 
 var defaultAutoExclude = []string{"icm", "graphify-out/memory", ".git"}
 
@@ -22,37 +56,75 @@ type cleanupOptions struct {
 	dryRun          bool
 	now             time.Time
 	tracked         map[string]bool
+	trackedErr      string
+	auditLog        string
 }
 
 func defaultCleanupOptions() cleanupOptions {
 	return cleanupOptions{
-		patterns:        append([]string{}, stalePatterns...),
+		patterns:        resolveCleanupPatterns(nil),
 		exclude:         append([]string{}, defaultAutoExclude...),
 		removeEmptyDirs: true,
+		auditLog:        autoAuditDefault,
 	}
 }
 
 func (a *app) cleanupOptionsFromConfig(root string, cfg autoConfig, dryRun bool) cleanupOptions {
 	opts := defaultCleanupOptions()
-	opts.patterns = append([]string{}, cfg.Cleanup.Patterns...)
+	opts.patterns = resolveCleanupPatterns(cfg.Cleanup.Patterns)
 	opts.exclude = append([]string{}, cfg.Cleanup.Exclude...)
 	opts.minAge = time.Duration(cfg.Cleanup.MinAgeMinutes) * time.Minute
 	opts.removeEmptyDirs = cfg.Cleanup.RemoveEmptyDirs
 	opts.dryRun = dryRun
 	opts.now = a.now()
-	opts.tracked = a.trackedFiles(root)
+	opts.auditLog = cfg.AuditLog
+	tracked, err := a.trackedFiles(root)
+	opts.tracked = tracked
+	if err != nil {
+		opts.trackedErr = err.Error()
+	}
 	return opts
 }
 
-// trackedFiles returns tracked paths relative to root. It is best-effort: if
-// git is not available or the directory is not a repository, it returns nil.
-func (a *app) trackedFiles(root string) map[string]bool {
+// inGitRepository reports whether root or any parent holds a .git entry.
+func (a *app) inGitRepository(root string) (bool, error) {
+	dir, err := filepath.Abs(root)
+	if err != nil {
+		return false, err
+	}
+	for {
+		_, statErr := a.fs.Stat(filepath.Join(dir, ".git"))
+		if statErr == nil {
+			return true, nil
+		}
+		if !os.IsNotExist(statErr) {
+			return false, statErr
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false, nil
+		}
+		dir = parent
+	}
+}
+
+// trackedFiles returns tracked paths relative to root. Outside a git repository
+// it returns nil without error. Inside a repository, any failure to obtain the
+// list is returned so cleanup never silently loses tracked-file protection.
+func (a *app) trackedFiles(root string) (map[string]bool, error) {
+	inRepo, err := a.inGitRepository(root)
+	if err != nil {
+		return nil, fmt.Errorf("tracked-file protection unavailable: cannot inspect .git: %w", err)
+	}
+	if !inRepo {
+		return nil, nil
+	}
 	if a.runOutput == nil {
-		return nil
+		return nil, fmt.Errorf("tracked-file protection unavailable: git ls-files could not run")
 	}
 	out, err := a.runOutput("git", "-C", root, "ls-files", "-z")
-	if err != nil || len(out) == 0 {
-		return nil
+	if err != nil {
+		return nil, fmt.Errorf("tracked-file protection unavailable: git ls-files failed: %w", err)
 	}
 	tracked := map[string]bool{}
 	for _, p := range strings.Split(string(out), "\x00") {
@@ -62,7 +134,7 @@ func (a *app) trackedFiles(root string) map[string]bool {
 		}
 		tracked[filepath.ToSlash(p)] = true
 	}
-	return tracked
+	return tracked, nil
 }
 
 func trackedUnder(tracked map[string]bool, dirRel string) bool {
@@ -103,12 +175,30 @@ func pathExcluded(rel string, excludes []string) bool {
 // configured cleanup patterns or exclusions.
 func isProtectedPath(rel string) bool {
 	rel = filepath.ToSlash(rel)
-	for _, p := range []string{".git", "icm", "graphify-out/memory"} {
+	for _, p := range []string{".git", "icm", "graphify-out/memory", "graphify-out/auto"} {
 		if rel == p || strings.HasPrefix(rel, p+"/") {
 			return true
 		}
 	}
+	if rel == autoLockRelPath || strings.HasPrefix(rel, autoLockRelPath+".stale.") {
+		return true
+	}
 	return false
+}
+
+// auditProtected checks the configured audit log location as well as the
+// default protected directory, including rotated backups.
+func auditProtected(rel, auditLog string) bool {
+	if auditLog == "" {
+		return false
+	}
+	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(auditLog)))
+	clean = strings.TrimPrefix(clean, "./")
+	dir := filepath.ToSlash(filepath.Dir(clean))
+	if dir != "." && dir != "" {
+		return rel == dir || strings.HasPrefix(rel, dir+"/")
+	}
+	return rel == clean || strings.HasPrefix(rel, clean+".")
 }
 
 // resolveExisting returns the symlink-resolved path when it exists in the
@@ -151,12 +241,17 @@ func pathDepth(p string) int {
 	return strings.Count(filepath.Clean(p), string(os.PathSeparator))
 }
 
-// cleanRoot removes stale artifacts under base with default options.
-func (a *app) cleanRoot(base string) ([]string, error) {
-	opts := defaultCleanupOptions()
-	opts.now = a.now()
-	opts.tracked = a.trackedFiles(base)
-	return a.cleanRootWithOptions(base, opts)
+// cleanRoot removes artifacts under base using icm/auto.json cleanup options.
+// It returns no removals and no error when cleanup.enabled is false.
+func (a *app) cleanRoot(base string) ([]string, []string, error) {
+	cfg, err := a.loadAutoConfig(base)
+	if err != nil {
+		return nil, nil, err
+	}
+	if !cfg.Cleanup.Enabled {
+		return []string{}, []string{}, nil
+	}
+	return a.cleanRootWithOptions(base, a.cleanupOptionsFromConfig(base, cfg, false))
 }
 
 type cleanDirEntry struct {
@@ -166,20 +261,34 @@ type cleanDirEntry struct {
 }
 
 // cleanRootWithOptions removes stale artifacts under base. It skips protected
-// paths, excluded paths, tracked files, and files newer than minAge.
-func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, error) {
+// paths, excluded paths, tracked files, and files newer than minAge. Per-path
+// failures are collected and returned alongside removed paths.
+func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, []string, error) {
 	if !a.isSafeBase(base) {
-		return nil, fmt.Errorf("refusing unsafe cleanup path: %s", base)
+		return nil, nil, fmt.Errorf("refusing unsafe cleanup path: %s", base)
 	}
 	abs, err := filepath.Abs(base)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	root := a.resolveExisting(abs)
 
+	cleanupErrs := []string{}
+	if opts.trackedErr != "" {
+		cleanupErrs = append(cleanupErrs, opts.trackedErr)
+	}
+	addErr := func(path, action string, err error) {
+		cleanupErrs = append(cleanupErrs, fmt.Sprintf("cleanup %s %s: %v", action, path, err))
+	}
+
 	var dirs, files []cleanDirEntry
-	err = a.fs.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
+	var keptPaths []string
+	err = a.fs.WalkDir(root, func(p string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			addErr(p, "walk", walkErr)
+			if d != nil && d.IsDir() {
+				return filepath.SkipDir
+			}
 			return nil
 		}
 		if p == root {
@@ -187,38 +296,40 @@ func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, 
 		}
 		rel, relErr := filepath.Rel(root, p)
 		if relErr != nil {
+			addErr(p, "relative path", relErr)
 			return nil
 		}
 		rel = filepath.ToSlash(rel)
-		if isProtectedPath(rel) {
+		if isProtectedPath(rel) || auditProtected(rel, opts.auditLog) {
+			keptPaths = append(keptPaths, rel)
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if d.IsDir() {
-			if pathExcluded(rel, opts.exclude) {
+		if pathExcluded(rel, opts.exclude) {
+			keptPaths = append(keptPaths, rel)
+			if d.IsDir() {
 				return filepath.SkipDir
 			}
-			var mod time.Time
-			if info, err := d.Info(); err == nil {
-				mod = info.ModTime()
-			}
-			dirs = append(dirs, cleanDirEntry{path: p, rel: rel, mod: mod})
-			return nil
-		}
-		if pathExcluded(rel, opts.exclude) {
 			return nil
 		}
 		var mod time.Time
-		if info, err := d.Info(); err == nil {
+		if info, infoErr := d.Info(); infoErr != nil {
+			addErr(p, "stat", infoErr)
+		} else {
 			mod = info.ModTime()
 		}
-		files = append(files, cleanDirEntry{path: p, rel: rel, mod: mod})
+		entry := cleanDirEntry{path: p, rel: rel, mod: mod}
+		if d.IsDir() {
+			dirs = append(dirs, entry)
+		} else {
+			files = append(files, entry)
+		}
 		return nil
 	})
 	if err != nil {
-		return nil, err
+		return nil, cleanupErrs, err
 	}
 
 	removed := []string{}
@@ -232,16 +343,24 @@ func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, 
 		return opts.now.Sub(mod) < opts.minAge
 	}
 
-	// Remove __pycache__ directories and their contents.
+	// Remove directories selected by the configured patterns and their contents.
 	for _, d := range dirs {
-		if filepath.Base(d.path) != "__pycache__" {
+		if !matchesCleanupPattern(filepath.Base(d.path), opts.patterns) {
 			continue
 		}
-		if trackedUnder(opts.tracked, d.rel) || tooNew(d.mod) {
+		insideRemoved := false
+		for dirRel := range removedDirs {
+			if pathStartsWith(d.rel, dirRel) {
+				insideRemoved = true
+				break
+			}
+		}
+		if insideRemoved || trackedUnder(opts.tracked, d.rel) || tooNew(d.mod) || anyPathUnder(keptPaths, d.rel) {
 			continue
 		}
 		if !opts.dryRun {
 			if err := a.fs.RemoveAll(d.path); err != nil {
+				addErr(d.path, "remove directory", err)
 				continue
 			}
 		}
@@ -253,7 +372,7 @@ func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, 
 	for _, f := range files {
 		insideRemoved := false
 		for dirRel := range removedDirs {
-			if strings.HasPrefix(f.rel, dirRel+"/") {
+			if pathStartsWith(f.rel, dirRel) {
 				insideRemoved = true
 				break
 			}
@@ -261,18 +380,15 @@ func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, 
 		if insideRemoved || opts.tracked[f.rel] || tooNew(f.mod) {
 			continue
 		}
-		name := filepath.Base(f.path)
-		for _, pat := range opts.patterns {
-			if ok, _ := filepath.Match(pat, name); ok {
-				if !opts.dryRun {
-					if err := a.fs.Remove(f.path); err != nil {
-						break
-					}
+		if matchesCleanupPattern(filepath.Base(f.path), opts.patterns) {
+			if !opts.dryRun {
+				if err := a.fs.Remove(f.path); err != nil {
+					addErr(f.path, "remove", err)
+					continue
 				}
-				removed = append(removed, f.path)
-				removedFiles[f.rel] = true
-				break
 			}
+			removed = append(removed, f.path)
+			removedFiles[f.rel] = true
 		}
 	}
 
@@ -282,11 +398,19 @@ func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, 
 			return pathDepth(dirs[i].path) > pathDepth(dirs[j].path)
 		})
 		for _, d := range dirs {
-			if removedDirs[d.rel] || tooNew(d.mod) {
+			insideRemoved := false
+			for dirRel := range removedDirs {
+				if d.rel == dirRel || strings.HasPrefix(d.rel, dirRel+"/") {
+					insideRemoved = true
+					break
+				}
+			}
+			if insideRemoved || tooNew(d.mod) {
 				continue
 			}
 			entries, err := a.fs.ReadDir(d.path)
 			if err != nil {
+				addErr(d.path, "read directory", err)
 				continue
 			}
 			remaining := 0
@@ -305,6 +429,7 @@ func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, 
 			}
 			if !opts.dryRun {
 				if err := a.fs.Remove(d.path); err != nil {
+					addErr(d.path, "remove directory", err)
 					continue
 				}
 			}
@@ -314,22 +439,38 @@ func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, 
 	}
 
 	sort.Strings(removed)
-	return removed, nil
+	sort.Strings(cleanupErrs)
+	return removed, cleanupErrs, nil
 }
 
 func (a *app) cmdClean(root string) int {
-	removed, err := a.cleanRoot(root)
+	cfg, err := a.loadAutoConfig(root)
+	if err != nil {
+		fmt.Fprintln(a.stderr, "error:", err)
+		return 1
+	}
+	if !cfg.Cleanup.Enabled {
+		fmt.Fprintln(a.stdout, "cleanup: disabled (cleanup.enabled=false)")
+		return 0
+	}
+	removed, cleanupErrs, err := a.cleanRootWithOptions(root, a.cleanupOptionsFromConfig(root, cfg, false))
 	if err != nil {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}
 	if len(removed) == 0 {
 		fmt.Fprintln(a.stdout, "Auto-cleanup: no stale artifacts found")
-		return 0
+	} else {
+		fmt.Fprintf(a.stdout, "Auto-cleanup removed %d stale artifact(s):\n", len(removed))
+		for _, r := range removed {
+			fmt.Fprintf(a.stdout, "  - %s\n", r)
+		}
 	}
-	fmt.Fprintf(a.stdout, "Auto-cleanup removed %d stale artifact(s):\n", len(removed))
-	for _, r := range removed {
-		fmt.Fprintf(a.stdout, "  - %s\n", r)
+	for _, e := range cleanupErrs {
+		fmt.Fprintln(a.stderr, "error:", e)
+	}
+	if len(cleanupErrs) > 0 {
+		return 1
 	}
 	return 0
 }

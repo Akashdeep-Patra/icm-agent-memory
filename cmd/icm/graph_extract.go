@@ -51,6 +51,7 @@ type extractedFile struct {
 	lang    string
 	kind    string
 	data    []byte
+	deep    bool
 	symbols []extractedSymbol
 	imports []extractedImport
 	calls   []extractedCall
@@ -80,11 +81,15 @@ var (
 
 var graphSkipDirs = map[string]bool{
 	".git": true, "graphify-out": true, "node_modules": true, "vendor": true,
-	"dist": true, "bin": true, ".freebuff": true, "__pycache__": true,
+	"dist": true, "bin": true, ".freebuff": true,
 	".next": true, ".nuxt": true, "target": true, "coverage": true,
 	".venv": true, "venv": true, "env": true, ".cache": true,
 	".pytest_cache": true, ".mypy_cache": true, ".tox": true,
 	".idea": true, ".vscode": true,
+}
+
+func shouldSkipGraphDir(name string) bool {
+	return graphSkipDirs[name] || matchesCleanupPattern(name, defaultCleanupPatterns)
 }
 
 var graphCallKeywords = map[string]bool{
@@ -182,7 +187,7 @@ func (a *app) buildGraph(root string, opt graphOptions) (*Graph, error) {
 			return nil
 		}
 		if d.IsDir() {
-			if p != root && graphSkipDirs[d.Name()] {
+			if p != root && shouldSkipGraphDir(d.Name()) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -199,14 +204,18 @@ func (a *app) buildGraph(root string, opt graphOptions) (*Graph, error) {
 		if opt.CodeOnly && kind != "code" {
 			return nil
 		}
-		if info, err := d.Info(); err == nil && info.Size() > 2*1024*1024 {
+		maxFileBytes := int64(2 * 1024 * 1024)
+		if opt.Deep {
+			maxFileBytes = 16 * 1024 * 1024
+		}
+		if info, err := d.Info(); err == nil && info.Size() > maxFileBytes {
 			return nil
 		}
 		data, err := a.fs.ReadFile(p)
 		if err != nil || bytes.IndexByte(data, 0) >= 0 {
 			return nil
 		}
-		ef := &extractedFile{rel: rel, lang: lang, kind: kind, data: data}
+		ef := &extractedFile{rel: rel, lang: lang, kind: kind, data: data, deep: opt.Deep}
 		switch {
 		case lang == "go":
 			extractGoFile(ef)
@@ -511,6 +520,10 @@ func extractGenericFile(ef *extractedFile) {
 	currentID := ""
 	currentName := ""
 	callCount := 0
+	callLimit := 250
+	if ef.deep {
+		callLimit = 1000
+	}
 	for i, raw := range lines {
 		lineNo := i + 1
 		line := strings.TrimSpace(raw)
@@ -533,7 +546,7 @@ func extractGenericFile(ef *extractedFile) {
 			currentID = id
 			currentName = name
 		}
-		if callCount < 250 {
+		if callCount < callLimit {
 			for _, m := range reCall.FindAllStringSubmatch(line, -1) {
 				target := m[1]
 				if graphCallKeywords[strings.ToLower(target)] || target == currentName {

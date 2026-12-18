@@ -40,8 +40,9 @@ Lessons live in `graphify-out/memory/LESSONS.md`, one line each:
 
 - Empty text is rejected.
 - Newlines and carriage returns become spaces, so a lesson stays on one line.
-- Exact duplicates are skipped.
-- The file keeps two header lines and the latest 98 entries (100 lines total).
+- `icm remember` skips only an identical formatted line (same timestamp, stage, and text). Automatic capture compares lesson text only and skips any existing text regardless of timestamp or stage.
+- The cap is `memory.max_lines` in `icm/auto.json` (default 100 lines total). Values `1` and `2` become `3`; values above `100` and values `0` or less become `100`. Trimming keeps the first two header lines and selects `max_lines - 2` lines starting with `- `. A deterministic local rule score chooses them: `[pinned]` adds 1000, and important phrases add 10 each. Equal scores keep newer lessons. Selected lessons stay in their original order. Use `icm remember --pin` to mark a lesson as pinned. Other lines, including the `icm init` placeholder, drop on the first trim.
+- Manual saves, the guide, automatic runs, and `icm init` placeholder creation serialize lesson writes with `graphify-out/memory/LESSONS.lock`. A dead or 10-minute-old lock is reclaimed automatically.
 
 The file is plain Markdown. Read it with any editor, `grep`, or git tool.
 
@@ -59,28 +60,28 @@ It supports queries, shortest paths, symbol explanations, impact lookups, cluste
 
 ### 4. Safe cleanup
 
-`icm clean` removes only generated artifacts under the repository root: `__pycache__/`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, and empty directories.
+`icm clean` and `icm auto run` remove artifacts selected by `cleanup.patterns` in `icm/auto.json`. If the file is missing, or `patterns` is absent or empty, the built-in defaults apply: `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, and `.DS_Store`. Patterns match file or directory names; a matching directory is removed with its contents. Empty directories are removed separately when `remove_empty_dirs` is true (the default).
 
 Safety rules:
 
-- Skips `.git` and protects `icm` and `graphify-out/memory`.
+- Skips `.git` and protects `icm`, `graphify-out/memory`, `graphify-out/auto`, locks, and the configured audit log.
 - Refuses `/`, the Windows volume root, your home directory, missing paths, and non-directories.
 - Resolves symlinks before checking paths and never deletes outside the repository root.
-- Skips files tracked by git when `git` is available.
-- `icm auto run` adds configurable patterns, minimum file age, exclusions, and a lock on top of the same guardrails.
+- Skips files tracked by git. Inside a git repository, a failure to get the tracked-file list is reported and the command exits `1`.
+- Both commands use the same configured patterns, minimum age, exclusions, and directory rules. When `cleanup.enabled` is false, automatic cleanup, `icm clean`, and the guide's cleanup step remove nothing. `icm auto run` adds a lock and audit record.
 
 ### 5. Automatic mode
 
-`icm/auto.json` drives two jobs: capture lessons from explicit rules (default: `Lesson: <text>` commit trailers) and remove stale files that match narrow patterns. `icm auto run` executes both once, writes one JSON line to `graphify-out/auto/audit.log`, and uses a lock file to stop overlapping runs. See [Automatic Memory and Cleanup](auto.md).
+`icm/auto.json` drives two jobs: capture lessons from explicit rules (default: `Lesson: <text>` commit trailers) and remove stale files that match configured cleanup patterns. It does not summarize lessons with a model or rewrite stage documentation files. `icm auto run` executes enabled jobs once, writes one bounded JSON line to `graphify-out/auto/audit.log`, and uses a lock file to stop overlapping automatic runs. Lesson retention uses a local rule score, not a semantic model. See [Automatic Memory and Cleanup](auto.md).
 
 ## Memory lifecycle
 
 ```text
 icm init            create stage folders, rule files, LESSONS.md, auto.json
 icm session         detect agent, show rules and lessons
-icm remember        save a lesson; refresh graph.json best-effort
+icm remember        save a lesson (add --pin for high retention); refresh graph.json best-effort
 icm graph update    rebuild graph.json, report, and graph.html
-icm clean           remove stale artifacts
+icm clean           remove artifacts selected by cleanup.patterns
 next session        same files load for any agent
 ```
 
@@ -102,7 +103,12 @@ Detection never blocks work. It only chooses which rule file to show and connect
 
 ## Graph refresh
 
-When `ICM_SKIP_GRAPH` is not `1`, `icm remember` and `icm auto run` refresh `graphify-out/graph.json` after saving lessons. Failures are ignored. Run `icm graph update .` directly for clustering, the report, and HTML visualization.
+When `ICM_SKIP_GRAPH` is not `1`, saving a lesson refreshes only `graphify-out/graph.json` (no clustering, `GRAPH_REPORT.md`, or `graph.html`).
+
+- `icm remember` and `icm guide` treat refresh failure as best-effort: the lesson save still succeeds.
+- `icm auto run` refreshes once after new lessons are saved when `memory.refresh_graph` is true. A refresh failure is recorded in the result and audit entry, and the run exits `1`.
+
+Run `icm graph update .` directly for clustering, the report, and HTML visualization.
 
 ## Rule files
 

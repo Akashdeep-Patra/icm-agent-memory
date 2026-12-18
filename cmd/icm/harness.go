@@ -211,8 +211,7 @@ func (a *app) cmdInit(root string, args []string) int {
 		created = append(created, autoConfigRelPath)
 	}
 
-	lessons := lessonsPath(root)
-	ok, err := a.writeIfMissing(lessons, []byte("# Lessons Learned\n\nAuto-created by icm init. Agent saves lessons here automatically.\n"), 0o644)
+	ok, err := a.ensureLessonsFile(root)
 	if err != nil {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1

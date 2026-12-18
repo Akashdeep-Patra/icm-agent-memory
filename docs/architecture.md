@@ -49,10 +49,10 @@ icm init ──► stage folders, rule files, LESSONS.md, auto.json (never overw
 icm session / recall ◄── LESSONS.md
 icm remember ──────────► LESSONS.md + best-effort graph.json refresh
 icm guide ─────────────► LESSONS.md + cleanup
-icm auto run ──────────► lesson rules ──► LESSONS.md
+icm auto run ──────────► lesson rules ──► LESSONS.md (+ graph.json if new)
                          cleanup rules ──► removed paths
                          audit log ──────► graphify-out/auto/audit.log
-icm clean ─────────────► removes only known generated artifacts
+icm clean ─────────────► uses configured cleanup patterns (defaults fallback)
 
 icm graph update . ────► scan code/docs/notes/lessons
                          ├──► graphify-out/graph.json
@@ -71,20 +71,23 @@ icm graph update . ────► scan code/docs/notes/lessons
 
 ### Graph engine
 
-The engine writes JSON with a stable schema: nodes (ID, label, kind, file, line, community, metadata), edges (source, target, relation, confidence, rationale), communities (ID, label, member count), and stats. Extraction is deterministic: Go AST, line and pattern extraction for other languages, Markdown headings and links, and memory nodes for lessons. Clustering uses label propagation with stable tie-breaking. Reports, HTML, and exports all derive from the same graph data.
+The engine writes JSON with a stable schema: nodes (ID, label, kind, file, line, community, metadata), edges (source, target, relation, confidence, rationale), communities (ID, label, member count), and stats. Extraction is deterministic: Go AST, line and pattern extraction for other languages, Markdown headings and links, keyword-filtered notes, and memory nodes for lessons. Notes are filtered by keyword and deduplicated by file-and-line ID, not scored or ranked by importance. Lessons come from explicit rules or `icm remember`; retention uses a local rule score with an explicit pin marker, not a semantic model. Clustering uses label propagation with stable tie-breaking. Reports, HTML, and exports all derive from the same graph data.
 
 `icm graph serve` runs an HTTP server bound to `127.0.0.1`. It serves the embedded dashboard at `/`, graph JSON at `/api/graph` with ETag and `304` support, and `/api/health`. A watcher rebuilds the graph on source changes. The dashboard uses only browser APIs and no external assets.
 
 ### Guardrails in code
 
 - `writeIfMissing` checks for an existing file before creating it.
-- `writeFileAtomic` writes a temp file and renames it into place for lessons, audit, config, and hooks.
+- `writeFileAtomic` writes a unique temp file and renames it into place for lessons, audit, config, and hooks.
 - `isSafeBase` rejects roots, home directories, missing paths, and non-directories; it resolves symlinks when supported.
-- `cleanRootWithOptions` protects `.git`, `icm`, and `graphify-out/memory`, skips excluded and tracked files, honors minimum age, and never follows a path outside the root.
+- `cleanRootWithOptions` protects `.git`, `icm`, `graphify-out/memory`, `graphify-out/auto`, lock files, and the configured audit log; matches only resolved patterns; skips excluded and tracked files; honors minimum age; and never follows a path outside the root.
+- `defaultCleanupPatterns` and `resolveCleanupPatterns` are the single built-in pattern source. Both `icm clean` and `icm auto run` resolve patterns through `cleanupOptionsFromConfig`. `cleanRoot`, `cmdClean`, and the guide step honor `cleanup.enabled`.
 - `managedHookContent` updates only the marked block and rejects foreign hooks.
 - `auto run` uses `graphify-out/auto.lock` to stop overlapping runs.
+- All lesson writers take `graphify-out/memory/LESSONS.lock`, including `init` placeholder creation and automatic deduplication. `appendLessonMax` keeps two header lines, applies the deterministic rule score and pin marker during trimming, and writes atomically.
+- `compactAuditLine` truncates and drops audit fields so each JSON line stays within 256 KiB.
 - `saveLesson` rejects empty text and sanitizes newlines.
-- Graph refresh after saving is best-effort and skipped when `ICM_SKIP_GRAPH=1`.
+- Automatic graph refresh writes only `graph.json` and is skipped when `ICM_SKIP_GRAPH=1`. `icm remember` and `icm guide` treat refresh failure as best-effort; `icm auto run` records a refresh error and exits `1` while keeping saved lessons. `icm graph update` writes the report and HTML with clustering.
 
 ## Embedded assets
 
@@ -124,7 +127,7 @@ icm-agent-memory/
 - **New language extractor**: add it in `cmd/icm/graph_extract.go`, register extensions, and add tests.
 - **New export format**: add a renderer in `cmd/icm/graph_export.go`, wire it into `cmdGraphExport`, and document it.
 - **New query command**: parse and print in `cmd/icm/graph_query.go`, dispatch in `graph_cmd.go`, add tests.
-- **New cleanup pattern**: add to `stalePatterns` in `cmd/icm/cleanup.go` and add tests.
+- **New cleanup pattern**: add to `defaultCleanupPatterns` in `cmd/icm/cleanup.go` and add tests. Do not add separate hard-coded pattern checks.
 - **New harness**: add env hints in `detectFromEnv`, connect behavior in `connectHarness`, rule mapping in `ruleFileFor`, and a guide in `docs/agents/`.
 - **New command**: add usage text, dispatch in `(*app).run`, implementation, unit and integration tests, and CLI reference docs.
 - **New embedded asset**: add the path to `embed.go` and update `init`/`connect` if it should be copied.

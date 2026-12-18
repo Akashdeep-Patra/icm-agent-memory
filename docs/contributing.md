@@ -88,9 +88,9 @@ Keep embedded rule files self-contained. They are copied into user projects, so 
 
 ## Adding a cleanup pattern
 
-1. Add the pattern to `stalePatterns` in `cmd/icm/cleanup.go`.
-2. Add unit tests for removal and for files that must be kept.
-3. Update docs: [Concepts](concepts.md), [CLI Reference](cli-reference.md), [Security and Privacy](security-privacy.md), and guardrail text in rule files if needed.
+1. Add the pattern to `defaultCleanupPatterns` in `cmd/icm/cleanup.go`. Keep pattern resolution in `resolveCleanupPatterns`; do not add separate hard-coded pattern checks.
+2. Add unit tests for default removal, configured override, and files that must be kept.
+3. Update docs: [Automatic Memory and Cleanup](auto.md), [Concepts](concepts.md), [CLI Reference](cli-reference.md), [Security and Privacy](security-privacy.md), and guardrail text in rule files if needed.
 
 ## Commits and pull requests
 

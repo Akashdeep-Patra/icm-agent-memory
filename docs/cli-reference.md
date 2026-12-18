@@ -134,7 +134,7 @@ Run the built-in guided workflow:
 1. List existing `icm/0*/CONTEXT.md` files.
 2. Save a lesson for stage `01-problem`.
 3. Save a lesson for stage `02-planning`.
-4. Clean stale artifacts.
+4. Run cleanup using the configured cleanup rules, unless `cleanup.enabled` is false.
 
 The two lessons are the same each run; exact duplicates at the same second are skipped.
 
@@ -142,16 +142,19 @@ The two lessons are the same each run; exact duplicates at the same second are s
 icm guide
 ```
 
-### `icm remember "<text>" [stage]`
+### `icm remember [--pin] "<text>" [stage]`
 
 Save a lesson to `graphify-out/memory/LESSONS.md`.
 
 - Text is required; missing or blank text exits `2` with usage.
 - Newlines and carriage returns are replaced with spaces in text and stage.
 - Stage is optional. When present it is shown as `[stage]`.
-- After saving, the command refreshes `graphify-out/graph.json` with the built-in graph engine unless `ICM_SKIP_GRAPH=1`. Refresh failures do not fail the save.
+- `--pin` adds the `[pinned]` marker to the lesson text so retention keeps it ahead of unpinned lessons.
+- If an identical formatted line already exists (same timestamp, stage, and text), the save is a no-op. A lesson saved at a different second is added.
+- Lesson writes take `graphify-out/memory/LESSONS.lock`; concurrent saves wait briefly and serialize.
+- After saving, the command refreshes only `graphify-out/graph.json` with the built-in graph engine unless `ICM_SKIP_GRAPH=1`. It does not write the report, HTML, or cluster data. Refresh failures do not fail the save.
 - If the file does not exist, it is created with a header.
-- The file keeps its two header lines and is capped at 100 lines total.
+- The file keeps its two header lines and is capped at `memory.max_lines` from `icm/auto.json` (default 100 lines total). Values `1` and `2` become `3`; values above `100` and values `0` or less become `100`. Trimming keeps `max_lines - 2` lesson lines, highest local rule score first (`[pinned]` adds 1000; each distinct important phrase adds 10). Equal scores keep newer lessons. Selected lessons stay in chronological order. Other lines drop on the first trim.
 
 ```bash
 icm remember "Run migrations before integration tests" 03-implementation
@@ -160,17 +163,23 @@ icm remember "Check PowerShell quoting on Windows"
 
 ### `icm clean`
 
-Remove stale artifacts under the repository root.
+Remove artifacts selected by `cleanup.patterns` in `icm/auto.json` under the repository root. It uses the same config loading and pattern resolution as `icm auto run`.
 
-Removed:
+Rules:
 
-- `__pycache__` directories and their contents
-- Files matching `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`
-- Empty directories, deepest first
+- Patterns are simple file or directory name globs. A matching directory and everything inside it are removed.
+- When `icm/auto.json` is missing, or `patterns` is absent or empty, the built-in defaults apply: `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`.
+- `cleanup.min_age_minutes`, `cleanup.exclude`, and `cleanup.remove_empty_dirs` also apply. Empty directories are removed deepest first when `remove_empty_dirs` is true (the default).
+- When `cleanup.enabled` is false, `icm clean` prints `cleanup: disabled (cleanup.enabled=false)` and removes nothing.
+- `icm clean` runs on demand when the top-level automatic mode `enabled` is false, as long as `cleanup.enabled` is true.
+- Invalid config exits `1` without removing files.
 
 Never touched:
 
 - `.git` and everything inside it
+- `icm/`, `graphify-out/memory/`, `graphify-out/auto/`
+- `graphify-out/auto.lock`, `graphify-out/memory/LESSONS.lock`, stale lock quarantine files, and the configured audit log with its backups
+- Files tracked by git. Inside a git repository, a failure to get the tracked-file list is reported and exits `1`.
 - Paths outside the repository root
 
 Refused with exit code `1`:
@@ -226,12 +235,16 @@ icm auto enable
 icm auto disable
 ```
 
-`run` reads the commit message from `.git/COMMIT_EDITMSG` (or `.git/MERGE_MSG` for `post-merge`), extracts lines matching the configured patterns (default: `Lesson: <text>`), maps each lesson to a stage, skips empty and duplicate lessons, and appends them to `graphify-out/memory/LESSONS.md` with the configured line cap. It then cleans stale artifacts using the configured patterns, minimum age, exclusions, and tracked-file protection. A non-dry run uses a lock file, writes atomically, refreshes `graph.json` once when new lessons exist unless `ICM_SKIP_GRAPH=1`, and appends one JSON line to the audit log.
+`run` reads the commit message from `.git/COMMIT_EDITMSG` (or `.git/MERGE_MSG` then `.git/COMMIT_EDITMSG` for `post-merge`). It tests each line against `memory.patterns` in order (default: `Lesson: <text>`); the first matching pattern wins, using its first capture group or the full match when no group exists. It maps each lesson to a stage by case-insensitive substring match in `stage_map` (longest key wins, lexical order breaks ties) and otherwise uses `default_stage`.
+
+Empty lesson text is ignored, duplicate text within one commit message is ignored silently, and text already present in `graphify-out/memory/LESSONS.md` is skipped with reason `duplicate` regardless of timestamp or stage. New lessons are appended to `LESSONS.md` with the configured `memory.max_lines` cap. Retention uses a deterministic local rule score, not a semantic model: `[pinned]` adds 1000, each distinct important phrase adds 10, and equal scores keep newer lessons. Selected lessons stay in original order.
+
+All lesson writers take `graphify-out/memory/LESSONS.lock` around the read, trim, and write; a dead or 10-minute-old lock is reclaimed automatically. When `cleanup.enabled` is true, `icm auto run` cleans artifacts using the configured patterns, minimum age, exclusions, tracked-file protection, and empty-directory rule from the same config path as `icm clean`; when it is false, it removes nothing. A non-dry run creates `graphify-out/auto.lock` atomically with PID, start time, and token; a dead or 10-minute-old lock is reclaimed automatically. When `memory.refresh_graph` is true and new lessons exist, it refreshes only `graph.json` once unless `ICM_SKIP_GRAPH=1`. A non-dry run that gets past config and lock adds one JSON line to the audit log, rotating existing content at 256 KiB with up to three backups. Entries over 256 KiB are compacted with truncated strings and `"truncated":true` so each line fits the cap. Cleanup failures, graph refresh failures, missing git-tracked-file protection inside a repo, and other errors are recorded in the result and audit entry and exit `1`.
 
 - `--dry-run` predicts saved lessons and removals without changing files, the audit log, or the lock.
-- `--json` prints one machine-readable object.
+- `--json` prints one machine-readable object; errors also go to stderr.
 - A disabled config or environment override exits `0` and changes nothing.
-- Exit `0` on success, `1` on config, lock, guardrail, or write errors, and `2` on usage errors.
+- Exit `0` on success, `1` on config, lock, cleanup, git-protection, graph-refresh, audit, guardrail, or write errors, and `2` on usage errors.
 
 `status` prints enabled state, config path, memory and cleanup settings, hook state, lesson count, and audit log path. `enable` and `disable` update only the `enabled` field in `icm/auto.json`.
 
@@ -269,13 +282,13 @@ icm hook uninstall
 
 `icm graph` is the built-in local knowledge graph engine. It extracts code, docs, notes, and lessons, clusters the graph, queries it, and writes visualizations and exports. Run `icm graph help` for built-in usage.
 
-### `icm graph update [path] [--no-cluster] [--no-viz] [--force] [--out DIR]`
+### `icm graph update [path] [--no-cluster] [--no-viz] [--out DIR]`
 
-Scan a repository and write `graphify-out/graph.json`, `GRAPH_REPORT.md`, and `graph.html`. `--no-cluster` skips communities, `--no-viz` skips the HTML view, `--force` bypasses the change check, and `--out DIR` changes the output directory.
+Scan a repository and write `graphify-out/graph.json`, `GRAPH_REPORT.md`, and `graph.html`. `--no-cluster` skips communities, `--no-viz` skips the HTML view, and `--out DIR` changes the output directory. Every update scans and writes outputs. Unknown flags exit `2`.
 
 ### `icm graph extract [path] [--code-only] [--deep] [--out DIR]`
 
-Extraction-focused entry point. `--code-only` skips docs and notes; `--deep` enables larger files and deeper relations.
+Extraction-focused entry point. `--code-only` skips all non-code files, including documentation and notes outside code. `--deep` raises the per-file size limit from 2 MiB to 16 MiB and the generic call limit from 250 to 1000 per file.
 
 ### `icm graph watch [path] [--interval 2s] [--once]`
 
@@ -327,7 +340,7 @@ Export the graph. Formats: `html`, `callflow-html`, `wiki`, `obsidian`, `svg`, `
 
 ### `icm graph save-result "<text>"` and `icm graph reflect "<text>"`
 
-Append work results to `graphify-out/memory/RESULTS.md` or reflections to `graphify-out/memory/REFLECTIONS.md`.
+Append one timestamped line to `graphify-out/memory/RESULTS.md` or `graphify-out/memory/REFLECTIONS.md`. These files have no duplicate check, line cap, or importance score, and they are not loaded into `graph.json`.
 
 ### `icm graph merge-graphs <graph.json>... [--out PATH]`
 
@@ -373,10 +386,11 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | `icm/01-problem/CONTEXT.md` ... `icm/05-reflection/CONTEXT.md` | `init` (only if missing) |
 | `icm/auto.json` | `init` (if missing), `auto enable`, `auto disable` |
 | `graphify-out/memory/LESSONS.md` | `init` (if missing), `remember`, `guide`, `auto run` |
-| `graphify-out/auto/audit.log` | `auto run` (non-dry, enabled) |
+| `graphify-out/memory/LESSONS.lock` | `init` (placeholder creation), `remember`, `guide`, `auto run` (held during a lesson write, removed after) |
+| `graphify-out/auto/audit.log` | `auto run` (non-dry, enabled, after config and lock) |
 | `graphify-out/auto.lock` | `auto run` (held during a non-dry run, removed after) |
 | `graphify-out/memory/RESULTS.md`, `REFLECTIONS.md` | `graph save-result`, `graph reflect` |
-| `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html` | `graph update`, `remember` (graph.json only), `cluster-only` |
+| `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html` | `graph update`, `cluster-only`; `remember`, `guide`, and `auto run` refresh `graph.json` only |
 | Graph exports (SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON) | `graph export` |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc` | `init`/`connect` (only if missing) |
 | `~/.claude/skills/icm-guide/SKILL.md` | `connect claude` |
