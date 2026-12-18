@@ -46,6 +46,10 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [FAQ](faq.md) | Scope, data, agents, platforms, limits |
 | [Troubleshooting](troubleshooting.md) | Fix setup, PATH, detection, cleanup, and graph issues |
 | [Contributing](contributing.md) | Development setup, tests, docs rules, pull requests |
+| [Marketing Plan](marketing-plan.md) | Free channels, article series, and publishing status |
+| [Launch Article](blog/01-launch.md) | Draft launch post |
+| [Memory Deep Dive](blog/02-memory-deep-dive.md) | Draft technical post |
+| [Comparison Article](blog/03-comparison.md) | Draft comparison post |
 | [Testing](../TESTING.md) | Unit, integration, fuzz tests, OS mocks, CI matrix |
 | [Releasing](../RELEASING.md) | One-click releases, dry runs, tags, checksums, rollback |
 
