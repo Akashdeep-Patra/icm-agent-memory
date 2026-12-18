@@ -5,7 +5,7 @@
   <!-- Left side: icon illustration area -->
   <g transform="translate(80, 30) scale(0.39)">
     <!-- Reuse icon design scaled down -->
-    <rect width="1024" height="1024" rx="180" fill="#4338ca"/>
+    <circle cx="512" cy="512" r="512" fill="#4338ca"/>
     <!-- Knowledge graph nodes -->
     <circle cx="380" cy="320" r="28" fill="#ffffff"/>
     <circle cx="300" cy="420" r="24" fill="#ffffff"/>
