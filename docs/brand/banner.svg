@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 460" width="1600" height="460">
+  <!-- Background -->
+  <rect width="1600" height="460" fill="#f5f3ff"/>
+  
+  <!-- Left side: icon illustration area -->
+  <g transform="translate(80, 30) scale(0.39)">
+    <!-- Reuse icon design scaled down -->
+    <rect width="1024" height="1024" rx="180" fill="#4338ca"/>
+    <!-- Knowledge graph nodes -->
+    <circle cx="380" cy="320" r="28" fill="#ffffff"/>
+    <circle cx="300" cy="420" r="24" fill="#ffffff"/>
+    <circle cx="340" cy="520" r="26" fill="#ffffff"/>
+    <circle cx="400" cy="620" r="22" fill="#ffffff"/>
+    <circle cx="320" cy="680" r="20" fill="#ffffff"/>
+    <circle cx="644" cy="320" r="28" fill="#ffffff"/>
+    <circle cx="724" cy="420" r="24" fill="#ffffff"/>
+    <circle cx="684" cy="520" r="26" fill="#ffffff"/>
+    <circle cx="624" cy="620" r="22" fill="#ffffff"/>
+    <circle cx="704" cy="680" r="20" fill="#ffffff"/>
+    <circle cx="512" cy="280" r="32" fill="#ffffff"/>
+    <circle cx="512" cy="400" r="28" fill="#ffffff"/>
+    <circle cx="512" cy="520" r="30" fill="#ffffff"/>
+    <circle cx="512" cy="640" r="26" fill="#ffffff"/>
+    <circle cx="512" cy="740" r="22" fill="#ffffff"/>
+    <!-- Edges (simplified) -->
+    <g stroke="#ffffff" stroke-width="3" opacity="0.5">
+      <line x1="380" y1="320" x2="512" y2="280"/>
+      <line x1="644" y1="320" x2="512" y2="280"/>
+      <line x1="300" y1="420" x2="512" y2="400"/>
+      <line x1="724" y1="420" x2="512" y2="400"/>
+      <line x1="340" y1="520" x2="512" y2="520"/>
+      <line x1="684" y1="520" x2="512" y2="520"/>
+      <line x1="400" y1="620" x2="512" y2="640"/>
+      <line x1="624" y1="620" x2="512" y2="640"/>
+      <line x1="320" y1="680" x2="512" y2="740"/>
+      <line x1="704" y1="680" x2="512" y2="740"/>
+      <line x1="512" y1="280" x2="512" y2="400"/>
+      <line x1="512" y1="400" x2="512" y2="520"/>
+      <line x1="512" y1="520" x2="512" y2="640"/>
+      <line x1="512" y1="640" x2="512" y2="740"/>
+    </g>
+  </g>
+  
+  <!-- Right side: text -->
+  <text x="520" y="180" font-family="system-ui, -apple-system, sans-serif" font-size="72" font-weight="700" fill="#1e1b4b">ICM</text>
+  <text x="520" y="240" font-family="system-ui, -apple-system, sans-serif" font-size="32" font-weight="400" fill="#4338ca">Agent Memory</text>
+  <text x="520" y="300" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="400" fill="#6b7280">Portable knowledge graph for coding agents.</text>
+  <text x="520" y="330" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="400" fill="#6b7280">Lessons, graph, and safe cleanup in one binary.</text>
+  
+  <!-- Accent line -->
+  <rect x="520" y="360" width="80" height="4" rx="2" fill="#4338ca"/>
+</svg
