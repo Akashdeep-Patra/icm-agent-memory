@@ -1,10 +1,10 @@
 # Built-in Graph Engine
 
-`icm` includes a Go-native knowledge graph engine. It extracts code symbols, documentation, notes, and lessons locally, builds a graph, clusters it, queries it, and exports visualizations and data files. It uses only the Go standard library and needs no external graph tool, runtime, network connection, or API key.
+`icm` includes a Go-native knowledge graph engine. It extracts code symbols, documentation, notes, and lessons locally, builds a graph, clusters it, queries it, and exports visualizations and data files. It uses only the Go standard library: no external graph tool, runtime, network connection, or API key.
 
-The engine keeps the `graphify-out/` output path so existing repos, `.gitignore` rules, and scripts continue to work. All commands are part of the installable `icm` binary.
+The engine keeps the `graphify-out/` output path so existing repos, `.gitignore` rules, and scripts keep working.
 
-![Local graph dashboard showing communities, filters, and inspector](assets/graphdashboard.jpg)
+![icm built-in graph engine compared with the Graphify CLI](assets/comparison.jpg)
 
 ## Quick start
 
@@ -19,21 +19,19 @@ icm graph query "how does authentication work"
 
 | File | Purpose |
 |------|---------|
-| `graphify-out/graph.json` | Full graph with nodes, edges, communities, stats, and source locations |
-| `graphify-out/GRAPH_REPORT.md` | Human-readable summary: god nodes, communities, relation counts, notes |
-| `graphify-out/graph.html` | Self-contained interactive visualization opened in any browser |
+| `graphify-out/graph.json` | Full graph with nodes, edges, communities, stats, and locations |
+| `graphify-out/GRAPH_REPORT.md` | God nodes, communities, relation counts, and notes |
+| `graphify-out/graph.html` | Self-contained interactive visualization |
 
-Open `graphify-out/graph.html` directly in a browser. It has no external assets or server requirement.
+Open `graphify-out/graph.html` in any browser. It needs no external assets or server.
 
-For a live view that updates as you edit, run:
+For a live view that updates as you edit, run `icm graph serve .` and open `http://127.0.0.1:8765`:
 
-```bash
-icm graph serve .
-```
+![Local graph dashboard showing communities, filters, and inspector](assets/graphdashboard.jpg)
 
-The dashboard opens at `http://127.0.0.1:8765`. It shows the graph on a canvas with search, community and kind filters, a node inspector, zoom and fit controls, and light and dark themes. The server rebuilds the graph when files change and the page refreshes automatically. Use `--port` to change the port, `--interval` to change the file check interval, and `--watch=false` to serve a fixed snapshot.
+The dashboard has search, community and kind filters, a node inspector, zoom and fit controls, and light and dark themes. The server rebuilds the graph when files change and the page refreshes. Use `--port` for the port, `--interval` for the file check interval, and `--watch=false` for a fixed snapshot.
 
-## Building and refreshing
+## Build and refresh
 
 ```bash
 icm graph update [path] [--no-cluster] [--no-viz] [--force] [--out DIR]
@@ -44,26 +42,25 @@ icm graph cluster-only [path] [--no-label] [--no-viz] [--graph PATH]
 icm graph label [path] [--graph PATH]
 ```
 
-- `update` scans the repository, extracts the graph, clusters it, and writes all default outputs. `--no-cluster` skips community detection, `--no-viz` skips `graph.html`, `--force` bypasses the change check, and `--out DIR` changes the output directory.
-- `extract` is the extraction-focused entry point. `--code-only` skips documentation and notes; `--deep` includes larger files and more relation detail.
-- `watch` rebuilds when files change. Use `--once` for CI or scripts.
-- `serve` starts the live local dashboard and rebuilds the graph when files change.
-- `cluster-only` recomputes communities from an existing `graph.json` without rescanning source files.
-- `label` assigns readable labels to communities in the existing graph.
+- `update` scans, extracts, clusters, and writes all default outputs. `--no-cluster` skips communities, `--no-viz` skips `graph.html`, `--force` bypasses the change check, and `--out DIR` changes the output folder.
+- `extract` focuses on extraction. `--code-only` skips docs and notes; `--deep` includes larger files and more relation detail.
+- `watch` rebuilds on file changes; `--once` runs one update for CI or scripts.
+- `serve` starts the live dashboard and rebuilds on changes. It binds to localhost only.
+- `cluster-only` recomputes communities from an existing `graph.json`; `label` assigns readable community labels.
 
-`icm remember` refreshes `graphify-out/graph.json` after saving a lesson. This refresh is best-effort and never blocks lesson saving. Set `ICM_SKIP_GRAPH=1` to disable automatic refresh.
+`icm remember` refreshes `graphify-out/graph.json` after saving a lesson. This is best-effort and never blocks saving. Set `ICM_SKIP_GRAPH=1` to disable it.
 
 ## What gets extracted
 
-- **Go source**: packages, functions, methods, types, structs, interfaces, constants, imports, calls, and containment using the Go parser and AST.
-- **Other languages**: symbols and relations from JavaScript, TypeScript, JSX/TSX, Java, C/C++, C#, Rust, Ruby, PHP, Swift, Kotlin, Scala, shell, SQL, and similar source files through deterministic line and pattern extraction.
+- **Go source**: packages, functions, methods, types, structs, interfaces, constants, imports, calls, and containment through the Go parser and AST.
+- **Other languages**: symbols and relations from JavaScript, TypeScript, JSX/TSX, Java, C/C++, C#, Rust, Ruby, PHP, Swift, Kotlin, Scala, shell, SQL, and similar files through deterministic line and pattern extraction.
 - **Markdown and docs**: headings, document links, rationale notes (`WHY:`, `NOTE:`, `HACK:`, `TODO:`), and section structure. `docs/` links become doc-to-doc and doc-to-file edges.
 - **Lessons**: saved lessons in `graphify-out/memory/LESSONS.md` become memory nodes.
-- **Structure**: directory/file containment, imports and references, call edges, and documentation links.
+- **Structure**: directory and file containment, imports, references, calls, and documentation links.
 
-Extraction is deterministic and local. It does not call a model or upload source code.
+Extraction is deterministic and local. It does not call a model or upload code.
 
-## Querying the graph
+## Query the graph
 
 ![icm graph explain, affected, and god-nodes terminal output](assets/graphqueries.jpg)
 
@@ -78,24 +75,22 @@ icm graph benchmark [--iterations N] [--json] [--graph PATH]
 icm graph status [--graph PATH]
 ```
 
-- `query` searches nodes and traverses the graph within a token budget. Use `--dfs` for depth-first traversal, `--seed` to start from specific terms, and `--context` to filter by relation type.
-- `explain` prints one symbol's incoming and outgoing relations with file, line, and confidence details.
-- `path` finds the shortest path between two symbols. `--undirected` ignores edge direction.
-- `affected` finds dependents of a symbol up to a depth. Structural edges (`contains`, `rationale`, `references`) are ignored by default so impact results stay useful.
-- `god-nodes` lists the most connected symbols.
-- `tree` prints a compact hierarchy. `benchmark` measures load, query (BFS and DFS), explain, path, affected, clustering, report, HTML, JSON, and save speed. Use `--iterations N` for the sample count and `--json` for machine-readable output.
-- For the reproducible comparison against Graphify, its methodology, and the measured results, see [Benchmarks](benchmarks.md) and run `make bench-compare`.
+| Command | Result |
+|---------|--------|
+| `query` | Searches nodes and traverses within a token budget. `--dfs` uses depth-first order, `--seed` picks start terms, `--context` filters by relation type. |
+| `explain` | Prints one symbol's incoming and outgoing relations with file, line, and confidence. |
+| `path` | Finds the shortest path between two symbols. `--undirected` ignores edge direction. |
+| `affected` | Finds dependents up to a depth. Structural edges (`contains`, `rationale`, `references`) are ignored by default. |
+| `god-nodes` | Lists the most connected symbols. |
+| `tree` | Prints a compact hierarchy. |
+| `benchmark` | Measures load, query (BFS and DFS), explain, path, affected, clustering, report, HTML, JSON, and save speed. Use `--iterations N` and `--json`. |
+| `status` | Prints graph location and counts. |
 
-Commands exit with code `4` when a query, path, explanation, or affected lookup finds no match.
+Commands exit with code `4` when a query, path, explanation, or affected lookup finds no match. For the Graphify comparison and method, see [Benchmarks](benchmarks.md).
 
 ## Clustering
 
-Communities are computed locally with deterministic label propagation. Each community gets an ID, a readable label based on member names, and member counts. Community data is stored in `graph.json` and used by `GRAPH_REPORT.md`, the visualization, and exports.
-
-```bash
-icm graph cluster-only --no-viz
-icm graph label
-```
+Communities use deterministic label propagation. Each community gets an ID, a readable label based on member names, and a member count. Community data lives in `graph.json` and feeds `GRAPH_REPORT.md`, the visualization, and exports.
 
 ## Visualization and exports
 
@@ -105,19 +100,19 @@ icm graph export <format> [--graph PATH] [--out PATH]
 
 | Format | Output | Use |
 |--------|--------|-----|
-| `html` | `graphify-out/graph.html` | Default interactive graph view |
-| `callflow-html` | `graphify-out/callflow.html` | Focused call-flow visualization |
+| `html` | `graphify-out/graph.html` | Default interactive graph |
+| `callflow-html` | `graphify-out/callflow.html` | Focused call-flow view |
 | `svg` | `graphify-out/graph.svg` | Static vector image |
-| `graphml` | `graphify-out/graph.graphml` | yEd, Gephi, and other GraphML tools |
-| `neo4j` | `graphify-out/graph.cypher` | Neo4j Cypher import script |
-| `falkordb` | `graphify-out/graph-falkordb.cypher` | FalkorDB Cypher import script |
-| `wiki` | `graphify-out/wiki/` | Markdown wiki with one page per community |
+| `graphml` | `graphify-out/graph.graphml` | yEd, Gephi, other GraphML tools |
+| `neo4j` | `graphify-out/graph.cypher` | Neo4j Cypher import |
+| `falkordb` | `graphify-out/graph-falkordb.cypher` | FalkorDB Cypher import |
+| `wiki` | `graphify-out/wiki/` | Markdown wiki, one page per community |
 | `obsidian` | `graphify-out/obsidian/` | Markdown vault with wiki-links |
-| `json` | `graphify-out/graph.export.json` | Normalized graph data for other tools |
+| `json` | `graphify-out/graph.export.json` | Normalized data for other tools |
 
-The HTML outputs are self-contained: CSS and JavaScript are embedded, and no CDN or network connection is used.
+HTML outputs embed their CSS and JavaScript and use no CDN or network connection.
 
-## Work memory and multi-repository graphs
+## Work memory and multi-repo graphs
 
 ```bash
 icm graph save-result "Implemented the graph query command"
@@ -128,8 +123,7 @@ icm graph global --out graphify-out/global.json
 
 - `save-result` appends work results to `graphify-out/memory/RESULTS.md`.
 - `reflect` appends reflections to `graphify-out/memory/REFLECTIONS.md`.
-- `merge-graphs` combines one or more graph files into one graph.
-- `global` builds or merges a graph covering multiple repositories.
+- `merge-graphs` combines graph files; `global` builds or merges a graph across repositories.
 
 ## Utilities
 
@@ -140,18 +134,18 @@ icm graph clone <url> [dest] [--no-graph]
 icm graph hook install|uninstall
 ```
 
-`clone` uses `git` only when you run it explicitly, then optionally builds the cloned repository's graph. `hook` is the same optional post-commit cleanup hook as `icm hook`.
+`clone` uses `git` only when run explicitly, then optionally builds the cloned repo's graph. `hook` is the same optional post-commit hook as `icm hook`.
 
 ## Generated files
 
 | Path | Meaning |
 |------|---------|
-| `graphify-out/memory/LESSONS.md` | Plain-file lesson memory |
-| `graphify-out/memory/RESULTS.md` | Work results saved by `graph save-result` |
-| `graphify-out/memory/REFLECTIONS.md` | Reflections saved by `graph reflect` |
+| `graphify-out/memory/LESSONS.md` | Plain-file lessons |
+| `graphify-out/memory/RESULTS.md` | Work results from `graph save-result` |
+| `graphify-out/memory/REFLECTIONS.md` | Reflections from `graph reflect` |
 | `graphify-out/graph.json` | Graph data |
 | `graphify-out/GRAPH_REPORT.md` | Graph report |
 | `graphify-out/graph.html` | Interactive visualization |
 | `graphify-out/` exports | Optional SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON |
 
-Generated outputs can be regenerated at any time. Only `graph.json` and `LESSONS.md` are needed by the core memory workflow.
+All outputs can be regenerated. Only `graph.json` and `LESSONS.md` are needed by the core memory workflow.

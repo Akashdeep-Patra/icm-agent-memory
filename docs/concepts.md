@@ -4,22 +4,19 @@
 
 ![How icm works: init, session, remember, graph, and clean](assets/workflow.jpg)
 
-## What the system allows you to do
+## What you get
 
-- **Carry lessons across sessions.** Save what worked or failed, then read it back at the start of the next session.
-- **Switch agents without losing context.** Claude Code, Cursor, Codex, Gemini CLI, or any other tool reads the same `icm/` files and `LESSONS.md`.
-- **Explore a local knowledge graph.** Build a graph of code, docs, notes, and lessons, then query it or open the interactive HTML view.
-- **Share memory with a team.** Commit the lesson file and stage files to git so every developer and every agent sees the same context.
-- **Keep work in a repeatable order.** Five numbered stages guide the agent from problem to reflection.
-- **Remove stale artifacts safely.** Clean only generated files while refusing dangerous paths and skipping `.git`.
-- **Run on any OS.** The static Go binary includes the graph engine and needs no database, MCP server, or API key.
-- **Use it in automation.** CI jobs and headless agents can initialize, recall, save, graph, and clean with simple commands.
+- **Lessons across sessions**: save what worked or failed, then read it back next session.
+- **Agent portability**: Claude Code, Cursor, Codex, Gemini CLI, or any other tool reads the same files.
+- **Local knowledge graph**: query code, docs, notes, and lessons, or open the interactive visualization.
+- **Team sharing**: commit lesson and stage files to git so everyone sees the same context.
+- **Repeatable order**: five numbered stages guide work from problem to reflection.
+- **Safe cleanup**: remove generated artifacts while protecting `.git`, memory files, and dangerous paths.
+- **No external runtime**: one static Go binary with no database, MCP server, or API key.
 
-## The four pillars
+## The core pieces
 
-### 1. ICM stage folders
-
-Five numbered folders carry the workflow in order:
+### 1. Stage folders
 
 | Folder | Stage | Purpose |
 |--------|-------|---------|
@@ -29,142 +26,110 @@ Five numbered folders carry the workflow in order:
 | `icm/04-testing/` | Testing | Test strategy and verification |
 | `icm/05-reflection/` | Reflection | What worked, improvements, lessons learned |
 
-Each folder has a `CONTEXT.md` file that describes the role at that stage. Edit these files for your project. `icm init` creates them, but never overwrites files that already exist.
+Each folder has a `CONTEXT.md` file that defines the role at that stage. Edit these files as the project evolves. `icm init` creates them and never overwrites existing files.
 
 ### 2. Plain-file lessons
 
-Lessons live in:
-
-```text
-graphify-out/memory/LESSONS.md
-```
-
-Each lesson is one line:
+Lessons live in `graphify-out/memory/LESSONS.md`, one line each:
 
 ```text
 - [2026-12-16 10:30:00] [03-implementation] Run migrations before integration tests
 ```
 
-Rules enforced by `icm remember`:
+`icm remember` enforces these rules:
 
-- Empty lesson text is rejected.
-- Newlines and carriage returns in the text or stage are replaced with spaces, so a lesson cannot inject extra lines.
-- Exact duplicate entries are not added twice.
-- The file keeps its two header lines and is capped at 100 lines (2 header lines + the latest 98 entries).
+- Empty text is rejected.
+- Newlines and carriage returns become spaces, so a lesson stays on one line.
+- Exact duplicates are skipped.
+- The file keeps two header lines and the latest 98 entries (100 lines total).
 
-The file is readable with any editor, `grep`, or git tool. No database is needed.
+The file is plain Markdown. Read it with any editor, `grep`, or git tool.
 
 ### 3. Built-in graph engine
 
-`icm graph` builds a local knowledge graph from source code, documentation, notes, and lessons:
+`icm graph` builds a local graph from source code, documentation, notes, and lessons:
 
-- `graphify-out/graph.json` - nodes, edges, communities, and stats
-- `graphify-out/GRAPH_REPORT.md` - god nodes, communities, and relation summary
-- `graphify-out/graph.html` - self-contained interactive visualization
+| File | Contents |
+|------|----------|
+| `graphify-out/graph.json` | Nodes, edges, communities, and stats |
+| `graphify-out/GRAPH_REPORT.md` | God nodes, communities, and relation summary |
+| `graphify-out/graph.html` | Self-contained interactive visualization |
 
-It supports queries, shortest paths, symbol explanations, affected-symbol lookups, clustering, reports, and exports to SVG, GraphML, Cypher, wiki, Obsidian, and JSON. Extraction and clustering are deterministic and run in the Go binary. See [Built-in Graph Engine](graphify.md).
+It supports queries, shortest paths, symbol explanations, impact lookups, clustering, reports, and exports to SVG, GraphML, Cypher, wiki, Obsidian, and JSON. Extraction and clustering are deterministic and run in the binary. See [Built-in Graph Engine](graphify.md).
 
 ### 4. Safe cleanup
 
-`icm clean` removes only generated artifacts under the repository root:
-
-- `__pycache__/` directories
-- `*.pyc`, `*.pyo`, `*.bak`
-- `.DS_Store`
-- Empty directories, deepest first
+`icm clean` removes only generated artifacts under the repository root: `__pycache__/`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, and empty directories.
 
 Safety rules:
 
-- It skips every `.git` directory and protects `icm` and `graphify-out/memory`.
-- It refuses `/` (or the Windows volume root), your home directory, missing paths, and non-directories.
-- It resolves symlinks before checking the path.
-- It never deletes files outside the repository root.
-- It skips tracked files when `git` is available.
-- `icm auto run` adds configurable patterns, minimum file age, and exclusions on top of the same guardrails.
+- Skips `.git` and protects `icm` and `graphify-out/memory`.
+- Refuses `/`, the Windows volume root, your home directory, missing paths, and non-directories.
+- Resolves symlinks before checking paths and never deletes outside the repository root.
+- Skips files tracked by git when `git` is available.
+- `icm auto run` adds configurable patterns, minimum file age, exclusions, and a lock on top of the same guardrails.
 
 ### 5. Automatic mode
 
-`icm/auto.json` with safe defaults drives two automatic jobs:
-
-- **Automatic memory**: read lines matching explicit rules (default: `Lesson: <text>` commit trailers) from the commit message, map each to a stage, reject empty and duplicate lessons, and apply the 100-line cap.
-- **Automatic cleanup**: remove stale files that match the narrow patterns, are older than the minimum age, are not excluded, and are not tracked or protected.
-
-`icm auto run` executes both jobs once. A lock file stops overlapping runs, writes are atomic, and each run appends one JSON line to `graphify-out/auto/audit.log`. `icm auto status` shows the state; `icm auto enable` and `icm auto disable` toggle it. `icm init` creates the config and installs managed hooks when `.git` exists. See [Automatic Memory and Cleanup](auto.md).
+`icm/auto.json` drives two jobs: capture lessons from explicit rules (default: `Lesson: <text>` commit trailers) and remove stale files that match narrow patterns. `icm auto run` executes both once, writes one JSON line to `graphify-out/auto/audit.log`, and uses a lock file to stop overlapping runs. See [Automatic Memory and Cleanup](auto.md).
 
 ## Memory lifecycle
 
 ```text
-icm init
-   │  creates stage folders, rule files, LESSONS.md
-   ▼
-icm session / icm recall
-   │  detect harness, show rules and saved lessons
-   ▼
-work through ICM stages
-   │  read icm/0*/CONTEXT.md as needed
-   ▼
-icm graph update .
-   │  extract code, docs, notes, and lessons into graph.json
-   ▼
-icm remember "lesson" <stage>
-   │  append lesson; best-effort refresh of graph.json
-   ▼
-icm clean
-   │  remove stale artifacts
-   ▼
-next session or another agent starts from the same files
+icm init            create stage folders, rule files, LESSONS.md, auto.json
+icm session         detect agent, show rules and lessons
+icm remember        save a lesson; refresh graph.json best-effort
+icm graph update    rebuild graph.json, report, and graph.html
+icm clean           remove stale artifacts
+next session        same files load for any agent
 ```
 
 ## Project root resolution
 
 - `icm init` works on the current directory.
-- All other commands walk up from the current directory until they find a folder named `icm/`. This makes commands work from subfolders.
-- If no `icm/` folder is found, commands use the current directory.
+- All other commands walk up until they find a folder named `icm/`, so they work from subfolders.
+- If no `icm/` folder exists, commands use the current directory.
 
 ## Harness detection
 
-`icm detect` and `icm session` use best-effort hints:
+`icm detect`, `icm session`, and `icm init --harness auto` use best-effort hints:
 
-1. Environment variables set by known agents (Claude Code, Cursor, Codex, Gemini CLI).
+1. Environment variables set by known agents.
 2. Parent process names, checked up to five levels.
-3. Fallback: `unknown`, which uses `AGENTS.md` and the same commands.
+3. Fallback: `unknown`, which uses `AGENTS.md`.
 
 Detection never blocks work. It only chooses which rule file to show and connect.
 
-## Automatic graph refresh
+## Graph refresh
 
-When `ICM_SKIP_GRAPH` is not `1`, `icm remember` and `icm auto run` refresh `graphify-out/graph.json` from the repo after saving lessons. Failures are ignored. Run `icm graph update .` directly for clustering, the report, and HTML visualization.
+When `ICM_SKIP_GRAPH` is not `1`, `icm remember` and `icm auto run` refresh `graphify-out/graph.json` after saving lessons. Failures are ignored. Run `icm graph update .` directly for clustering, the report, and HTML visualization.
 
 ## Rule files
 
-`icm init` and `icm connect` maintain rule files that agents read automatically:
+`icm init` and `icm connect` maintain the files agents read automatically:
 
-- `AGENTS.md` - universal rules for any harness
-- `CLAUDE.md` - Claude Code
-- `GEMINI.md` - Gemini CLI
-- `.cursor/rules/icm-agent-memory.mdc` - Cursor
-- `HARNESSES.md` - per-harness guide shipped inside the repo
-- `SKILL.md` - skill definition and trigger points
+- `AGENTS.md` for any harness
+- `CLAUDE.md` for Claude Code
+- `GEMINI.md` for Gemini CLI
+- `.cursor/rules/icm-agent-memory.mdc` for Cursor
+- `HARNESSES.md` for per-harness commands
+- `SKILL.md` for the skill definition and triggers
 
 For Claude Code, `connect claude` copies `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md`.
 
-## What this project is not
+## Limits
 
-- It is not a hosted memory service and has no server.
-- It is not a database or vector store.
-- It is not an MCP server.
-- It does not send telemetry or need API keys.
-- Core commands make no network calls. `icm graph clone` runs `git` only when you explicitly ask it to clone a repository.
-- It does not edit shell profiles or global agent configuration.
-- Memory is per repository. Share it through git or copy the files; use `icm graph global` to build a local combined graph across repositories.
-
-Those limits keep it portable, private, and easy to inspect.
+- Not a hosted service; there is no server or account.
+- Not a database, vector store, or MCP server.
+- No telemetry, API keys, or network calls in core commands. `icm graph clone` uses `git` only when you ask.
+- No edits to shell profiles or global agent config.
+- Memory is per repository. Share it through git, or combine graphs locally with `icm graph global`.
 
 ## Design principles
 
-1. **Plain files are the source of truth.** You can read, diff, and version them.
+1. **Plain files are the source of truth.** They are easy to read, diff, and version.
 2. **No clobber.** Existing files and foreign hooks are preserved.
-3. **Safe defaults.** Cleanup is narrow and refuses dangerous roots.
+3. **Safe defaults.** Cleanup is narrow and refuses dangerous paths.
 4. **One interface, many agents.** Rule files and shell commands work everywhere.
-5. **Local-first graph engine.** Extraction, clustering, visualization, and exports run inside the binary with no external service.
-6. **Portable binary.** Pure Go standard library at runtime, cross-compiled for six targets.
+5. **Local-first graph engine.** Extraction, clustering, visualization, and exports run inside the binary.
+6. **Portable binary.** Standard library only at runtime, cross-compiled for six targets.
