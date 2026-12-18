@@ -1,6 +1,27 @@
 # Installation
 
-You can install `icm` with the curl installer, as a static binary, with `go install`, or from source. Every install includes the built-in graph engine.
+You can install `icm` with Homebrew, Scoop, the curl installer, as a static binary, with `go install`, or from source. Every install includes the built-in graph engine.
+
+## Install with Homebrew
+
+Homebrew works on macOS and Linux:
+
+```bash
+brew install Akashdeep-Patra/tap/icm
+```
+
+Upgrade with `brew update && brew upgrade icm`. Remove with `brew uninstall icm`.
+
+## Install with Scoop
+
+Scoop works on Windows:
+
+```powershell
+scoop bucket add icm https://github.com/Akashdeep-Patra/scoop-bucket
+scoop install icm
+```
+
+Upgrade with `scoop update icm`. Remove with `scoop uninstall icm`.
 
 ## Install with curl
 
@@ -13,7 +34,7 @@ curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/ma
 Choose a specific release or install folder with environment variables:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | ICM_VERSION=v1.1.0 ICM_INSTALL_DIR="$HOME/bin" sh
+curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | ICM_VERSION=v1.2.0 ICM_INSTALL_DIR="$HOME/bin" sh
 ```
 
 The installer supports macOS and Linux. On Windows, download the `.exe` asset below. The installer never edits your shell profile; add `~/.local/bin` to your PATH yourself if needed.
@@ -41,7 +62,7 @@ https://github.com/Akashdeep-Patra/icm-agent-memory/releases
 Example for Linux x86_64:
 
 ```bash
-TAG=v1.0.0   # replace with the release you want
+TAG=v1.2.0   # replace with the release you want
 curl -fLO "https://github.com/Akashdeep-Patra/icm-agent-memory/releases/download/${TAG}/icm-linux-amd64"
 curl -fLO "https://github.com/Akashdeep-Patra/icm-agent-memory/releases/download/${TAG}/SHA256SUMS"
 chmod +x icm-linux-amd64
@@ -92,7 +113,7 @@ Release binaries are not code-signed. macOS Gatekeeper and Windows SmartScreen m
 
 ## Install with Go
 
-Requires Go 1.24 or newer.
+Requires Go 1.26 or newer.
 
 ```bash
 go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest
@@ -108,7 +129,7 @@ icm version
 
 ## Build from source
 
-Requires Go 1.24 or newer.
+Requires Go 1.26 or newer.
 
 ```bash
 git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
@@ -135,6 +156,8 @@ The production binary uses only the Go standard library. Test dependencies (`afe
 
 ## Upgrade
 
+- **Homebrew**: `brew update && brew upgrade icm`.
+- **Scoop**: `scoop update icm`.
 - **Release binary**: run the curl installer again, or download the new asset and replace the old binary. Run `icm doctor` after upgrading.
 - **Go install**: `go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest`.
 - **Source build**: `git pull`, then `make build`.

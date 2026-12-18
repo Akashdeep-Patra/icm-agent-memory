@@ -73,13 +73,13 @@ On Windows, the skill path is `%USERPROFILE%\.claude\skills\icm-guide\SKILL.md`.
 
 ## `hook install` refuses to overwrite
 
-The existing `.git/hooks/post-commit` does not contain the marker `# icm-agent-memory post-commit cleanup`. The tool protects foreign hooks.
+The existing `.git/hooks/post-commit` has no managed block marker (`# >>> icm-agent-memory managed block >>>`). The tool protects foreign hooks.
 
 Options:
 
 - Add this line to your existing hook manually:
   ```sh
-  icm clean >/dev/null 2>&1 || true
+  (command -v icm >/dev/null 2>&1 && icm auto run --trigger post-commit >/dev/null 2>&1) || true
   ```
 - Inspect and remove the foreign hook if you do not need it, then run `icm hook install`.
 - Use a custom git dir with `ICM_GIT_DIR=/path/to/gitdir icm hook install`.
@@ -146,7 +146,7 @@ Use `--out DIR` with `graph update`, `graph extract`, or `graph export` to choos
 
 ## Tests or build fail locally
 
-- Check Go version: `go version` must be 1.24 or newer. Go 1.24+ is also required on macOS 26, where older Go toolchains fail with `missing LC_UUID load command`.
+- Check Go version: `go version` must be 1.26 or newer. Go 1.26 or newer is also required on macOS 26, where older Go toolchains fail with `missing LC_UUID load command`.
 - Run `go mod tidy` and `go test ./...` from the repo root.
 - If integration tests fail to build the binary, make sure `go` is on PATH.
 - See [Testing](../TESTING.md) for test commands and [Contributing](contributing.md).

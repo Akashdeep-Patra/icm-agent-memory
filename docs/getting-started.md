@@ -6,7 +6,7 @@ This guide takes you from zero to a working agent memory and graph setup in one 
 
 - The `icm` binary. It is self-contained and includes the built-in graph engine.
 - No repository clone is needed.
-- For the Go install path only: Go 1.24 or newer.
+- For the Go install path only: Go 1.26 or newer.
 
 You can use any coding agent: Claude Code, Cursor, Codex, Gemini CLI, or any tool that reads files or runs shell commands.
 
@@ -15,11 +15,17 @@ You can use any coding agent: Claude Code, Cursor, Codex, Gemini CLI, or any too
 Pick one option:
 
 ```bash
-# Option 1: download a release binary from GitHub Releases (see Installation for details)
-# Option 2: install with Go
+# Option 1: Homebrew (macOS and Linux)
+brew install Akashdeep-Patra/tap/icm
+
+# Option 2: Scoop (Windows)
+scoop bucket add icm https://github.com/Akashdeep-Patra/scoop-bucket
+scoop install icm
+
+# Option 3: install with Go
 go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest
 
-# Option 3: build from a clone
+# Option 4: build from a clone
 git clone https://github.com/Akashdeep-Patra/icm-agent-memory.git
 cd icm-agent-memory
 make build          # writes bin/icm

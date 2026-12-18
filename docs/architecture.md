@@ -4,7 +4,7 @@
 
 | Layer | Technology | Notes |
 |-------|------------|-------|
-| Core CLI | Go 1.24 | Static binaries, production uses only the standard library |
+| Core CLI | Go 1.26 | Static binaries, production uses only the standard library |
 | Embedded files | Go `embed` | Rule files, guides, license, stage templates |
 | Graph engine | Go standard library | Extraction, clustering, queries, reports, HTML visualization, exports |
 | Tests | Go `testing`, `testify`, `afero` | Test-only dependencies; not linked into the binary |
@@ -136,7 +136,7 @@ If you change a template or rule file, the next binary build includes the change
 ## CI and release
 
 - `.github/workflows/ci.yml`: tests on Ubuntu, macOS, and Windows; separate Ubuntu race job; cross-compiles six binaries after tests pass.
-- `.github/workflows/release.yml`: runs on `v*` tags and manual dispatch. Manual dispatch supports patch/minor/major bumps, an explicit version, and a dry-run mode. It tests, builds all six binaries with the version stamped, verifies `SHA256SUMS`, creates the tag, and publishes a GitHub Release.
+- `.github/workflows/release.yml`: runs on `v*` tags and manual dispatch. Manual dispatch supports patch/minor/major bumps, an explicit version, and a dry-run mode. It tests, builds all six binaries with the version stamped, verifies `SHA256SUMS`, creates the tag, publishes a GitHub Release, and updates the Homebrew tap and Scoop bucket when the `PACKAGE_REPO_TOKEN` secret is set.
 
 See [Releasing](../RELEASING.md).
 
@@ -156,6 +156,8 @@ icm-agent-memory/
 ├── embed.go                   Embedded asset list
 ├── go.mod, go.sum             Go module
 ├── cmd/icm/                   Go CLI, graph engine source, and tests
+├── packaging/                 Package manager notes and output
+├── tools/packagegen/          Generates Homebrew, Scoop, and winget manifests
 ├── docs/                      Full documentation
 ├── .cursor/rules/             Cursor rule
 ├── .github/workflows/         CI and release workflows

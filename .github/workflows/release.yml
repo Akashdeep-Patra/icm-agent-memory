@@ -234,3 +234,70 @@ jobs:
               --generate-notes \
               --verify-tag
           fi
+
+  package-managers:
+    name: package managers
+    needs: [meta, package]
+    runs-on: ubuntu-latest
+    env:
+      PKG_TOKEN: ${{ secrets.PACKAGE_REPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-assets
+          path: dist
+      - name: Generate package manifests
+        run: |
+          mkdir -p pkg
+          go run ./tools/packagegen \
+            -version "${{ needs.meta.outputs.version }}" \
+            -sums dist/SHA256SUMS \
+            -out pkg
+      - name: Upload package manifests
+        uses: actions/upload-artifact@v7
+        with:
+          name: package-manifests
+          path: pkg/*
+          if-no-files-found: error
+      - name: Publish Homebrew formula
+        if: needs.meta.outputs.dry_run != 'true' && env.PKG_TOKEN != ''
+        env:
+          TOKEN: ${{ secrets.PACKAGE_REPO_TOKEN }}
+        run: |
+          set -eu
+          git clone "https://x-access-token:${TOKEN}@github.com/Akashdeep-Patra/homebrew-tap.git" tap
+          cp pkg/icm.rb tap/icm.rb
+          cd tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icm.rb
+          if git diff --cached --quiet; then
+            echo "Homebrew formula is already current"
+          else
+            git commit -m "Update icm to v${{ needs.meta.outputs.version }}"
+            git push
+          fi
+      - name: Publish Scoop manifest
+        if: needs.meta.outputs.dry_run != 'true' && env.PKG_TOKEN != ''
+        env:
+          TOKEN: ${{ secrets.PACKAGE_REPO_TOKEN }}
+        run: |
+          set -eu
+          git clone "https://x-access-token:${TOKEN}@github.com/Akashdeep-Patra/scoop-bucket.git" bucket
+          mkdir -p bucket/bucket
+          cp pkg/icm.json bucket/bucket/icm.json
+          cd bucket
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add bucket/icm.json
+          if git diff --cached --quiet; then
+            echo "Scoop manifest is already current"
+          else
+            git commit -m "Update icm to v${{ needs.meta.outputs.version }}"
+            git push
+          fi

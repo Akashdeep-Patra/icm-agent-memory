@@ -3,7 +3,7 @@
 [![CI](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/ci.yml)
 [![Release](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/release.yml/badge.svg)](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Go 1.24+](https://img.shields.io/badge/Go-1.24%2B-00ADD8?logo=go)](go.mod)
+[![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go)](go.mod)
 
 Portable memory, a local knowledge graph, and safe cleanup for coding agents. Keep lessons in plain files inside your repository and share them across sessions, agents, operating systems, and teammates.
 
@@ -46,7 +46,7 @@ AI coding agents forget what they learn between sessions. They also leave stale 
 - **Embedded templates**: rule files, stage context, guides, and license live inside the binary.
 - **Built-in Go graph engine**: extraction, clustering, reports, queries, impact analysis, self-contained HTML visualization, and a live local dashboard.
 - **Benchmarks**: `icm graph benchmark` measures load, query, traversal, path, impact, clustering, report, HTML, JSON, and save speed; Go benchmarks cover the same paths; `make bench-compare` runs a reproducible comparison against Graphify.
-- **Easy install**: curl installer, `go install`, or release binaries with SHA-256 verification.
+- **Easy install**: Homebrew, Scoop, curl installer, `go install`, or release binaries with SHA-256 verification.
 - **Graph exports**: HTML, callflow HTML, SVG, GraphML, Neo4j/FalkorDB Cypher, Markdown wiki, Obsidian vault, and JSON.
 - **Graph workflows**: watch mode, work results, reflections, graph merging, and multi-repository global graphs.
 - **`icm init`** sets up any repository in one step and never overwrites existing files.
@@ -61,9 +61,17 @@ AI coding agents forget what they learn between sessions. They also leave stale 
 
 ## Quick Start
 
-Install `icm` from [GitHub Releases](https://github.com/Akashdeep-Patra/icm-agent-memory/releases), with the curl installer, with Go, or from source:
+Install `icm` from [GitHub Releases](https://github.com/Akashdeep-Patra/icm-agent-memory/releases), with Homebrew, with Scoop, with the curl installer, with Go, or from source:
 
 ```bash
+# Homebrew (macOS and Linux)
+brew install Akashdeep-Patra/tap/icm
+
+# Scoop (Windows)
+scoop bucket add icm https://github.com/Akashdeep-Patra/scoop-bucket
+scoop install icm
+
+# or with the curl installer (macOS and Linux)
 curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | sh
 
 # or with Go:
@@ -312,7 +320,7 @@ Full details, exit codes, and environment variables are in [CLI Reference](docs/
 | Linux | x86_64, arm64 | `icm-linux-amd64`, `icm-linux-arm64` |
 | Windows | x86_64, arm64 | `icm-windows-amd64.exe`, `icm-windows-arm64.exe` |
 
-Each release includes `SHA256SUMS`. The curl installer downloads the matching asset, verifies its SHA-256 checksum, and installs to `~/.local/bin`. The binary is static (`CGO_ENABLED=0`) and has no runtime dependencies. See [Installation](docs/installation.md) and [Operating Systems](docs/operating-systems.md).
+You can install with Homebrew (`brew install Akashdeep-Patra/tap/icm`) or Scoop (`scoop bucket add icm https://github.com/Akashdeep-Patra/scoop-bucket` then `scoop install icm`). Each release includes `SHA256SUMS`. The curl installer downloads the matching asset, verifies its SHA-256 checksum, and installs to `~/.local/bin`. The binary is static (`CGO_ENABLED=0`) and has no runtime dependencies. See [Installation](docs/installation.md) and [Operating Systems](docs/operating-systems.md).
 
 ```bash
 # Check the version
@@ -368,7 +376,7 @@ See [TESTING.md](TESTING.md) and [RELEASING.md](RELEASING.md).
 
 ## Tech Stack
 
-- **Go 1.24+** with standard library only for the production binary
+- **Go 1.26+** with standard library only for the production binary
 - **Go `embed`** for bundled rule files and templates
 - **Go `go/parser` and `go/ast`** for source extraction
 - **Go testing + `afero` + `testify`** for tests
@@ -386,6 +394,8 @@ icm-agent-memory/
 ├── cmd/icm/                   Go CLI, graph engine source, and tests
 ├── tools/graphbench/          Reproducible Graphify comparison harness
 ├── install.sh                 Curl installer for GitHub Release binaries
+├── packaging/                 Package manager notes and output
+├── tools/packagegen/          Generates Homebrew, Scoop, and winget manifests
 ├── embed.go                   Embedded rule files and templates
 ├── go.mod, go.sum             Go module
 ├── AGENTS.md                  Universal agent rules

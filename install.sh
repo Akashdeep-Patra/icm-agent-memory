@@ -2,7 +2,7 @@
 # Install the icm binary from GitHub Releases.
 # Usage: curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | sh
 # Optional environment variables:
-#   ICM_VERSION      Release tag to install, for example v1.1.0 (default: latest)
+#   ICM_VERSION      Release tag to install, for example v1.2.0 (default: latest)
 #   ICM_INSTALL_DIR  Install directory (default: $HOME/.local/bin)
 set -eu
 
