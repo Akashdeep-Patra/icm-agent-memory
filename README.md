@@ -1,13 +1,28 @@
-# icm-agent-memory
+<div align="center">
 
-[![CI](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/ci.yml)
-[![Release](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/release.yml/badge.svg)](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/release.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Go 1.26+](https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go)](go.mod)
+<img src="docs/brand/banner.png" width="100%" alt="ICM — agent memory that lives in your repo" />
 
-Portable memory, a local code graph, and safe cleanup for coding agents. Lessons, stage context, and graph data live in plain files inside your repository, so every session, agent, operating system, and teammate sees the same context.
+**Portable memory, a local code graph, and safe cleanup for coding agents.**
 
-![icm-agent-memory: agent memory, local code graph, and cleanup for coding agents](docs/assets/hero.jpg)
+Lessons, stage context, and graph data live in plain files inside your repository, so every session, agent, operating system, and teammate sees the same context.
+
+<br/>
+
+<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/RELEASE-v1.3.2-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
+<a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/LICENSE-MIT-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
+<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/issues"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-WELCOME-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
+
+<br/>
+
+<img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
+<img alt="Platform" src="https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-4338ca?style=flat-square" />
+<img alt="Single binary" src="https://img.shields.io/badge/Binary-single%20static-1e1b4b?style=flat-square" />
+
+</div>
+
+---
+
+One static Go binary with embedded templates and a built-in graph engine. No database, no MCP server, no API key, no network calls.
 
 One static Go binary with embedded templates and a built-in graph engine. No database, no MCP server, no API key, no network calls.
 
