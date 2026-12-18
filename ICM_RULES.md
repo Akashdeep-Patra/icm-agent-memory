@@ -54,16 +54,6 @@ icm hook install                                    # optional git post-commit c
 
 These limits are documented truthfully. The implementation addresses them as follows.
 
-Documented limits:
-
-- Lesson retention is FIFO by line cap; old important lessons can drop.
-- No semantic importance scoring exists.
-- Manual saves and guide do not take the automatic lock, so they can race with an automatic run or another manual writer.
-- A single audit entry larger than 256 KiB can exceed the cap until the next rotation.
-- `--deep` and `--force` are no-ops.
-- `icm clean` ignores `cleanup.enabled`; that flag only controls automatic cleanup.
-
-
 1. **Lesson retention is FIFO by line cap; old important lessons can drop.** Trimming keeps the first two header lines plus the highest-scoring lesson lines. The score is local and deterministic: `[pinned]` adds 1000, and each distinct important phrase adds 10. Equal scores keep newer lessons. Selected lessons stay in original order. Use `icm remember --pin` for critical lessons.
 2. **No semantic importance scoring exists.** Scoring uses only local phrase rules. There is no model, embedding, or LLM call.
 3. **Manual saves and guide do not take the automatic lock, so they can race.** All lesson writers serialize through `graphify-out/memory/LESSONS.lock`, including `icm remember`, `icm guide`, `icm auto run`, and `icm init` placeholder creation.
