@@ -33,10 +33,8 @@ Make `icm-agent-memory` discoverable by developers who use coding agents. Show w
 
 ## Publishing status
 
-- Published blog: https://akashdeep-patra.github.io/icm-agent-memory-blog/
-- Launch article: https://akashdeep-patra.github.io/icm-agent-memory-blog/launch.html
-- Memory deep dive: https://akashdeep-patra.github.io/icm-agent-memory-blog/memory.html
-- Comparison article: https://akashdeep-patra.github.io/icm-agent-memory-blog/comparison.html
+- Drafts are ready in `docs/blog/`.
+- Publish them as blog posts on a blog platform.
 - Hashnode API access for the connected account requires a Pro plan. Drafts remain ready for Hashnode or other platforms.
 - GitHub release v1.3.1 is published and can be linked from every article.
 - Screenshots and demo assets should be added before publishing.
