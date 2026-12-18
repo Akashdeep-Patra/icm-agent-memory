@@ -54,12 +54,14 @@ icm hook install                                    # optional git post-commit c
 
 These limits are documented truthfully. The implementation addresses them as follows.
 
-1. **Lesson retention is FIFO by line cap; old important lessons can drop.** Trimming keeps the first two header lines plus the highest-scoring lesson lines. The score is local and deterministic: `[pinned]` adds 1000, and each distinct important phrase adds 10. Equal scores keep newer lessons. Selected lessons stay in original order. Use `icm remember --pin` for critical lessons.
+1. **Lesson retention uses importance scoring, not pure FIFO.** Trimming keeps the first two header lines plus the highest-scoring lesson lines. The score is local and deterministic: `[pinned]` adds 1000, and each distinct important phrase adds 10. Equal scores keep newer lessons. Selected lessons stay in original order. Use `icm remember --pin` for critical lessons.
 2. **No semantic importance scoring exists.** Scoring uses only local phrase rules. There is no model, embedding, or LLM call.
-3. **Manual saves and guide do not take the automatic lock, so they can race.** All lesson writers serialize through `graphify-out/memory/LESSONS.lock`, including `icm remember`, `icm guide`, `icm auto run`, and `icm init` placeholder creation.
-4. **A single audit entry larger than 256 KiB can exceed the cap until the next rotation.** Audit JSON lines are compacted to fit 256 KiB by truncating strings and dropping tail items. The entry is marked `truncated` when compaction occurs.
-5. **`--deep` and `--force` are no-ops.** `--deep` raises the file size limit to 16 MiB and the generic call cap to 1000 per file. `--force` is not supported and exits 2.
-6. **`icm clean` ignores `cleanup.enabled`; that flag only controls automatic cleanup.** `icm clean`, `icm guide`, and `icm auto run` all honor `cleanup.enabled`. When it is false, cleanup is skipped.
+3. **Manual saves and guide take the same lesson lock.** All lesson writers serialize through `graphify-out/memory/LESSONS.lock`, including `icm remember`, `icm guide`, `icm auto run`, and `icm init` placeholder creation.
+4. **No single audit entry can exceed 256 KiB.** Audit JSON lines are compacted to fit 256 KiB by truncating strings and dropping tail items. The entry is marked `truncated` when compaction occurs.
+5. **`--deep` works; `--force` is unsupported.** `--deep` raises the file size limit to 16 MiB and the generic call cap to 1000 per file. `--force` is not supported and exits 2.
+
+6. **Lesson staleness via `decay_days`.** Set `decay_days` in `icm/auto.json` (default 0 = no decay). Lessons older than `decay_days` that are not pinned get a lower effective score during trimming, so they drop first. Use `icm remember --pin` to keep critical lessons forever.
+6. **`icm clean` honors `cleanup.enabled`.** `icm clean`, `icm guide`, and `icm auto run` all honor `cleanup.enabled`. When it is false, cleanup is skipped.
 
 ## Files
 

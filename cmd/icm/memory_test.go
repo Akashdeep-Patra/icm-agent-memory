@@ -184,7 +184,7 @@ func TestLessonRetentionPrioritizesImportant(t *testing.T) {
 			"- [2026-12-15 10:03:00] [05-reflection] another low note\n"
 		te.write("graphify-out/memory/LESSONS.md", base)
 
-		_, saved, err := te.app.appendLessonMax(te.root, "newest low note", "05-reflection", 6)
+		_, saved, err := te.app.appendLessonMax(te.root, "newest low note", "05-reflection", 6, 0)
 		require.NoError(t, err)
 		assert.True(t, saved)
 		content := te.read("graphify-out/memory/LESSONS.md")
@@ -208,7 +208,7 @@ func TestLessonRetentionPrioritizesImportant(t *testing.T) {
 			"- [2026-12-15 10:01:00] [05-reflection] two\n" +
 			"- [2026-12-15 10:02:00] [05-reflection] three\n"
 		te.write("graphify-out/memory/LESSONS.md", base)
-		_, _, err := te.app.appendLessonMax(te.root, "four", "05-reflection", 5)
+		_, _, err := te.app.appendLessonMax(te.root, "four", "05-reflection", 5, 0)
 		require.NoError(t, err)
 		content := te.read("graphify-out/memory/LESSONS.md")
 		assert.NotContains(t, content, "] one\n")
@@ -222,7 +222,7 @@ func TestAppendAutoLessonTextDedupUnderLock(t *testing.T) {
 	te := newTestEnv(t)
 	te.mkdir(".")
 	te.write("graphify-out/memory/LESSONS.md", "# Lessons Learned\n\n- [2026-12-15 10:00:00] [05-reflection] same lesson\n")
-	_, saved, err := te.app.appendAutoLessonMax(te.root, "same lesson", "01-problem", 100)
+	_, saved, err := te.app.appendAutoLessonMax(te.root, "same lesson", "01-problem", 100, 0)
 	require.NoError(t, err)
 	assert.False(t, saved)
 	assert.Equal(t, 1, strings.Count(te.read("graphify-out/memory/LESSONS.md"), "same lesson"))
@@ -238,7 +238,7 @@ func TestFailedLessonWriteReleasesLock(t *testing.T) {
 	te := newTestEnv(t)
 	te.mkdir(".")
 	te.app.fs = failingLessonWriteFS{te.app.fs.(aferoFS)}
-	_, _, err := te.app.appendLessonMax(te.root, "this write fails", "04-testing", 100)
+	_, _, err := te.app.appendLessonMax(te.root, "this write fails", "04-testing", 100, 0)
 	require.Error(t, err)
 	assert.False(t, te.exists("graphify-out/memory/LESSONS.lock"))
 }
@@ -253,7 +253,7 @@ func TestConcurrentLessonSavesSerialize(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			_, _, err := te.app.appendLessonMax(te.root, fmt.Sprintf("concurrent lesson %d", i), "05-reflection", 100)
+			_, _, err := te.app.appendLessonMax(te.root, fmt.Sprintf("concurrent lesson %d", i), "05-reflection", 100, 0)
 			if err != nil {
 				errs <- err
 			}

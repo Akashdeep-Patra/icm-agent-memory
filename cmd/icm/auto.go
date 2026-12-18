@@ -57,6 +57,7 @@ type autoMemoryConfig struct {
 	DefaultStage string            `json:"default_stage"`
 	MaxLines     int               `json:"max_lines"`
 	RefreshGraph bool              `json:"refresh_graph"`
+	DecayDays      int               `json:"decay_days"`
 }
 
 type autoCleanupConfig struct {
@@ -94,9 +95,11 @@ func defaultAutoConfig() autoConfig {
 			},
 			DefaultStage: "05-reflection",
 			MaxLines:     100,
-			RefreshGraph: true,
-		},
+		DecayDays:      0,
+		RefreshGraph: true,
+	},
 		Cleanup: autoCleanupConfig{
+
 			Enabled:         true,
 			Patterns:        resolveCleanupPatterns(nil),
 			MinAgeMinutes:   0,
@@ -140,6 +143,9 @@ func validateAutoConfig(cfg *autoConfig) error {
 	}
 	if cfg.Memory.MaxLines < 3 {
 		cfg.Memory.MaxLines = 3
+	}
+	if cfg.Memory.DecayDays < 0 {
+		return fmt.Errorf("memory decay_days must be 0 or more")
 	}
 	if cfg.Cleanup.MinAgeMinutes < 0 {
 		return fmt.Errorf("cleanup min_age_minutes must be 0 or more")
@@ -494,7 +500,7 @@ func (a *app) autoMemory(root string, cfg autoConfig, trigger string, dryRun boo
 		}
 		// appendAutoLessonMax reads, deduplicates by text, trims, and writes
 		// while it holds the shared lesson lock.
-		_, saved, err := a.appendAutoLessonMax(root, text, stage, cfg.Memory.MaxLines)
+		_, saved, err := a.appendAutoLessonMax(root, text, stage, cfg.Memory.MaxLines, cfg.Memory.DecayDays)
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err
