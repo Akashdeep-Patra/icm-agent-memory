@@ -70,8 +70,9 @@ func pinLessonText(text string) string {
 
 // lessonImportance is a deterministic, local score. Explicit pinning always
 // wins; otherwise each distinct important phrase adds a small amount. There is
-// no hidden model or semantic ranking.
-func lessonImportance(line string) int {
+// no hidden model or semantic ranking. Lessons older than decay_days
+// get a reduced effective score, so they drop first during trimming.
+func lessonImportance(line string, decayDays int) int {
 	score := 0
 	if reLessonPinned.MatchString(line) {
 		score += lessonPinnedScore
@@ -84,13 +85,21 @@ func lessonImportance(line string) int {
 		seen[match] = true
 		score += lessonImportantTermScore
 	}
+	// Apply decay: each decay day reduces effective score by 1, minimum 0
+	if score > 0 && decayDays > 0 {
+		if score > decayDays {
+			score -= decayDays
+		} else {
+			score = 0
+		}
+	}
 	return score
 }
 
 // trimLessonContent keeps the first two header lines and up to maxLines-2
 // lesson lines. When the cap is exceeded, higher-importance lessons stay.
 // Equal scores keep newer lessons. Selected lessons keep their original order.
-func trimLessonContent(content string, maxLines int) string {
+func trimLessonContent(content string, maxLines int, decayDays int) string {
 	body := strings.TrimSuffix(content, "\n")
 	if body == "" {
 		return content
@@ -112,7 +121,7 @@ func trimLessonContent(content string, maxLines int) string {
 		}
 		entries = append(entries, lessonLine{
 			line:  lines[i],
-			score: lessonImportance(lines[i]),
+			score: lessonImportance(lines[i], decayDays),
 			order: i,
 		})
 	}
@@ -139,18 +148,18 @@ func trimLessonContent(content string, maxLines int) string {
 // caps the file. It serializes writers with a lock, keeps the header, avoids
 // exact duplicates, and returns whether a new entry was written. It does not
 // refresh the graph.
-func (a *app) appendLessonMax(root, text, stage string, maxLines int) (string, bool, error) {
-	return a.appendLesson(root, text, stage, maxLines, false)
+func (a *app) appendLessonMax(root, text, stage string, maxLines int, decayDays int) (string, bool, error) {
+	return a.appendLesson(root, text, stage, maxLines, decayDays, false)
 }
 
 // appendAutoLessonMax is the automatic-capture variant. It compares lesson
 // text only, under the lesson lock, so a concurrent manual write cannot slip in
 // a duplicate between the caller's snapshot and the append.
-func (a *app) appendAutoLessonMax(root, text, stage string, maxLines int) (string, bool, error) {
-	return a.appendLesson(root, text, stage, maxLines, true)
+func (a *app) appendAutoLessonMax(root, text, stage string, maxLines int, decayDays int) (string, bool, error) {
+	return a.appendLesson(root, text, stage, maxLines, decayDays, true)
 }
 
-func (a *app) appendLesson(root, text, stage string, maxLines int, textDedup bool) (string, bool, error) {
+func (a *app) appendLesson(root, text, stage string, maxLines int, decayDays int, textDedup bool) (string, bool, error) {
 	text = sanitizeLessonField(text)
 	if text == "" {
 		return "", false, fmt.Errorf("lesson text is required")
@@ -198,7 +207,7 @@ func (a *app) appendLesson(root, text, stage string, maxLines int, textDedup boo
 		}
 		content += entry + "\n"
 	}
-	content = trimLessonContent(content, maxLines)
+	content = trimLessonContent(content, maxLines, decayDays)
 
 	if err := a.writeFileAtomic(p, []byte(content), 0o644); err != nil {
 		return "", false, err
@@ -225,7 +234,7 @@ func (a *app) saveLesson(root, text, stage string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	p, _, err := a.appendLessonMax(root, text, stage, cfg.Memory.MaxLines)
+	p, _, err := a.appendLessonMax(root, text, stage, cfg.Memory.MaxLines, cfg.Memory.DecayDays)
 	if err != nil {
 		return "", err
 	}
