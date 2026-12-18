@@ -1,11 +1,14 @@
 package main
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -153,6 +156,130 @@ func TestCmdRemember(t *testing.T) {
 	})
 }
 
+func TestCmdRememberPin(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".")
+	require.Equal(t, 0, te.app.cmdRemember(te.root, []string{"--pin", "never delete production data", "05-reflection"}))
+	content := te.read("graphify-out/memory/LESSONS.md")
+	assert.Contains(t, content, "[05-reflection] [pinned] never delete production data")
+
+	// A second pinned save at the same timestamp is an exact duplicate.
+	require.Equal(t, 0, te.app.cmdRemember(te.root, []string{"--pin", "never delete production data", "05-reflection"}))
+	assert.Equal(t, 1, strings.Count(content, "never delete production data"))
+	assert.Equal(t, 1, strings.Count(te.read("graphify-out/memory/LESSONS.md"), "never delete production data"))
+
+	te.clearOutput()
+	require.Equal(t, 2, te.app.cmdRemember(te.root, []string{"--pin"}))
+	assert.Contains(t, te.stderr.String(), "usage: icm remember")
+}
+
+func TestLessonRetentionPrioritizesImportant(t *testing.T) {
+	t.Run("pinned and high-score lessons survive, old low-score lesson drops", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".")
+		base := "# Lessons Learned\n\n" +
+			"- [2026-12-15 10:00:00] [05-reflection] old low note\n" +
+			"- [2026-12-15 10:01:00] [05-reflection] must never lose data in migration\n" +
+			"- [2026-12-15 10:02:00] [05-reflection] [pinned] pinned low note\n" +
+			"- [2026-12-15 10:03:00] [05-reflection] another low note\n"
+		te.write("graphify-out/memory/LESSONS.md", base)
+
+		_, saved, err := te.app.appendLessonMax(te.root, "newest low note", "05-reflection", 6)
+		require.NoError(t, err)
+		assert.True(t, saved)
+		content := te.read("graphify-out/memory/LESSONS.md")
+		lines := strings.Split(strings.TrimSuffix(content, "\n"), "\n")
+		require.Len(t, lines, 6)
+		assert.NotContains(t, content, "old low note")
+		assert.Contains(t, content, "must never lose data in migration")
+		assert.Contains(t, content, "[pinned] pinned low note")
+		assert.Contains(t, content, "another low note")
+		assert.Contains(t, content, "newest low note")
+		assert.Less(t, strings.Index(content, "must never lose data"), strings.Index(content, "[pinned] pinned low note"))
+		assert.Less(t, strings.Index(content, "[pinned] pinned low note"), strings.Index(content, "another low note"))
+		assert.Less(t, strings.Index(content, "another low note"), strings.Index(content, "newest low note"))
+	})
+
+	t.Run("equal scores keep the newest lessons", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".")
+		base := "# Lessons Learned\n\n" +
+			"- [2026-12-15 10:00:00] [05-reflection] one\n" +
+			"- [2026-12-15 10:01:00] [05-reflection] two\n" +
+			"- [2026-12-15 10:02:00] [05-reflection] three\n"
+		te.write("graphify-out/memory/LESSONS.md", base)
+		_, _, err := te.app.appendLessonMax(te.root, "four", "05-reflection", 5)
+		require.NoError(t, err)
+		content := te.read("graphify-out/memory/LESSONS.md")
+		assert.NotContains(t, content, "] one\n")
+		assert.Contains(t, content, "] two\n")
+		assert.Contains(t, content, "] three\n")
+		assert.Contains(t, content, "] four\n")
+	})
+}
+
+func TestAppendAutoLessonTextDedupUnderLock(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".")
+	te.write("graphify-out/memory/LESSONS.md", "# Lessons Learned\n\n- [2026-12-15 10:00:00] [05-reflection] same lesson\n")
+	_, saved, err := te.app.appendAutoLessonMax(te.root, "same lesson", "01-problem", 100)
+	require.NoError(t, err)
+	assert.False(t, saved)
+	assert.Equal(t, 1, strings.Count(te.read("graphify-out/memory/LESSONS.md"), "same lesson"))
+}
+
+type failingLessonWriteFS struct{ aferoFS }
+
+func (failingLessonWriteFS) WriteFile(string, []byte, os.FileMode) error {
+	return errors.New("write failed")
+}
+
+func TestFailedLessonWriteReleasesLock(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".")
+	te.app.fs = failingLessonWriteFS{te.app.fs.(aferoFS)}
+	_, _, err := te.app.appendLessonMax(te.root, "this write fails", "04-testing", 100)
+	require.Error(t, err)
+	assert.False(t, te.exists("graphify-out/memory/LESSONS.lock"))
+}
+
+func TestConcurrentLessonSavesSerialize(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".")
+	const writers = 8
+	var wg sync.WaitGroup
+	errs := make(chan error, writers)
+	for i := 0; i < writers; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			_, _, err := te.app.appendLessonMax(te.root, fmt.Sprintf("concurrent lesson %d", i), "05-reflection", 100)
+			if err != nil {
+				errs <- err
+			}
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		require.NoError(t, err)
+	}
+	content := te.read("graphify-out/memory/LESSONS.md")
+	for i := 0; i < writers; i++ {
+		assert.Contains(t, content, fmt.Sprintf("concurrent lesson %d", i))
+	}
+	assert.Equal(t, writers, strings.Count(content, "- ["))
+}
+
+func TestCmdGuideHonorsCleanupEnabled(t *testing.T) {
+	te := newTestEnv(t)
+	te.write("icm/auto.json", `{"cleanup":{"enabled":false}}`)
+	te.write("src/b.bak", "x")
+	require.Equal(t, 0, te.app.cmdGuide(te.root))
+	assert.Contains(t, te.stdout.String(), "Cleanup disabled")
+	assert.True(t, te.exists("src/b.bak"))
+}
+
 func TestCmdRecall(t *testing.T) {
 	t.Run("missing file", func(t *testing.T) {
 		te := newTestEnv(t)
@@ -267,4 +394,24 @@ func FuzzSaveLesson(f *testing.F) {
 			t.Fatalf("expected exactly 1 lesson line (no injection), got %d in %q", lessons, string(data))
 		}
 	})
+}
+
+func TestRememberHonorsMaxLines(t *testing.T) {
+	te := newTestEnv(t)
+	var b strings.Builder
+	b.WriteString("# Lessons Learned\n\n")
+	for i := 0; i < 20; i++ {
+		b.WriteString("- [2026-12-15 10:00:00] old-" + strconv.Itoa(i) + "\n")
+	}
+	te.write("graphify-out/memory/LESSONS.md", b.String())
+	te.write("icm/auto.json", `{"memory":{"max_lines":5}}`)
+
+	require.Equal(t, 0, te.app.cmdRemember(te.root, []string{"remembered with config cap", "04-testing"}))
+	lines := strings.Split(strings.TrimSuffix(te.read("graphify-out/memory/LESSONS.md"), "\n"), "\n")
+	require.Len(t, lines, 5)
+	assert.Equal(t, "# Lessons Learned", lines[0])
+	assert.Equal(t, "", lines[1])
+	assert.Contains(t, lines[4], "remembered with config cap")
+	assert.Contains(t, te.read("graphify-out/memory/LESSONS.md"), "old-19")
+	assert.NotContains(t, te.read("graphify-out/memory/LESSONS.md"), "old-0\n")
 }

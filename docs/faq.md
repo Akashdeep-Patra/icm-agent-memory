@@ -35,7 +35,7 @@ Exit code `4` means the command ran correctly but found no match. Try a shorter 
 
 ### How many lessons are kept?
 
-The file is capped at 100 lines: two header lines plus the latest 98 entries. Older entries drop as new ones are added.
+`memory.max_lines` in `icm/auto.json` sets the total line cap, including the two header lines. The default is 100 lines. Values `1` and `2` become `3`; values above `100` and values `0` or less become `100`. Both `icm remember` and `icm auto run` use this cap. When trimmed, the file keeps the first two lines and selects `max_lines - 2` lesson lines. A deterministic local rule score picks them: `[pinned]` adds 1000, and important phrases such as `must`, `never`, `security`, `migration`, and `rollback` add 10 each. Equal scores keep newer lessons. Use `icm remember --pin` to mark an important lesson. Selected lessons stay in their original order. Other lines, including the `icm init` placeholder, drop on the first trim.
 
 ### Can I edit `LESSONS.md` by hand?
 
@@ -43,11 +43,11 @@ Yes. It is plain Markdown. Delete, edit, or reorder lines; keep the header lines
 
 ### What happens if I save the same lesson twice?
 
-An exact duplicate line with the same timestamp is skipped. A lesson saved at a different second gets a new timestamp and is added. Automatic mode skips duplicates even with different timestamps.
+Manual `icm remember` skips only an identical formatted line (same timestamp, stage, and text). The same lesson saved at a different second gets a new timestamp and is added. Automatic mode compares lesson text only and skips existing text even with a different timestamp or stage; duplicate text within one commit message is ignored silently.
 
 ### Can two agents save lessons at the same time?
 
-The file is plain text without locking. Two simultaneous writes could race and lose one update. Saves are rare and quick; save at the end of a task or merge afterward if you need strict control.
+Automatic runs take `graphify-out/auto.lock`, so two automatic runs cannot overlap. Every lesson writer (`icm remember`, `icm guide`, and `icm auto run`) also takes `graphify-out/memory/LESSONS.lock` around the read, trim, and write. Manual saves wait briefly for that lock, so concurrent saves serialize instead of overwriting each other. `icm init` also takes the lock when it creates the placeholder file. A lock whose owner is dead or older than 10 minutes is reclaimed automatically.
 
 ### Does `icm init` overwrite my files?
 
@@ -55,11 +55,11 @@ No. It only creates missing files. Existing rule files, stage files, `auto.json`
 
 ### What does `icm clean` delete?
 
-Only `__pycache__/`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, and empty directories inside the repo. It skips `.git` and refuses `/`, the Windows root, and your home directory.
+It deletes only what `cleanup.patterns` in `icm/auto.json` selects inside the repo, plus empty directories when `remove_empty_dirs` is true. If config is missing, or `patterns` is absent or empty (`[]`), the defaults are `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, and `.DS_Store`. When `cleanup.enabled` is false, `icm clean` prints `cleanup: disabled (cleanup.enabled=false)` and removes nothing. It skips `.git`, protects memory/audit/lock paths, skips tracked files when `git` works (a failure inside a repo exits `1`), and refuses `/`, the Windows root, and your home directory.
 
 ### Why did my empty folder disappear?
 
-`clean` removes empty directories. Add a `.gitkeep` or any file to keep a folder.
+`clean` removes empty directories when `cleanup.remove_empty_dirs` is true (the default). Add a `.gitkeep` or any file to keep a folder, or set `remove_empty_dirs` to `false`.
 
 ### Does it work on Windows?
 
@@ -87,7 +87,7 @@ Yes. `AGENTS.md` is the portable rule file. Add it to your agent's instructions 
 export ICM_SKIP_GRAPH=1
 ```
 
-This skips the refresh after `icm remember`. Explicit `icm graph` commands still work.
+This skips the automatic `graph.json` refresh in `icm remember`, `icm guide`, and `icm auto run`. Explicit `icm graph` commands still work.
 
 ### Is there a hosted or cloud memory?
 

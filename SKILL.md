@@ -11,7 +11,7 @@ Agent skill for plain-file memory, stage context, built-in knowledge graph, and 
 - Builds a local knowledge graph from code, docs, notes, and lessons with `icm graph update`
 - Explores the graph with query, path, explain, affected, god-nodes, and interactive HTML visualization
 - Exports the graph to HTML, SVG, GraphML, Cypher, wiki, and Obsidian formats
-- Removes stale artifacts (`__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, empty directories) safely
+- Removes artifacts selected by `cleanup.patterns` in `icm/auto.json` (defaults: `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`), plus empty directories, safely
 - Provides a `/icm-guide` slash command in harnesses that support skills
 
 ## Compatible agents
@@ -37,7 +37,7 @@ icm detect                                      # print detected harness
 icm connect [harness]                           # connect to claude, cursor, codex, gemini, agents, or auto
 icm recall                                      # load earlier lessons
 icm guide                                       # full ICM workflow
-icm remember "lesson text" 05-reflection        # save a lesson
+icm remember "lesson text" 05-reflection        # save a lesson (add --pin for high retention)
 icm clean                                       # stale artifact cleanup
 icm status                                      # show setup state
 icm doctor                                      # check guardrails
@@ -91,15 +91,18 @@ Behavior:
 
 - Empty text is rejected.
 - Newlines in text or stage are replaced with spaces.
-- Exact duplicate entries are skipped.
-- The file keeps its two header lines and is capped at 100 lines.
+- Manual `icm remember` skips only an identical formatted line (same timestamp, stage, and text). Automatic capture skips any existing lesson text regardless of timestamp or stage.
+- The file keeps its two header lines and is capped by `memory.max_lines` in `icm/auto.json` (default 100 total lines). When trimming, it keeps the highest local rule scores first: `[pinned]` adds 1000, each distinct important phrase adds 10, and equal scores keep newer lessons. Selected lessons stay in order.
+- `icm remember --pin` adds `[pinned]` to a lesson.
+- Manual saves, the guide, automatic runs, and `icm init` placeholder creation serialize lesson writes with `graphify-out/memory/LESSONS.lock`.
+- Automatic capture saves only commit-message lines matching `memory.patterns`; it does not use a semantic model or rewrite stage docs.
 - The first save creates the file if missing.
 - Later sessions recall lessons from this file automatically.
 
 **Trigger points:**
 
-- **Guided workflow**: `icm guide` saves lessons and runs cleanup
-- **Manual save**: `icm remember "lesson text" [stage]`
+- **Guided workflow**: `icm guide` saves lessons and runs cleanup unless `cleanup.enabled` is false
+- **Manual save**: `icm remember [--pin] "lesson text" [stage]`
 
 ## Built-in graph engine
 
@@ -109,29 +112,30 @@ Behavior:
 - `graphify-out/GRAPH_REPORT.md` - god nodes, communities, relation counts, and rationale notes
 - `graphify-out/graph.html` - self-contained interactive visualization
 
-Set `ICM_SKIP_GRAPH=1` to skip the automatic graph refresh after `icm remember`.
+Set `ICM_SKIP_GRAPH=1` to skip the automatic `graph.json` refresh after `icm remember`, `icm guide`, or `icm auto run`. The refresh writes only `graph.json`, not the report or HTML.
 
 Graph commands cover extraction, querying, clustering, impacts, exports, work memory, merging, and multiple-repository graphs. See `icm graph help` for the complete list.
 
 ## Cleanup
 
-Removes stale artifacts during normal workflow:
+Removes artifacts during normal workflow:
 
 **Triggers:**
 
 - After `icm guide`
 - Optional git `post-commit` hook via `icm hook install`
-- Manual `icm clean` or `make clean`
+- Manual `icm clean`
 
-**Removes:**
+**Selects from config:**
 
-- `__pycache__/` directories
-- `*.pyc`, `*.pyo` files
-- `*.bak` files
-- `.DS_Store`
-- Empty directories
+- `cleanup.patterns` in `icm/auto.json` for both `icm clean` and `icm auto run`
+- `cleanup.enabled: false` skips `icm clean`, the guide's cleanup step, and automatic cleanup
+- Defaults when config is missing or `patterns` is empty: `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`
+- Patterns match file or directory names; a matching directory is removed with its contents
+- Empty directories are removed when `remove_empty_dirs` is true (default), independently of patterns
+- `min_age_minutes`, `exclude`, and tracked-file protection also apply
 
-Never removes `.git` or tracked source files.
+Never removes `.git` or protected memory, audit, and lock paths. It skips tracked files when `git ls-files` works; inside a git repository, a failure to read the tracked-file list is reported and the command exits `1`.
 
 ## License
 

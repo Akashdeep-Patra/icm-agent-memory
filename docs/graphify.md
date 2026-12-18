@@ -34,7 +34,7 @@ The dashboard has search, community and kind filters, a node inspector, zoom and
 ## Build and refresh
 
 ```bash
-icm graph update [path] [--no-cluster] [--no-viz] [--force] [--out DIR]
+icm graph update [path] [--no-cluster] [--no-viz] [--out DIR]
 icm graph extract [path] [--code-only] [--deep] [--out DIR]
 icm graph watch [path] [--interval 2s] [--once]
 icm graph serve [path] [--port 8765] [--interval 2s] [--watch=false]
@@ -42,20 +42,21 @@ icm graph cluster-only [path] [--no-label] [--no-viz] [--graph PATH]
 icm graph label [path] [--graph PATH]
 ```
 
-- `update` scans, extracts, clusters, and writes all default outputs. `--no-cluster` skips communities, `--no-viz` skips `graph.html`, `--force` bypasses the change check, and `--out DIR` changes the output folder.
-- `extract` focuses on extraction. `--code-only` skips docs and notes; `--deep` includes larger files and more relation detail.
+- `update` scans, extracts, clusters, and writes all default outputs. `--no-cluster` skips communities, `--no-viz` skips `graph.html`, and `--out DIR` changes the output folder. Every update scans and writes outputs; unknown flags exit `2`.
+- `extract` focuses on extraction. `--code-only` skips all non-code files, including documentation and notes stored outside code. `--deep` raises the file size limit from 2 MiB to 16 MiB and the generic call limit from 250 to 1000 per file.
 - `watch` rebuilds on file changes; `--once` runs one update for CI or scripts.
 - `serve` starts the live dashboard and rebuilds on changes. It binds to localhost only.
 - `cluster-only` recomputes communities from an existing `graph.json`; `label` assigns readable community labels.
 
-`icm remember` refreshes `graphify-out/graph.json` after saving a lesson. This is best-effort and never blocks saving. Set `ICM_SKIP_GRAPH=1` to disable it.
+`icm remember` refreshes only `graphify-out/graph.json` after saving a lesson. This is best-effort and never blocks saving. `icm auto run` also refreshes only `graph.json`, once after new lessons are saved when `refresh_graph` is true; it records a refresh failure as an error and exits `1`. Set `ICM_SKIP_GRAPH=1` to disable automatic refreshes. Run `icm graph update .` for clustering, the report, and HTML.
 
 ## What gets extracted
 
 - **Go source**: packages, functions, methods, types, structs, interfaces, constants, imports, calls, and containment through the Go parser and AST.
 - **Other languages**: symbols and relations from JavaScript, TypeScript, JSX/TSX, Java, C/C++, C#, Rust, Ruby, PHP, Swift, Kotlin, Scala, shell, SQL, and similar files through deterministic line and pattern extraction.
-- **Markdown and docs**: headings, document links, rationale notes (`WHY:`, `NOTE:`, `HACK:`, `TODO:`), and section structure. `docs/` links become doc-to-doc and doc-to-file edges.
-- **Lessons**: saved lessons in `graphify-out/memory/LESSONS.md` become memory nodes.
+- **Notes**: comments in Go code, lines in other source files, and non-fenced Markdown lines become `note` nodes only when they match `NOTE:` or `WHY:` (case-insensitive, optional spaces before `:`), or `ADR` / `RFC` followed by a number with an optional space or hyphen (`ADR-12`, `RFC 123`, `RFC45`). `HACK:` and `TODO:` do not match. Notes are not scored or ranked by importance. Each note node ID is `note:<file>:<line>`, duplicate IDs are dropped, and a `rationale` edge links it to the enclosing or nearest preceding extracted symbol/heading, or to the file node. `GRAPH_REPORT.md` lists up to 50 note nodes; `graph.json` keeps all of them.
+- **Markdown and docs**: headings, relative document links, and section structure. Existing linked files become `references` edges.
+- **Lessons**: saved lessons in `graphify-out/memory/LESSONS.md` become memory nodes with `contains` edges and, when the stage matches an existing `icm/<stage>/CONTEXT.md`, a `references` edge.
 - **Structure**: directory and file containment, imports, references, calls, and documentation links.
 
 Extraction is deterministic and local. It does not call a model or upload code.
@@ -121,8 +122,9 @@ icm graph merge-graphs graphify-out/graph.json --out graphify-out/merged.json
 icm graph global --out graphify-out/global.json
 ```
 
-- `save-result` appends work results to `graphify-out/memory/RESULTS.md`.
-- `reflect` appends reflections to `graphify-out/memory/REFLECTIONS.md`.
+- `save-result` appends timestamped lines to `graphify-out/memory/RESULTS.md`.
+- `reflect` appends timestamped lines to `graphify-out/memory/REFLECTIONS.md`.
+- These two files have no duplicate check, line cap, or importance score. They are not loaded into `graph.json`; edit them by hand to prune or change entries.
 - `merge-graphs` combines graph files; `global` builds or merges a graph across repositories.
 
 ## Utilities
@@ -148,4 +150,4 @@ icm graph hook install|uninstall
 | `graphify-out/graph.html` | Interactive visualization |
 | `graphify-out/` exports | Optional SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON |
 
-All outputs can be regenerated. Only `graph.json` and `LESSONS.md` are needed by the core memory workflow.
+Graph outputs (`graph.json`, `GRAPH_REPORT.md`, `graph.html`, and exports) can be regenerated. `RESULTS.md` and `REFLECTIONS.md` are append-only note files and are not rebuilt by graph commands. Only `graph.json` and `LESSONS.md` are needed by the core memory workflow.

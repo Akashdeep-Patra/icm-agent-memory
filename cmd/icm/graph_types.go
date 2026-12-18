@@ -71,7 +71,6 @@ type graphOptions struct {
 	NoCluster  bool
 	NoViz      bool
 	NoLabel    bool
-	Force      bool
 	Deep       bool
 	CodeOnly   bool
 	OutDir     string

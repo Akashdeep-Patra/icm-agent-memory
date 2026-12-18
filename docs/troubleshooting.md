@@ -111,12 +111,15 @@ The command ran but found no match:
 
 ## Automatic graph refresh does not run
 
-`icm remember` refreshes only `graphify-out/graph.json`, and only when `ICM_SKIP_GRAPH` is not `1`. Run `icm graph update .` directly to also get clustering, the report, and HTML. Refresh failures never block lesson saving.
+`icm remember` and `icm guide` refresh only `graphify-out/graph.json`, and only when `ICM_SKIP_GRAPH` is not `1`. `icm auto run` refreshes `graph.json` once after new lessons are saved when `memory.refresh_graph` is true and `ICM_SKIP_GRAPH` is not `1`. Run `icm graph update .` directly to also get clustering, the report, and HTML.
+
+Manual saves treat refresh failure as best-effort and still succeed. `icm auto run` records a refresh error in the result and audit entry and exits `1`; the lessons are already saved.
 
 ## Graph visualization looks empty or incomplete
 
 - Confirm `graphify-out/graph.json` has nodes: `icm graph status`.
-- Rebuild with `icm graph update . --force`.
+- Rebuild with `icm graph update .` (every update scans and writes).
+- Large files over 2 MiB are skipped by default; use `icm graph update . --deep` to include files up to 16 MiB and extract more generic calls.
 - Open `graphify-out/graph.html` directly; it embeds its own styles and scripts.
 - For live updates, run `icm graph serve .` and open `http://127.0.0.1:8765`. Check the port or pass `--port`.
 - For code only, use `icm graph extract . --code-only`.
@@ -130,7 +133,7 @@ Use `--out DIR` with `graph update`, `graph extract`, or `graph export`. Print c
 - Check the path: `<repo>/graphify-out/memory/LESSONS.md`.
 - Run commands inside the repo or a subfolder.
 - `session` shows only the last 30 lines. Use `icm recall` for the full file.
-- The file is capped at 100 lines; very old lessons drop.
+- The file is capped by `memory.max_lines` in `icm/auto.json` (default 100 lines total, including two header lines). Trimming keeps higher-score lessons first and breaks ties toward newer lessons. Pin critical lessons with `icm remember --pin`.
 - If you saved from a subfolder before `icm init`, files may be in that subfolder. Move them to the repo root and run `icm init`.
 
 ## Permission denied errors

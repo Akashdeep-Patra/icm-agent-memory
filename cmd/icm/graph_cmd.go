@@ -74,7 +74,7 @@ func (a *app) graphUsage() {
 Usage: icm graph <command> [args]
 
 Build and explore:
-  update [path] [--no-cluster] [--no-viz] [--force] [--out DIR]
+  update [path] [--no-cluster] [--no-viz] [--out DIR]
                               Scan code, docs, notes, and lessons; write graph.json, GRAPH_REPORT.md, graph.html
   extract [path] [--code-only] [--deep] [--out DIR]
                               Extract a graph locally (alias of update with code-only/deep options)
@@ -178,13 +178,12 @@ func (a *app) cmdGraph(root string, args []string) int {
 func (a *app) cmdGraphUpdate(root, sub string, args []string) int {
 	noCluster := false
 	noViz := false
-	force := false
 	codeOnly := sub == "extract"
 	deep := false
 	outDir := ""
 	pos, err := parseGraphFlags(args,
 		map[string]*string{"out": &outDir},
-		map[string]*bool{"no-cluster": &noCluster, "no-viz": &noViz, "force": &force, "code-only": &codeOnly, "deep": &deep},
+		map[string]*bool{"no-cluster": &noCluster, "no-viz": &noViz, "code-only": &codeOnly, "deep": &deep},
 		nil,
 	)
 	if err != nil {
@@ -193,13 +192,13 @@ func (a *app) cmdGraphUpdate(root, sub string, args []string) int {
 	}
 	target := ""
 	if len(pos) > 1 {
-		fmt.Fprintf(a.stderr, "usage: icm graph %s [path] [--no-cluster] [--no-viz] [--force] [--out DIR]\n", sub)
+		fmt.Fprintf(a.stderr, "usage: icm graph %s [path] [--no-cluster] [--no-viz] [--code-only] [--deep] [--out DIR]\n", sub)
 		return 2
 	}
 	if len(pos) == 1 {
 		target = pos[0]
 	}
-	opt := graphOptions{NoCluster: noCluster, NoViz: noViz, Force: force, CodeOnly: codeOnly, Deep: deep, OutDir: outDir}
+	opt := graphOptions{NoCluster: noCluster, NoViz: noViz, CodeOnly: codeOnly, Deep: deep, OutDir: outDir}
 	g, paths, err := a.runGraphUpdate(root, target, opt)
 	if err != nil {
 		fmt.Fprintln(a.stderr, "error:", err)
@@ -435,7 +434,7 @@ func (a *app) graphSnapshot(root string) map[string]string {
 			return nil
 		}
 		if d.IsDir() {
-			if p != root && graphSkipDirs[d.Name()] {
+			if p != root && shouldSkipGraphDir(d.Name()) {
 				return filepath.SkipDir
 			}
 			return nil

@@ -4,8 +4,22 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
+)
+
+const (
+	pinnedLessonMarker       = "[pinned]"
+	lessonsLockRelPath       = "graphify-out/memory/LESSONS.lock"
+	lessonPinnedScore        = 1000
+	lessonImportantTermScore = 10
+)
+
+var (
+	reLessonPinned    = regexp.MustCompile(`(?i)\[pinned\]`)
+	reLessonImportant = regexp.MustCompile(`(?i)\b(?:must|never|always|required|security|privacy|secret|password|token|breaking|migration|rollback|backup|production|crash|race|deadlock|corruption|constraint|decision|trade-?off|because|instead|data loss|do not|don't|root cause)\b`)
 )
 
 func lessonsPath(root string) string {
@@ -47,10 +61,96 @@ func parseLessonLine(line string) (text, stage string, ok bool) {
 	return rest, stage, true
 }
 
+func pinLessonText(text string) string {
+	if reLessonPinned.MatchString(text) {
+		return text
+	}
+	return pinnedLessonMarker + " " + strings.TrimSpace(text)
+}
+
+// lessonImportance is a deterministic, local score. Explicit pinning always
+// wins; otherwise each distinct important phrase adds a small amount. There is
+// no hidden model or semantic ranking.
+func lessonImportance(line string) int {
+	score := 0
+	if reLessonPinned.MatchString(line) {
+		score += lessonPinnedScore
+	}
+	seen := map[string]bool{}
+	for _, match := range reLessonImportant.FindAllString(strings.ToLower(line), -1) {
+		if seen[match] {
+			continue
+		}
+		seen[match] = true
+		score += lessonImportantTermScore
+	}
+	return score
+}
+
+// trimLessonContent keeps the first two header lines and up to maxLines-2
+// lesson lines. When the cap is exceeded, higher-importance lessons stay.
+// Equal scores keep newer lessons. Selected lessons keep their original order.
+func trimLessonContent(content string, maxLines int) string {
+	body := strings.TrimSuffix(content, "\n")
+	if body == "" {
+		return content
+	}
+	lines := strings.Split(body, "\n")
+	if len(lines) <= maxLines {
+		return content
+	}
+	type lessonLine struct {
+		line  string
+		score int
+		order int
+	}
+	header := append([]string{}, lines[:2]...)
+	entries := make([]lessonLine, 0, len(lines)-2)
+	for i := 2; i < len(lines); i++ {
+		if !strings.HasPrefix(lines[i], "- ") {
+			continue
+		}
+		entries = append(entries, lessonLine{
+			line:  lines[i],
+			score: lessonImportance(lines[i]),
+			order: i,
+		})
+	}
+	capacity := maxLines - 2
+	if len(entries) > capacity {
+		sort.SliceStable(entries, func(i, j int) bool {
+			if entries[i].score != entries[j].score {
+				return entries[i].score > entries[j].score
+			}
+			return entries[i].order > entries[j].order
+		})
+		entries = entries[:capacity]
+	}
+	sort.Slice(entries, func(i, j int) bool { return entries[i].order < entries[j].order })
+	out := make([]string, 0, len(header)+len(entries))
+	out = append(out, header...)
+	for _, entry := range entries {
+		out = append(out, entry.line)
+	}
+	return strings.Join(out, "\n") + "\n"
+}
+
 // appendLessonMax appends a lesson to graphify-out/memory/LESSONS.md and
-// caps the file. It keeps the header, avoids exact duplicates, and returns
-// whether a new entry was written. It does not refresh the graph.
+// caps the file. It serializes writers with a lock, keeps the header, avoids
+// exact duplicates, and returns whether a new entry was written. It does not
+// refresh the graph.
 func (a *app) appendLessonMax(root, text, stage string, maxLines int) (string, bool, error) {
+	return a.appendLesson(root, text, stage, maxLines, false)
+}
+
+// appendAutoLessonMax is the automatic-capture variant. It compares lesson
+// text only, under the lesson lock, so a concurrent manual write cannot slip in
+// a duplicate between the caller's snapshot and the append.
+func (a *app) appendAutoLessonMax(root, text, stage string, maxLines int) (string, bool, error) {
+	return a.appendLesson(root, text, stage, maxLines, true)
+}
+
+func (a *app) appendLesson(root, text, stage string, maxLines int, textDedup bool) (string, bool, error) {
 	text = sanitizeLessonField(text)
 	if text == "" {
 		return "", false, fmt.Errorf("lesson text is required")
@@ -62,6 +162,12 @@ func (a *app) appendLessonMax(root, text, stage string, maxLines int) (string, b
 	if maxLines < 3 {
 		maxLines = 3
 	}
+
+	lock, err := a.acquireLessonLock(root)
+	if err != nil {
+		return "", false, err
+	}
+	defer a.releaseAutoLock(lock)
 
 	p := lessonsPath(root)
 	content := "# Lessons Learned\n\n"
@@ -79,6 +185,12 @@ func (a *app) appendLessonMax(root, text, stage string, maxLines int) (string, b
 			duplicate = true
 			break
 		}
+		if textDedup {
+			if existingText, _, ok := parseLessonLine(line); ok && existingText == text {
+				duplicate = true
+				break
+			}
+		}
 	}
 	if !duplicate {
 		if len(content) > 0 && !strings.HasSuffix(content, "\n") {
@@ -86,16 +198,7 @@ func (a *app) appendLessonMax(root, text, stage string, maxLines int) (string, b
 		}
 		content += entry + "\n"
 	}
-
-	// Cap lines, keeping the two header lines.
-	body := strings.TrimSuffix(content, "\n")
-	if body != "" {
-		lines := strings.Split(body, "\n")
-		if len(lines) > maxLines {
-			lines = append(append([]string{}, lines[:2]...), lines[len(lines)-(maxLines-2):]...)
-			content = strings.Join(lines, "\n") + "\n"
-		}
-	}
+	content = trimLessonContent(content, maxLines)
 
 	if err := a.writeFileAtomic(p, []byte(content), 0o644); err != nil {
 		return "", false, err
@@ -104,10 +207,25 @@ func (a *app) appendLessonMax(root, text, stage string, maxLines int) (string, b
 }
 
 // saveLesson appends a lesson to graphify-out/memory/LESSONS.md.
-// It keeps the header, avoids exact duplicates, keeps the last 100 lines,
-// and refreshes the graph best-effort.
+// It keeps the header, avoids exact duplicates, honors memory.max_lines from
+// icm/auto.json, and refreshes the graph best-effort.
+// ensureLessonsFile creates the initial placeholder under the lesson lock so
+// init cannot race with a save on a fresh repository.
+func (a *app) ensureLessonsFile(root string) (bool, error) {
+	lock, err := a.acquireLessonLock(root)
+	if err != nil {
+		return false, err
+	}
+	defer a.releaseAutoLock(lock)
+	return a.writeIfMissing(lessonsPath(root), []byte("# Lessons Learned\n\nAuto-created by icm init. Agent saves lessons here automatically.\n"), 0o644)
+}
+
 func (a *app) saveLesson(root, text, stage string) (string, error) {
-	p, _, err := a.appendLessonMax(root, text, stage, 100)
+	cfg, err := a.loadAutoConfig(root)
+	if err != nil {
+		return "", err
+	}
+	p, _, err := a.appendLessonMax(root, text, stage, cfg.Memory.MaxLines)
 	if err != nil {
 		return "", err
 	}
@@ -116,16 +234,29 @@ func (a *app) saveLesson(root, text, stage string) (string, error) {
 }
 
 func (a *app) cmdRemember(root string, args []string) int {
-	if len(args) < 1 || strings.TrimSpace(args[0]) == "" {
+	pin := false
+	pos := make([]string, 0, len(args))
+	for _, arg := range args {
+		if arg == "--pin" {
+			pin = true
+			continue
+		}
+		pos = append(pos, arg)
+	}
+	if len(pos) < 1 || strings.TrimSpace(pos[0]) == "" {
 		fmt.Fprintln(a.stderr, "error: lesson text is required")
-		fmt.Fprintln(a.stderr, "usage: icm remember \"lesson text\" [stage]")
+		fmt.Fprintln(a.stderr, "usage: icm remember [--pin] \"lesson text\" [stage]")
 		return 2
 	}
+	text := pos[0]
 	stage := ""
-	if len(args) > 1 {
-		stage = args[1]
+	if len(pos) > 1 {
+		stage = pos[1]
 	}
-	p, err := a.saveLesson(root, args[0], stage)
+	if pin {
+		text = pinLessonText(text)
+	}
+	p, err := a.saveLesson(root, text, stage)
 	if err != nil {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
@@ -166,18 +297,34 @@ func (a *app) cmdGuide(root string) int {
 		return 1
 	}
 	fmt.Fprintln(a.stdout)
-	fmt.Fprintln(a.stdout, "[4] Auto-cleaning stale artifacts...")
-	removed, err := a.cleanRoot(root)
+	cfg, err := a.loadAutoConfig(root)
 	if err != nil {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}
-	if len(removed) == 0 {
-		fmt.Fprintln(a.stdout, "Auto-cleanup: no stale artifacts found")
+	if !cfg.Cleanup.Enabled {
+		fmt.Fprintln(a.stdout, "[4] Cleanup disabled (cleanup.enabled=false)")
 	} else {
-		fmt.Fprintf(a.stdout, "Auto-cleanup removed %d stale artifact(s):\n", len(removed))
-		for _, r := range removed {
-			fmt.Fprintf(a.stdout, "  - %s\n", r)
+		fmt.Fprintln(a.stdout, "[4] Auto-cleaning stale artifacts...")
+		opts := a.cleanupOptionsFromConfig(root, cfg, false)
+		removed, cleanupErrs, err := a.cleanRootWithOptions(root, opts)
+		if err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
+			return 1
+		}
+		if len(removed) == 0 {
+			fmt.Fprintln(a.stdout, "Auto-cleanup: no stale artifacts found")
+		} else {
+			fmt.Fprintf(a.stdout, "Auto-cleanup removed %d stale artifact(s):\n", len(removed))
+			for _, r := range removed {
+				fmt.Fprintf(a.stdout, "  - %s\n", r)
+			}
+		}
+		for _, e := range cleanupErrs {
+			fmt.Fprintln(a.stderr, "error:", e)
+		}
+		if len(cleanupErrs) > 0 {
+			return 1
 		}
 	}
 	fmt.Fprintln(a.stdout)

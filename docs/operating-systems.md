@@ -68,7 +68,7 @@ Notes:
 - `icm` finds the project root by walking up to the folder that holds `icm\`.
 - The home directory comes from `USERPROFILE`. `clean` refuses the Windows volume root and your home directory.
 - `hook install` works in Git repositories. Git for Windows runs hooks with its bundled shell; make sure `icm` is on PATH for that shell.
-- `.DS_Store` cleanup runs on every OS and is harmless on Windows.
+- `.DS_Store` is in the default cleanup patterns on every OS and is harmless on Windows. Configure `cleanup.patterns` to change the selected artifacts.
 - The graph engine uses only the Go standard library and works from PowerShell, Command Prompt, and CI.
 
 ## WSL

@@ -34,7 +34,7 @@ func effectiveVersion() string {
 }
 
 func (a *app) usage() {
-	fmt.Fprint(a.stdout, `icm - self-contained agent memory (ICM folders + lessons + cleanup)
+	fmt.Fprintf(a.stdout, `icm - self-contained agent memory (ICM folders + lessons + cleanup)
 
 Usage: icm <command> [args]
 
@@ -42,9 +42,10 @@ Commands:
   init [--harness auto|claude|cursor|codex|gemini|agents]
                               Set up ICM folders, rule files, and lessons file in this repo
   guide                       Run the ICM workflow (read folders, save lessons, clean)
-  remember "<text>" [stage]   Save a lesson to graphify-out/memory/LESSONS.md
+  remember [--pin] "<text>" [stage]
+                              Save a lesson to graphify-out/memory/LESSONS.md
   recall                      Show saved lessons
-  clean                       Remove stale artifacts (__pycache__, *.pyc, *.pyo, *.bak, .DS_Store, empty dirs)
+  clean                       Remove artifacts selected by cleanup.patterns (defaults: %s; empty dirs); honors cleanup.enabled
   status                      Show project, harness, built-in graph, and lesson state
   doctor                      Check guardrails and prerequisites
   detect                      Print the detected agent harness (claude, cursor, codex, gemini, unknown)
@@ -58,7 +59,7 @@ Commands:
   help                        Show this help
 
 Run 'icm graph help' for graph commands and visualization exports.
-`)
+`, strings.Join(defaultCleanupPatterns, ", "))
 }
 
 func main() {

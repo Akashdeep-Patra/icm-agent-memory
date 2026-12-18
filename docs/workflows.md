@@ -150,6 +150,6 @@ icm graph reflect "Watch mode needs ignore rules for generated files"
 - Write lessons that are short, specific, and reusable.
 - Save causes and decisions, not raw logs.
 - Never store secrets, tokens, or private customer data.
-- Remember the 100-line window: older lessons drop as new ones are added.
+- Remember the `memory.max_lines` window (default 100 lines total, including two headers). Trimming keeps the highest local rule scores, breaks ties toward newer lessons, and protects `[pinned]` lessons; use `icm remember --pin` for critical lessons. Only explicit rules or `icm remember` save a lesson; there is no semantic model.
 - Keep `icm/*/CONTEXT.md` current when project facts change.
 - Run `icm recall` before starting in an old repo.

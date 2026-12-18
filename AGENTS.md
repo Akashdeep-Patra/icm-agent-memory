@@ -34,8 +34,8 @@ icm hook install                                    # optional git post-commit c
 
 1. **Plain files are the source of truth.** Lessons live in `graphify-out/memory/LESSONS.md`. Stage context lives in `icm/*/CONTEXT.md`. The graph lives in `graphify-out/graph.json`. Do not add a database or MCP server.
 2. **Recall first.** Run `icm session` or `icm recall` before starting work.
-3. **Save after each stage.** Run `icm remember "text" <stage>` after finishing an ICM stage.
-4. **Cleanup is limited.** `clean` removes only `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, and empty directories inside this repo. It never touches `.git`. It refuses `/`, the Windows root, and the home directory.
+3. **Save after each stage.** Run `icm remember "text" <stage>` after finishing an ICM stage, or `icm remember --pin "text" <stage>` for critical lessons. Automatic capture saves only commit-message lines matching `memory.patterns` in `icm/auto.json`. Trimming beyond `memory.max_lines` uses a local rule score: `[pinned]` wins, important phrases add points, and equal scores keep newer lessons. Lesson writers serialize through `graphify-out/memory/LESSONS.lock`.
+4. **Cleanup is limited.** `clean`, `guide`, and `auto run` remove only paths selected by `cleanup.patterns` in `icm/auto.json` (defaults: `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`), plus empty directories when `remove_empty_dirs` is true. `cleanup.enabled: false` skips cleanup in all three. They never touch `.git`. They refuse `/`, the Windows root, and the home directory.
 5. **Do not delete source-of-truth files.** Never delete `icm/`, `graphify-out/memory/LESSONS.md`, `graphify-out/graph.json`, `SKILL.md`, or any tracked file.
 6. **Project files only.** Do not edit shell profiles (`~/.bashrc`, `~/.zshrc`, PowerShell profiles) or global agent config. Only `connect claude` copies `SKILL.md` to `~/.claude/skills/icm-guide/` when requested.
 7. **Local-first.** Core commands need no network, API key, or external graph tool. `icm graph clone` uses git only when you run it explicitly. Do not install anything without user consent.

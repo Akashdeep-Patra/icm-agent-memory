@@ -51,14 +51,8 @@ icm: ## Show ICM folder structure and CONTEXT.md
 	@echo "CONTEXT.md files:"
 	@find icm -name "CONTEXT.md" -exec echo "--- {} ---" \; -exec cat {} \;
 
-clean: ## Auto-cleanup: remove stale artifacts, pycache, temp files
-	@echo "🧹 Cleaning stale artifacts..."
-	@rm -rf graphify-out/__pycache__
-	@find . -name "__pycache__" -type d -exec rm -rf {} + 2>/dev/null || true
-	@find . -name "*.pyc" -delete 2>/dev/null || true
-	@find . -name "*.pyo" -delete 2>/dev/null || true
-	@find . -name ".DS_Store" -delete 2>/dev/null || true
-	@echo "✅ Cleanup complete"
+clean: ## Auto-cleanup: remove artifacts selected by icm/auto.json
+	@go run ./cmd/icm clean
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'

@@ -1,17 +1,44 @@
 package main
 
 import (
+	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
+	"unicode/utf8"
 )
 
-const autoConfigRelPath = "icm/auto.json"
+const (
+	autoConfigRelPath       = "icm/auto.json"
+	autoLockRelPath         = "graphify-out/auto.lock"
+	autoLockMaxAge          = 10 * time.Minute
+	autoAuditMaxBytes       = 256 * 1024
+	autoAuditBackups        = 3
+	autoAuditDefault        = "graphify-out/auto/audit.log"
+	autoLockTokenBytes      = 8
+	autoAuditFieldMaxBytes  = 2048
+	lessonLockRetryAttempts = 100
+	lessonLockRetryWait     = 10 * time.Millisecond
+)
+
+var (
+	errLockBusy      = errors.New("another icm run is in progress")
+	createLockFileMu sync.Mutex
+)
+
+func (a *app) createExclusive(path string, data []byte, perm os.FileMode) error {
+	createLockFileMu.Lock()
+	defer createLockFileMu.Unlock()
+	return a.fs.CreateExclusive(path, data, perm)
+}
 
 type autoConfig struct {
 	Version  int               `json:"version"`
@@ -71,7 +98,7 @@ func defaultAutoConfig() autoConfig {
 		},
 		Cleanup: autoCleanupConfig{
 			Enabled:         true,
-			Patterns:        append([]string{}, stalePatterns...),
+			Patterns:        resolveCleanupPatterns(nil),
 			MinAgeMinutes:   0,
 			Exclude:         append([]string{}, defaultAutoExclude...),
 			RemoveEmptyDirs: true,
@@ -79,7 +106,7 @@ func defaultAutoConfig() autoConfig {
 		Hooks: autoHooksConfig{
 			PostCommit: true,
 		},
-		AuditLog: "graphify-out/auto/audit.log",
+		AuditLog: autoAuditDefault,
 	}
 }
 
@@ -119,12 +146,13 @@ func validateAutoConfig(cfg *autoConfig) error {
 	}
 	for _, pat := range cfg.Cleanup.Patterns {
 		if pat == "" || strings.ContainsAny(pat, `/\`) || strings.Contains(pat, "..") {
-			return fmt.Errorf("cleanup pattern must be a simple file name pattern: %q", pat)
+			return fmt.Errorf("cleanup pattern must be a simple file or directory name pattern: %q", pat)
 		}
 		if _, err := filepath.Match(pat, "x"); err != nil {
 			return fmt.Errorf("invalid cleanup pattern %q: %w", pat, err)
 		}
 	}
+	cfg.Cleanup.Patterns = resolveCleanupPatterns(cfg.Cleanup.Patterns)
 	for _, ex := range cfg.Cleanup.Exclude {
 		if err := validateRelativePath(ex, "cleanup exclude"); err != nil {
 			return err
@@ -218,12 +246,13 @@ type autoRunResult struct {
 }
 
 type autoAuditEntry struct {
-	Time    string        `json:"time"`
-	Trigger string        `json:"trigger"`
-	Saved   []string      `json:"saved"`
-	Removed []string      `json:"removed"`
-	Skipped []autoSkipped `json:"skipped,omitempty"`
-	Errors  []string      `json:"errors,omitempty"`
+	Time      string        `json:"time"`
+	Trigger   string        `json:"trigger"`
+	Saved     []string      `json:"saved"`
+	Removed   []string      `json:"removed"`
+	Skipped   []autoSkipped `json:"skipped,omitempty"`
+	Errors    []string      `json:"errors,omitempty"`
+	Truncated bool          `json:"truncated,omitempty"`
 }
 
 func autoUsage() string {
@@ -322,14 +351,13 @@ func (a *app) cmdAutoRun(root string, args []string) int {
 		return a.outputAutoRun(result, asJSON)
 	}
 
-	lockPath := ""
 	if !dryRun {
-		lockPath, err = a.acquireAutoLock(root)
-		if err != nil {
-			fmt.Fprintln(a.stderr, "error:", err)
+		lock, lockErr := a.acquireAutoLock(root)
+		if lockErr != nil {
+			fmt.Fprintln(a.stderr, "error:", lockErr)
 			return 1
 		}
-		defer a.fs.Remove(lockPath)
+		defer a.releaseAutoLock(lock)
 	}
 
 	if cfg.Memory.Enabled {
@@ -340,12 +368,13 @@ func (a *app) cmdAutoRun(root string, args []string) int {
 
 	if cfg.Cleanup.Enabled {
 		opts := a.cleanupOptionsFromConfig(root, cfg, dryRun)
-		removed, err := a.cleanRootWithOptions(root, opts)
+		removed, cleanupErrs, err := a.cleanRootWithOptions(root, opts)
 		if err != nil {
 			result.Errors = append(result.Errors, err.Error())
 		} else {
 			result.Removed = append(result.Removed, removed...)
 		}
+		result.Errors = append(result.Errors, cleanupErrs...)
 	}
 
 	if !dryRun && len(result.Saved) > 0 && cfg.Memory.RefreshGraph && a.getenv("ICM_SKIP_GRAPH") != "1" {
@@ -375,6 +404,9 @@ func (a *app) outputAutoRun(result autoRunResult, asJSON bool) int {
 			return 1
 		}
 		fmt.Fprintln(a.stdout, string(data))
+		for _, e := range result.Errors {
+			fmt.Fprintln(a.stderr, "error:", e)
+		}
 		return 0
 	}
 	if !result.Enabled {
@@ -434,12 +466,12 @@ func (a *app) autoMemory(root string, cfg autoConfig, trigger string, dryRun boo
 	}
 
 	existing := map[string]bool{}
-	content := ""
-	if data, err := a.fs.ReadFile(lessonsPath(root)); err == nil {
-		content = string(data)
-		for _, line := range strings.Split(content, "\n") {
-			if text, _, ok := parseLessonLine(line); ok {
-				existing[text] = true
+	if dryRun {
+		if data, err := a.fs.ReadFile(lessonsPath(root)); err == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				if text, _, ok := parseLessonLine(line); ok {
+					existing[text] = true
+				}
 			}
 		}
 	}
@@ -450,17 +482,19 @@ func (a *app) autoMemory(root string, cfg autoConfig, trigger string, dryRun boo
 		if text == "" {
 			continue
 		}
-		if existing[text] {
-			result.Skipped = append(result.Skipped, autoSkipped{Text: text, Reason: "duplicate"})
-			continue
-		}
 		stage := stageForLesson(cfg, text)
 		if dryRun {
+			if existing[text] {
+				result.Skipped = append(result.Skipped, autoSkipped{Text: text, Reason: "duplicate"})
+				continue
+			}
 			result.Saved = append(result.Saved, text)
 			existing[text] = true
 			continue
 		}
-		_, saved, err := a.appendLessonMax(root, text, stage, cfg.Memory.MaxLines)
+		// appendAutoLessonMax reads, deduplicates by text, trims, and writes
+		// while it holds the shared lesson lock.
+		_, saved, err := a.appendAutoLessonMax(root, text, stage, cfg.Memory.MaxLines)
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err
@@ -472,7 +506,6 @@ func (a *app) autoMemory(root string, cfg autoConfig, trigger string, dryRun boo
 			continue
 		}
 		result.Saved = append(result.Saved, text)
-		existing[text] = true
 	}
 	return firstErr
 }
@@ -546,16 +579,267 @@ func stageForLesson(cfg autoConfig, text string) string {
 	return cfg.Memory.DefaultStage
 }
 
-func (a *app) acquireAutoLock(root string) (string, error) {
-	lock := filepath.Join(root, "graphify-out", "auto.lock")
-	if _, err := a.fs.Stat(lock); err == nil {
-		return "", fmt.Errorf("another icm auto run is in progress (lock file %s)", lock)
+type autoLock struct {
+	path  string
+	token string
+}
+
+type autoLockOwner struct {
+	pid     int
+	started time.Time
+	token   string
+}
+
+func newAutoLockToken(now time.Time) string {
+	var b [autoLockTokenBytes]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return fmt.Sprintf("%d-%d", os.Getpid(), now.UnixNano())
 	}
-	data := fmt.Sprintf("pid=%d\ntime=%s\n", os.Getpid(), a.now().Format(time.RFC3339))
-	if err := a.writeFileAtomic(lock, []byte(data), 0o644); err != nil {
-		return "", err
+	return fmt.Sprintf("%d-%d-%x", os.Getpid(), now.UnixNano(), b)
+}
+
+func encodeAutoLockOwner(pid int, started time.Time, token string) []byte {
+	return []byte(fmt.Sprintf("pid=%d\nstarted=%s\ntoken=%s\n", pid, started.UTC().Format(time.RFC3339Nano), token))
+}
+
+func parseAutoLockOwner(data []byte) (autoLockOwner, bool) {
+	var owner autoLockOwner
+	for _, raw := range strings.Split(string(data), "\n") {
+		key, value, ok := strings.Cut(strings.TrimSpace(raw), "=")
+		if !ok {
+			continue
+		}
+		switch key {
+		case "pid":
+			if pid, err := strconv.Atoi(strings.TrimSpace(value)); err == nil && pid > 0 {
+				owner.pid = pid
+			}
+		case "started", "time":
+			v := strings.TrimSpace(value)
+			if ts, err := time.Parse(time.RFC3339Nano, v); err == nil {
+				owner.started = ts
+			} else if ts, err := time.Parse(time.RFC3339, v); err == nil {
+				owner.started = ts
+			}
+		case "token":
+			owner.token = strings.TrimSpace(value)
+		}
 	}
-	return lock, nil
+	return owner, owner.pid > 0
+}
+
+// autoLockIsStale reports whether an automatic-run lock belongs to a dead
+// process or is older than autoLockMaxAge. Corrupt or legacy lock files fall
+// back to mtime.
+func (a *app) autoLockIsStale(data []byte, info os.FileInfo) bool {
+	return a.lockIsStale(data, info, autoLockMaxAge)
+}
+
+func (a *app) lockIsStale(data []byte, info os.FileInfo, maxAge time.Duration) bool {
+	owner, ok := parseAutoLockOwner(data)
+	base := time.Time{}
+	if ok && !owner.started.IsZero() {
+		base = owner.started
+	} else if info != nil {
+		base = info.ModTime()
+	}
+	if !base.IsZero() && a.now().Sub(base) > maxAge {
+		return true
+	}
+	if !ok {
+		return false
+	}
+	if owner.pid > 0 && (a.processAlive == nil || !a.processAlive(owner.pid)) {
+		return true
+	}
+	return false
+}
+
+// acquireLock creates a lock file atomically with O_CREATE|O_EXCL. If an
+// existing lock is stale, it is moved aside and re-verified before removal, so
+// concurrent reclaimers cannot both acquire the lock.
+func (a *app) acquireLock(root, relPath string, maxAge time.Duration) (autoLock, error) {
+	path := filepath.Join(root, filepath.FromSlash(relPath))
+	if err := a.fs.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return autoLock{}, err
+	}
+	now := a.now()
+	token := newAutoLockToken(now)
+	lock := autoLock{path: path, token: token}
+	content := encodeAutoLockOwner(os.Getpid(), now, token)
+	busyErr := fmt.Errorf("%w (lock file %s)", errLockBusy, path)
+
+	for attempt := 0; attempt < 4; attempt++ {
+		err := a.createExclusive(path, content, 0o644)
+		if err == nil {
+			return lock, nil
+		}
+		if !os.IsExist(err) {
+			return autoLock{}, err
+		}
+		data, readErr := a.fs.ReadFile(path)
+		if readErr != nil {
+			if os.IsNotExist(readErr) {
+				continue
+			}
+			return autoLock{}, readErr
+		}
+		info, statErr := a.fs.Stat(path)
+		if statErr != nil {
+			if os.IsNotExist(statErr) {
+				continue
+			}
+			return autoLock{}, statErr
+		}
+		if !a.lockIsStale(data, info, maxAge) {
+			return autoLock{}, busyErr
+		}
+
+		// Move the stale lock out of the way. If a fresh lock appeared after our
+		// read, the moved bytes will not match and we restore it.
+		quarantine := fmt.Sprintf("%s.stale.%s", path, token)
+		if err := a.fs.Rename(path, quarantine); err != nil {
+			if os.IsNotExist(err) {
+				continue
+			}
+			return autoLock{}, err
+		}
+		moved, movedErr := a.fs.ReadFile(quarantine)
+		if movedErr != nil || string(moved) != string(data) {
+			if movedErr == nil {
+				_ = a.createExclusive(path, moved, 0o644)
+			}
+			_ = a.fs.Remove(quarantine)
+			return autoLock{}, busyErr
+		}
+		_ = a.fs.Remove(quarantine)
+	}
+	return autoLock{}, busyErr
+}
+
+// acquireAutoLock takes the exclusive automatic-run lock without waiting.
+func (a *app) acquireAutoLock(root string) (autoLock, error) {
+	return a.acquireLock(root, autoLockRelPath, autoLockMaxAge)
+}
+
+// acquireLessonLock serializes every LESSONS.md writer. It waits briefly for
+// another save or automatic run to release the lock.
+func (a *app) acquireLessonLock(root string) (autoLock, error) {
+	var lastErr error
+	for attempt := 0; attempt < lessonLockRetryAttempts; attempt++ {
+		lock, err := a.acquireLock(root, lessonsLockRelPath, autoLockMaxAge)
+		if err == nil {
+			return lock, nil
+		}
+		if !errors.Is(err, errLockBusy) {
+			return autoLock{}, err
+		}
+		lastErr = err
+		if attempt+1 < lessonLockRetryAttempts {
+			time.Sleep(lessonLockRetryWait)
+		}
+	}
+	return autoLock{}, lastErr
+}
+
+// releaseAutoLock removes the lock only when it still holds this run's token.
+func (a *app) releaseAutoLock(lock autoLock) {
+	data, err := a.fs.ReadFile(lock.path)
+	if err != nil {
+		return
+	}
+	owner, ok := parseAutoLockOwner(data)
+	if !ok || owner.token != lock.token {
+		return
+	}
+	_ = a.fs.Remove(lock.path)
+}
+
+func (a *app) rotateAuditLog(path string) error {
+	for i := autoAuditBackups; i >= 1; i-- {
+		target := fmt.Sprintf("%s.%d", path, i)
+		if i == autoAuditBackups {
+			if err := a.fs.Remove(target); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+		prev := path
+		if i > 1 {
+			prev = fmt.Sprintf("%s.%d", path, i-1)
+		}
+		if err := a.fs.Rename(prev, target); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
+}
+
+func truncateAuditString(s string, maxBytes int) string {
+	s = strings.ToValidUTF8(s, "")
+	if len(s) <= maxBytes {
+		return s
+	}
+	const suffix = "... [truncated]"
+	if maxBytes <= len(suffix) {
+		return suffix[:maxBytes]
+	}
+	limit := maxBytes - len(suffix)
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + suffix
+}
+
+// compactAuditLine builds one JSON line that fits in maxBytes. Oversized
+// entries are truncated and marked with truncated=true so one huge field or
+// list cannot break the audit size bound.
+func compactAuditLine(entry autoAuditEntry, maxBytes int) ([]byte, error) {
+	data, err := json.Marshal(entry)
+	if err != nil {
+		return nil, err
+	}
+	if len(data)+1 <= maxBytes {
+		return append(data, '\n'), nil
+	}
+	entry.Truncated = true
+	entry.Saved = append([]string(nil), entry.Saved...)
+	entry.Removed = append([]string(nil), entry.Removed...)
+	entry.Skipped = append([]autoSkipped(nil), entry.Skipped...)
+	entry.Errors = append([]string(nil), entry.Errors...)
+	for i := range entry.Saved {
+		entry.Saved[i] = truncateAuditString(entry.Saved[i], autoAuditFieldMaxBytes)
+	}
+	for i := range entry.Removed {
+		entry.Removed[i] = truncateAuditString(entry.Removed[i], autoAuditFieldMaxBytes)
+	}
+	for i := range entry.Skipped {
+		entry.Skipped[i].Text = truncateAuditString(entry.Skipped[i].Text, autoAuditFieldMaxBytes)
+	}
+	for i := range entry.Errors {
+		entry.Errors[i] = truncateAuditString(entry.Errors[i], autoAuditFieldMaxBytes)
+	}
+	for {
+		data, err = json.Marshal(entry)
+		if err != nil {
+			return nil, err
+		}
+		if len(data)+1 <= maxBytes {
+			return append(data, '\n'), nil
+		}
+		switch {
+		case len(entry.Removed) > 0:
+			entry.Removed = entry.Removed[:len(entry.Removed)-1]
+		case len(entry.Skipped) > 0:
+			entry.Skipped = entry.Skipped[:len(entry.Skipped)-1]
+		case len(entry.Errors) > 0:
+			entry.Errors = entry.Errors[:len(entry.Errors)-1]
+		case len(entry.Saved) > 0:
+			entry.Saved = entry.Saved[:len(entry.Saved)-1]
+		default:
+			return nil, fmt.Errorf("audit entry exceeds %d bytes after compaction", maxBytes)
+		}
+	}
 }
 
 func (a *app) appendAutoAudit(root string, cfg autoConfig, result autoRunResult) error {
@@ -568,19 +852,28 @@ func (a *app) appendAutoAudit(root string, cfg autoConfig, result autoRunResult)
 		Skipped: result.Skipped,
 		Errors:  result.Errors,
 	}
-	line, err := json.Marshal(entry)
+	line, err := compactAuditLine(entry, autoAuditMaxBytes)
 	if err != nil {
 		return err
 	}
-	content := ""
-	if data, err := a.fs.ReadFile(p); err == nil {
-		content = string(data)
+	if err := a.fs.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return err
 	}
-	if content != "" && !strings.HasSuffix(content, "\n") {
-		content += "\n"
+	content := []byte{}
+	if data, readErr := a.fs.ReadFile(p); readErr == nil {
+		content = data
 	}
-	content += string(line) + "\n"
-	return a.writeFileAtomic(p, []byte(content), 0o644)
+	if len(content) > 0 && len(content)+len(line) > autoAuditMaxBytes {
+		if err := a.rotateAuditLog(p); err != nil {
+			return err
+		}
+		content = nil
+	}
+	if len(content) > 0 && !strings.HasSuffix(string(content), "\n") {
+		content = append(content, '\n')
+	}
+	content = append(content, line...)
+	return a.writeFileAtomic(p, content, 0o644)
 }
 
 func (a *app) cmdAutoSetEnabled(root string, enable bool) int {

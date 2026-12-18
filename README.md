@@ -18,7 +18,7 @@ One static Go binary with embedded templates and a built-in graph engine. No dat
 - **Built-in graph engine**: index code, docs, notes, and lessons; query, explain, trace impact, cluster, and export without an external tool.
 - **Local dashboard**: `icm graph serve .` opens a live browser view with search, filters, and a node inspector.
 - **Automatic mode**: capture `Lesson:` commit trailers and clean stale artifacts after each commit, with a local audit log.
-- **Safe cleanup**: removes known generated artifacts only; protects `.git`, memory files, tracked files, and dangerous paths.
+- **Safe cleanup**: removes only artifacts selected by config; protects `.git`, memory files, and dangerous paths, and skips tracked files when `git` works.
 - **Any agent**: Claude Code, Cursor, Codex, Gemini CLI, or any tool that reads files or runs shell commands.
 - **Every major OS**: macOS, Linux, and Windows on `amd64` and `arm64`.
 
@@ -108,7 +108,7 @@ Each folder holds a `CONTEXT.md` file. Agents read the files in order and update
 - [2026-12-16 10:30:00] [03-implementation] Run migrations before integration tests
 ```
 
-`icm remember` rejects empty text, replaces newlines with spaces, skips exact duplicates, and keeps the latest 98 entries (100 lines total). The file is plain Markdown: read it, diff it, or commit it to share with your team.
+`icm remember` rejects empty text, replaces newlines with spaces, and skips an identical formatted line (same timestamp, stage, and text). The file is capped by `memory.max_lines` from `icm/auto.json` (default 100 lines total, including two header lines). Trimming keeps the first two header lines plus the highest-scoring lesson lines, using a deterministic local rule score (`[pinned]` adds 1000; important phrases add 10 each; equal scores keep newer lessons). Use `icm remember --pin` to mark critical lessons. Automatic capture skips any existing lesson text regardless of timestamp and uses the same cap. All lesson writers serialize through `graphify-out/memory/LESSONS.lock`. The file is plain Markdown: read it, diff it, or commit it to share with your team.
 
 ### Built-in graph engine
 
@@ -130,15 +130,15 @@ icm graph affected Handler --depth 2
 icm graph export svg
 ```
 
-`icm remember` also refreshes `graph.json` best-effort after saving a lesson. Set `ICM_SKIP_GRAPH=1` to disable that. See [Built-in Graph Engine](docs/graphify.md).
+`icm remember` also refreshes `graph.json` best-effort after saving a lesson. Set `ICM_SKIP_GRAPH=1` to disable that. `icm auto run` refreshes `graph.json` once after new lessons are saved and reports a refresh failure as an error. Only `graph.json` is refreshed; run `icm graph update .` for clustering, the report, and HTML. See [Built-in Graph Engine](docs/graphify.md).
 
 ### Safe cleanup
 
-`icm clean` removes only `__pycache__/`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`, and empty directories inside the repository. It refuses `/`, the Windows root, and your home directory, skips `.git`, and never touches tracked files.
+`icm clean` and `icm auto run` remove only artifacts selected by `cleanup.patterns` in `icm/auto.json`, plus empty directories when `remove_empty_dirs` is true. When `cleanup.enabled` is false, they remove nothing and `icm clean` prints a disabled message. If config is missing or has no patterns, the defaults are `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, and `.DS_Store`. They refuse `/`, the Windows root, and your home directory, skip `.git`, and skip tracked files when `git ls-files` works; inside a git repository, a failure to read the tracked-file list is reported and exits `1`.
 
 ### Automatic memory and cleanup
 
-`icm/auto.json` controls automatic behavior with safe defaults. The `post-commit` hook runs `icm auto run --trigger post-commit`, captures `Lesson:` lines from the commit message, cleans stale artifacts, appends one JSON line to `graphify-out/auto/audit.log`, and never fails a commit.
+`icm/auto.json` controls automatic behavior with safe defaults. The `post-commit` hook runs `icm auto run --trigger post-commit`, captures commit-message lines matching explicit configured patterns (default: `Lesson: <text>`), cleans artifacts selected by configured cleanup patterns, adds one bounded JSON line to `graphify-out/auto/audit.log`, and never fails a commit. Auto capture is rule-based: it does not use a semantic model, summarize, or edit stage documentation. It trims lessons only through the `memory.max_lines` cap, using the local rule score and `[pinned]` marker. Audit entries are compacted to stay within 256 KiB.
 
 ![Automatic memory and cleanup terminal output](docs/assets/automemory.jpg)
 
@@ -169,10 +169,10 @@ No plugin, MCP server, or API key is needed.
 |---------|---------|
 | `icm init [--harness auto\|claude\|cursor\|codex\|gemini\|agents]` | Set up a repo; creates only missing files |
 | `icm session` | Start of session: harness, rule file, lessons, stages |
-| `icm remember "<text>" [stage]` | Save a lesson |
+| `icm remember [--pin] "<text>" [stage]` | Save a lesson |
 | `icm recall` | Print all saved lessons |
 | `icm guide` | Run the guided workflow |
-| `icm clean` | Remove stale artifacts safely |
+| `icm clean` | Remove artifacts selected by config safely |
 | `icm status` / `icm doctor` | Show state / check setup and guardrails |
 | `icm detect` / `icm connect [harness]` | Detect or connect an agent harness |
 | `icm auto run\|status\|enable\|disable` | Automatic memory and cleanup |
