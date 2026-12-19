@@ -67,7 +67,7 @@ Yes. Download `icm-windows-amd64.exe` or `icm-windows-arm64.exe`, rename it to `
 
 ### Does it require an MCP server?
 
-No. Agents read rule files and run CLI commands. This works even when MCP is unavailable.
+No. Agents read rule files and run CLI commands. This works even when MCP is unavailable. If you want MCP, `icm mcp` is an optional local stdio server with `recall_lessons`, `remember_lesson`, and `graph_query` tools. It makes no network calls.
 
 ### Which agents are supported?
 

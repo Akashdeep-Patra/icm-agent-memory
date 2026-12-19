@@ -26,7 +26,7 @@ Follow `ICM_RULES.md` for the canonical commands, guardrails, and design limits.
 | Gemini CLI | `GEMINI.md` | Commands in terminal |
 | Any other harness | `AGENTS.md` | Commands or pasted instructions |
 
-No MCP server, database, API key, or network access is needed.
+No database, API key, or network access is needed. `icm mcp` is an optional local stdio MCP server.
 
 ## Commands
 

@@ -12,7 +12,7 @@
 - **Team sharing**: commit lesson and stage files to git so everyone sees the same context.
 - **Repeatable order**: five numbered stages guide work from problem to reflection.
 - **Safe cleanup**: remove generated artifacts while protecting `.git`, memory files, and dangerous paths.
-- **No external runtime**: one static Go binary with no database, MCP server, or API key.
+- **No external runtime**: one static Go binary with no database or API key (`icm mcp` is optional and local).
 
 ## The core pieces
 
@@ -126,7 +126,7 @@ For Claude Code, `connect claude` copies `SKILL.md` to `~/.claude/skills/icm-gui
 ## Limits
 
 - Not a hosted service; there is no server or account.
-- Not a database, vector store, or MCP server.
+- Not a database or vector store. `icm mcp` is an optional local stdio server, not a hosted service.
 - No telemetry, API keys, or network calls in core commands. `icm graph clone` uses `git` only when you ask.
 - No edits to shell profiles or global agent config.
 - Memory is per repository. Share it through git, or combine graphs locally with `icm graph global`.

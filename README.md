@@ -24,7 +24,7 @@ Lessons, stage context, and graph data live in plain files inside your repositor
 
 ---
 
-One static Go binary with embedded templates and a built-in graph engine. No database, no MCP server, no API key, no network calls.
+One static Go binary with embedded templates and a built-in graph engine. No database, no API key, no network calls. An optional `icm mcp` command serves the same files over local stdio MCP.
 
 ## Features
 
@@ -35,6 +35,7 @@ One static Go binary with embedded templates and a built-in graph engine. No dat
 - **Automatic mode**: capture `Lesson:` commit trailers and clean stale artifacts after each commit, with a local audit log.
 - **Safe cleanup**: removes only artifacts selected by config; protects `.git`, memory files, and dangerous paths, and skips tracked files when `git` works.
 - **Any agent**: Claude Code, Cursor, Codex, Gemini CLI, or any tool that reads files or runs shell commands.
+- **Optional MCP server**: `icm mcp` exposes recall, remember, and graph query as local MCP tools over stdio. Core commands never need it.
 - **Every major OS**: macOS, Linux, and Windows on `amd64` and `arm64`.
 
 ## Install
@@ -176,7 +177,7 @@ See [Automatic Memory and Cleanup](docs/auto.md).
 | [Gemini CLI](docs/agents/gemini-cli.md) | `GEMINI.md` | `icm connect gemini` |
 | [Any other agent](docs/agents/generic-agents.md) | `AGENTS.md` or pasted instructions | `icm connect agents` |
 
-No plugin, MCP server, or API key is needed.
+No plugin or API key is needed. `icm mcp` is optional.
 
 ## CLI quick reference
 
@@ -186,6 +187,7 @@ No plugin, MCP server, or API key is needed.
 | `icm session` | Start of session: harness, rule file, lessons, stages |
 | `icm remember [--pin] "<text>" [stage]` | Save a lesson |
 | `icm recall` | Print all saved lessons |
+| `icm mcp` | Optional local MCP server (stdio; no network) |
 | `icm guide` | Run the guided workflow |
 | `icm clean` | Remove artifacts selected by config safely |
 | `icm status` / `icm doctor` | Show state / check setup and guardrails |

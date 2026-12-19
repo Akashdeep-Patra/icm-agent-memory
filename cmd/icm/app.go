@@ -72,6 +72,7 @@ type app struct {
 	getwd        func() (string, error)
 	getppid      func() int
 	goos         string
+	stdin        io.Reader
 	stdout       io.Writer
 	stderr       io.Writer
 }
@@ -114,6 +115,7 @@ func newApp() *app {
 		getwd:        os.Getwd,
 		getppid:      os.Getppid,
 		goos:         runtime.GOOS,
+		stdin:        os.Stdin,
 		stdout:       os.Stdout,
 		stderr:       os.Stderr,
 	}
