@@ -15,6 +15,7 @@ Set up a new repo. This creates ICM folders, rule files, and the lessons file wi
 ```bash
 icm session                                         # start of session: detect harness, show rules and lessons
 icm recall                                          # load earlier lessons
+icm mcp                                             # optional local MCP server on stdin/stdout (no network)
 icm guide                                           # run the ICM workflow
 icm remember "lesson text" 05-reflection            # save a lesson
 icm remember --pin "lesson text" 05-reflection     # save a critical lesson
@@ -33,7 +34,7 @@ icm hook install                                    # optional git post-commit c
 
 ## Guardrails
 
-1. **Plain files are the source of truth.** Lessons live in `graphify-out/memory/LESSONS.md`. Stage context lives in `icm/*/CONTEXT.md`. The graph lives in `graphify-out/graph.json`. Do not add a database or MCP server.
+1. **Plain files are the source of truth.** Lessons live in `graphify-out/memory/LESSONS.md`. Stage context lives in `icm/*/CONTEXT.md`. The graph lives in `graphify-out/graph.json`. Do not add a database. Core commands must not require MCP; `icm mcp` is an optional local stdio server only.
 2. **Recall first.** Run `icm session` or `icm recall` before starting work.
 3. **Save after each stage.** Run `icm remember "text" <stage>` after finishing an ICM stage, or `icm remember --pin "text" <stage>` for critical lessons. Automatic capture saves only commit-message lines matching `memory.patterns` in `icm/auto.json`.
 4. **Cleanup is limited.** `clean`, `guide`, and `auto run` remove only paths selected by `cleanup.patterns` in `icm/auto.json` (defaults: `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`), plus empty directories when `remove_empty_dirs` is true. `cleanup.enabled: false` skips cleanup in all three. They never touch `.git`. They refuse `/`, the Windows root, and the home directory.
@@ -61,7 +62,7 @@ These limits are documented truthfully. The implementation addresses them as fol
 5. **`--deep` works; `--force` is unsupported.** `--deep` raises the file size limit to 16 MiB and the generic call cap to 1000 per file. `--force` is not supported and exits 2.
 
 6. **Lesson staleness via `decay_days`.** Set `decay_days` in `icm/auto.json` (default 0 = no decay). Lessons older than `decay_days` that are not pinned get a lower effective score during trimming, so they drop first. Use `icm remember --pin` to keep critical lessons forever.
-6. **`icm clean` honors `cleanup.enabled`.** `icm clean`, `icm guide`, and `icm auto run` all honor `cleanup.enabled`. When it is false, cleanup is skipped.
+7. **`icm clean` honors `cleanup.enabled`.** `icm clean`, `icm guide`, and `icm auto run` all honor `cleanup.enabled`. When it is false, cleanup is skipped.
 
 ## Files
 

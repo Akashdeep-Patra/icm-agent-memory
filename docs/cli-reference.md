@@ -127,6 +127,37 @@ Print the full `graphify-out/memory/LESSONS.md`. If the file does not exist, pri
 icm recall
 ```
 
+### `icm mcp`
+
+Run an optional local MCP server on stdin/stdout. Messages are newline-delimited JSON-RPC 2.0. It makes no network calls and needs no API key.
+
+Tools:
+
+| Tool | Arguments | Result |
+|------|-----------|--------|
+| `recall_lessons` | none | Full `graphify-out/memory/LESSONS.md` text |
+| `remember_lesson` | `text` (required), `stage`, `pin` | Saves a lesson the same way as `icm remember` |
+| `graph_query` | `query` (required), `budget` | Runs the same lookup as `icm graph query` |
+
+Example client config (stdio):
+
+```json
+{
+  "mcpServers": {
+    "icm": {
+      "command": "icm",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+`icm mcp --help` prints usage and exits `0`. Unknown arguments exit `2`. Tool failures return `isError: true` in the result content so the client can show them.
+
+```bash
+icm mcp --help
+```
+
 ### `icm guide`
 
 Run the built-in guided workflow:

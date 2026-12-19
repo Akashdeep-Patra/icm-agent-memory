@@ -45,6 +45,7 @@ Commands:
   remember [--pin] "<text>" [stage]
                               Save a lesson to graphify-out/memory/LESSONS.md
   recall                      Show saved lessons
+  mcp                         Run an optional local MCP server on stdin/stdout (no network)
   clean                       Remove artifacts selected by cleanup.patterns (defaults: %s; empty dirs); honors cleanup.enabled
   status                      Show project, harness, built-in graph, and lesson state
   doctor                      Check guardrails and prerequisites
@@ -100,6 +101,8 @@ func (a *app) run(args []string) int {
 		return a.cmdRemember(root, rest)
 	case "recall":
 		return a.cmdRecall(root)
+	case "mcp":
+		return a.cmdMCP(root, rest)
 	case "clean":
 		return a.cmdClean(root)
 	case "status":

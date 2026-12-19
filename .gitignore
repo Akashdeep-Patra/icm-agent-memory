@@ -21,3 +21,5 @@ Thumbs.db
 /bin/
 /dist/
 /coverage.out
+# Local MCP client config (machine-specific)
+mcp.json

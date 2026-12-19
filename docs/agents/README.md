@@ -1,6 +1,6 @@
 # Agent Overview
 
-`icm-agent-memory` works with any agent that can read project files or run shell commands. There is no plugin, MCP server, database, or API key.
+`icm-agent-memory` works with any agent that can read project files or run shell commands. There is no plugin, database, or API key. An optional local `icm mcp` server is available for MCP clients.
 
 ## Support matrix
 

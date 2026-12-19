@@ -2,7 +2,7 @@
 
 Canonical agent rules live in `ICM_RULES.md`.
 
-This repo keeps memory in plain files and runs through the single `icm` Go binary. It does not depend on one agent tool, an MCP server, a database, or an API key.
+This repo keeps memory in plain files and runs through the single `icm` Go binary. It does not depend on one agent tool, a database, or an API key. An optional `icm mcp` command serves the same files over local stdio MCP.
 
 ## Quick reference
 
@@ -107,7 +107,7 @@ icm hook install                                 # optional git post-commit clea
 
 ## Guardrails that make this portable
 
-- **No harness lock-in**: plain files and simple commands only. No MCP server, database, or API key.
+- **No harness lock-in**: plain files and simple commands only. No database or API key; `icm mcp` is optional.
 - **Safe cleanup**: removes only generated artifacts inside the repo. Skips `.git`. Refuses `/`, the Windows volume root, and the home directory.
 - **No global edits**: the binary never edits shell profiles. `connect claude` only writes `~/.claude/skills/icm-guide/SKILL.md` when you ask for it.
 - **No clobber**: `init` and `connect` never overwrite existing files; `hook install` refuses to overwrite a foreign post-commit hook.
