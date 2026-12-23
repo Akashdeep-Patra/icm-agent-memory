@@ -54,6 +54,12 @@ winget install --id AkashdeepPatra.IcmAgentMemory   # after winget-pkgs PR #5100
 go install github.com/Akashdeep-Patra/icm-agent-memory/cmd/icm@latest
 ```
 
+Install the agent skill into your agent (Claude Code, Cursor, Codex, and others):
+
+```bash
+npx skills add Akashdeep-Patra/icm-agent-memory
+```
+
 Direct binaries for every platform, checksum checks, source builds, and uninstall steps are in [Installation](docs/installation.md).
 
 ## Quick start
