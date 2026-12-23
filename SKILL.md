@@ -1,3 +1,8 @@
+---
+name: icm-guide
+description: Portable agent memory, local code graph, and safe cleanup for coding agents. Use when a repository uses ICM stage folders, or when the agent needs to recall or save project lessons, build or query the local graph, or clean stale artifacts.
+---
+
 # icm-guide
 
 Agent skill for plain-file memory, stage context, built-in knowledge graph, and safe cleanup. Works with any coding agent that can read files or run commands.
