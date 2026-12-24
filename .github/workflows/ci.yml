@@ -12,12 +12,16 @@ permissions:
 
 jobs:
   test:
-    name: test (${{ matrix.os }})
+    name: test (${{ matrix.name || matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+          - os: macos-15
+            name: macos-latest
+          - os: windows-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

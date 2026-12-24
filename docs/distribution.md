@@ -6,15 +6,15 @@ Plan to list ICM on skill and MCP directories, and to launch it. Listing is free
 
 | Platform | Type | Action | Cost | Status |
 |----------|------|--------|------|--------|
-| [skills.sh](https://skills.sh) | Skill directory | Install with the skills CLI so the repo is indexed | Free | Prepared |
-| [ClawHub](https://docs.openclaw.ai/clawhub/publishing) | Skill registry | Publish a skill folder with the ClawHub CLI | Free | Prepared |
-| [MCP Market](https://mcpmarket.com/submit) | MCP and skill directory | Submit the GitHub repo | Free | Ready to submit |
-| [Glama](https://glama.ai/mcp/servers) | MCP directory | Add the GitHub repo | Free | Ready to submit |
-| [MCP.Directory](https://mcp.directory/submit) | MCP directory | Submit the GitHub repo | Free | Ready to submit |
-| [mcpservers.org](https://mcpservers.org/submit) | MCP directory | Submit the GitHub repo | Free | Ready to submit |
-| [Cline MCP Marketplace](https://github.com/cline/mcp-marketplace/issues/new/choose) | MCP directory | Open an issue with the repo and logo | Free | Ready to submit |
+| [skills.sh](https://skills.sh) | Skill directory | Install with the skills CLI so the repo is indexed | Free | Waiting for indexing |
+| [ClawHub](https://docs.openclaw.ai/clawhub/publishing) | Skill registry | Publish a skill folder with the ClawHub CLI | Free | Live (`icm-guide@1.0.0`) |
+| [MCP Market](https://mcpmarket.com/submit) | MCP and skill directory | Submit the GitHub repo | Paid | Skipped ($29) |
+| [Glama](https://glama.ai/mcp/servers) | MCP directory | Add the GitHub repo | Free | Needs login |
+| [MCP.Directory](https://mcp.directory/submit) | MCP directory | Submit the GitHub repo | Free | Submitted |
+| [mcpservers.org](https://mcpservers.org/submit) | MCP directory | Submit the GitHub repo | Free | Live |
+| [Cline MCP Marketplace](https://github.com/cline/mcp-marketplace/issues/new/choose) | MCP directory | Open an issue with the repo and logo | Free | Submitted (issue #5307) |
 | [Cursor Directory](https://cursor.directory/mcp) | MCP directory | Submit the GitHub repo | Free | Ready to submit |
-| [LobeHub](https://lobehub.com/mcp) | MCP directory | Publish with the LobeHub CLI | Free | Later |
+| [LobeHub](https://lobehub.com/mcp) | MCP directory | Publish with the LobeHub CLI | Free | Published (`icm-agent-memory@1.3.3`, processing) |
 | [Tessl](https://tessl.io) | Skill registry | Publish a plugin | Free | Later |
 | [Official MCP Registry](https://registry.modelcontextprotocol.io/) | MCP registry | Publish with `mcp-publisher` after a package exists | Free | Later |
 | [Docker MCP Catalog](https://hub.docker.com/mcp) | MCP catalog | Open a pull request with a Dockerfile | Free | Later |
@@ -47,6 +47,8 @@ skills.sh has no upload form. It indexes a public repo after someone installs it
 
 4. Wait for the automated security check to pass.
 
+Status: `icm-guide@1.0.0` is published. The security scans passed.
+
 ### MCP Market
 
 Use the submit form at https://mcpmarket.com/submit. Pick "Agent Skill" and paste the repository URL. Do not choose the paid option.
@@ -59,8 +61,8 @@ Submit the same repository URL to each:
 
 - Glama: https://glama.ai/mcp/servers (use "Add MCP Server")
 - MCP.Directory: https://mcp.directory/submit
-- MCP Market: https://mcpmarket.com/submit (pick "MCP Server")
-- mcpservers.org: https://mcpservers.org/submit (free review can take about two weeks)
+- MCP Market: https://mcpmarket.com/submit (pick "MCP Server"; paid, skipped)
+- mcpservers.org: live at https://mcpservers.org/servers/akashdeep-patra/icm-agent-memory. README has the badge.
 - Cursor Directory: https://cursor.directory/mcp
 - Cline: https://github.com/cline/mcp-marketplace/issues/new/choose
 
@@ -86,7 +88,8 @@ Do one launch after the listings are live.
 
 - Official MCP Registry: it needs an npm, PyPI, NuGet, Docker, or MCPB package, or a remote URL. ICM is a Go binary. Publish a Docker image or an MCPB bundle first, then run `mcp-publisher init`, `mcp-publisher login`, and `mcp-publisher publish`.
 - Docker MCP Catalog: open a pull request to `docker/mcp-registry` with a `server.yaml` and a Dockerfile.
-- LobeHub and Tessl: publish after the first listings and launch.
+- Tessl: publish after the first listings and launch.
+- LobeHub: published with `lhm plugin publish`. The manifest is `lhm.plugin.json` in the repo root.
 - Skip paid options such as mcp.so. PulseMCP submissions are paused.
 
 ## Listing copy
