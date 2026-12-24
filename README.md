@@ -11,6 +11,7 @@ Lessons, stage context, and graph data live in plain files inside your repositor
 <a href="https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/RELEASE-v1.3.2-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/LICENSE-MIT-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
 <a href="https://github.com/Akashdeep-Patra/icm-agent-memory/issues"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-WELCOME-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
+<a href="https://mcpservers.org/servers/akashdeep-patra/icm-agent-memory"><img alt="Listed on mcpservers.org" src="https://mcpservers.org/badge.svg" /></a>
 
 <br/>
 

@@ -6,13 +6,13 @@ Plan to list ICM on skill and MCP directories, and to launch it. Listing is free
 
 | Platform | Type | Action | Cost | Status |
 |----------|------|--------|------|--------|
-| [skills.sh](https://skills.sh) | Skill directory | Install with the skills CLI so the repo is indexed | Free | Prepared |
-| [ClawHub](https://docs.openclaw.ai/clawhub/publishing) | Skill registry | Publish a skill folder with the ClawHub CLI | Free | Prepared |
-| [MCP Market](https://mcpmarket.com/submit) | MCP and skill directory | Submit the GitHub repo | Free | Ready to submit |
-| [Glama](https://glama.ai/mcp/servers) | MCP directory | Add the GitHub repo | Free | Ready to submit |
-| [MCP.Directory](https://mcp.directory/submit) | MCP directory | Submit the GitHub repo | Free | Ready to submit |
-| [mcpservers.org](https://mcpservers.org/submit) | MCP directory | Submit the GitHub repo | Free | Ready to submit |
-| [Cline MCP Marketplace](https://github.com/cline/mcp-marketplace/issues/new/choose) | MCP directory | Open an issue with the repo and logo | Free | Ready to submit |
+| [skills.sh](https://skills.sh) | Skill directory | Install with the skills CLI so the repo is indexed | Free | Waiting for indexing |
+| [ClawHub](https://docs.openclaw.ai/clawhub/publishing) | Skill registry | Publish a skill folder with the ClawHub CLI | Free | Needs login |
+| [MCP Market](https://mcpmarket.com/submit) | MCP and skill directory | Submit the GitHub repo | Paid | Skipped ($29) |
+| [Glama](https://glama.ai/mcp/servers) | MCP directory | Add the GitHub repo | Free | Needs login |
+| [MCP.Directory](https://mcp.directory/submit) | MCP directory | Submit the GitHub repo | Free | Submitted |
+| [mcpservers.org](https://mcpservers.org/submit) | MCP directory | Submit the GitHub repo | Free | Live |
+| [Cline MCP Marketplace](https://github.com/cline/mcp-marketplace/issues/new/choose) | MCP directory | Open an issue with the repo and logo | Free | Submitted (issue #5307) |
 | [Cursor Directory](https://cursor.directory/mcp) | MCP directory | Submit the GitHub repo | Free | Ready to submit |
 | [LobeHub](https://lobehub.com/mcp) | MCP directory | Publish with the LobeHub CLI | Free | Later |
 | [Tessl](https://tessl.io) | Skill registry | Publish a plugin | Free | Later |
@@ -59,8 +59,8 @@ Submit the same repository URL to each:
 
 - Glama: https://glama.ai/mcp/servers (use "Add MCP Server")
 - MCP.Directory: https://mcp.directory/submit
-- MCP Market: https://mcpmarket.com/submit (pick "MCP Server")
-- mcpservers.org: https://mcpservers.org/submit (free review can take about two weeks)
+- MCP Market: https://mcpmarket.com/submit (pick "MCP Server"; paid, skipped)
+- mcpservers.org: live at https://mcpservers.org/servers/akashdeep-patra/icm-agent-memory. README has the badge.
 - Cursor Directory: https://cursor.directory/mcp
 - Cline: https://github.com/cline/mcp-marketplace/issues/new/choose
 
