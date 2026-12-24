@@ -14,7 +14,7 @@ Plan to list ICM on skill and MCP directories, and to launch it. Listing is free
 | [mcpservers.org](https://mcpservers.org/submit) | MCP directory | Submit the GitHub repo | Free | Live |
 | [Cline MCP Marketplace](https://github.com/cline/mcp-marketplace/issues/new/choose) | MCP directory | Open an issue with the repo and logo | Free | Submitted (issue #5307) |
 | [Cursor Directory](https://cursor.directory/mcp) | MCP directory | Submit the GitHub repo | Free | Ready to submit |
-| [LobeHub](https://lobehub.com/mcp) | MCP directory | Publish with the LobeHub CLI | Free | Needs login |
+| [LobeHub](https://lobehub.com/mcp) | MCP directory | Publish with the LobeHub CLI | Free | Published (`icm-agent-memory@1.3.3`, processing) |
 | [Tessl](https://tessl.io) | Skill registry | Publish a plugin | Free | Later |
 | [Official MCP Registry](https://registry.modelcontextprotocol.io/) | MCP registry | Publish with `mcp-publisher` after a package exists | Free | Later |
 | [Docker MCP Catalog](https://hub.docker.com/mcp) | MCP catalog | Open a pull request with a Dockerfile | Free | Later |
@@ -88,7 +88,8 @@ Do one launch after the listings are live.
 
 - Official MCP Registry: it needs an npm, PyPI, NuGet, Docker, or MCPB package, or a remote URL. ICM is a Go binary. Publish a Docker image or an MCPB bundle first, then run `mcp-publisher init`, `mcp-publisher login`, and `mcp-publisher publish`.
 - Docker MCP Catalog: open a pull request to `docker/mcp-registry` with a `server.yaml` and a Dockerfile.
-- LobeHub and Tessl: publish after the first listings and launch.
+- Tessl: publish after the first listings and launch.
+- LobeHub: published with `lhm plugin publish`. The manifest is `lhm.plugin.json` in the repo root.
 - Skip paid options such as mcp.so. PulseMCP submissions are paused.
 
 ## Listing copy
