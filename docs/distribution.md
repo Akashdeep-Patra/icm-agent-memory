@@ -7,14 +7,14 @@ Plan to list ICM on skill and MCP directories, and to launch it. Listing is free
 | Platform | Type | Action | Cost | Status |
 |----------|------|--------|------|--------|
 | [skills.sh](https://skills.sh) | Skill directory | Install with the skills CLI so the repo is indexed | Free | Waiting for indexing |
-| [ClawHub](https://docs.openclaw.ai/clawhub/publishing) | Skill registry | Publish a skill folder with the ClawHub CLI | Free | Needs login |
+| [ClawHub](https://docs.openclaw.ai/clawhub/publishing) | Skill registry | Publish a skill folder with the ClawHub CLI | Free | Live (`icm-guide@1.0.0`) |
 | [MCP Market](https://mcpmarket.com/submit) | MCP and skill directory | Submit the GitHub repo | Paid | Skipped ($29) |
 | [Glama](https://glama.ai/mcp/servers) | MCP directory | Add the GitHub repo | Free | Needs login |
 | [MCP.Directory](https://mcp.directory/submit) | MCP directory | Submit the GitHub repo | Free | Submitted |
 | [mcpservers.org](https://mcpservers.org/submit) | MCP directory | Submit the GitHub repo | Free | Live |
 | [Cline MCP Marketplace](https://github.com/cline/mcp-marketplace/issues/new/choose) | MCP directory | Open an issue with the repo and logo | Free | Submitted (issue #5307) |
 | [Cursor Directory](https://cursor.directory/mcp) | MCP directory | Submit the GitHub repo | Free | Ready to submit |
-| [LobeHub](https://lobehub.com/mcp) | MCP directory | Publish with the LobeHub CLI | Free | Later |
+| [LobeHub](https://lobehub.com/mcp) | MCP directory | Publish with the LobeHub CLI | Free | Needs login |
 | [Tessl](https://tessl.io) | Skill registry | Publish a plugin | Free | Later |
 | [Official MCP Registry](https://registry.modelcontextprotocol.io/) | MCP registry | Publish with `mcp-publisher` after a package exists | Free | Later |
 | [Docker MCP Catalog](https://hub.docker.com/mcp) | MCP catalog | Open a pull request with a Dockerfile | Free | Later |
@@ -46,6 +46,8 @@ skills.sh has no upload form. It indexes a public repo after someone installs it
    ```
 
 4. Wait for the automated security check to pass.
+
+Status: `icm-guide@1.0.0` is published. The security scans passed.
 
 ### MCP Market
 
