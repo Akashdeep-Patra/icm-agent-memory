@@ -1,0 +1,114 @@
+import { createHash } from 'node:crypto';
+
+export const RELEASE_BASE = 'https://github.com/Akashdeep-Patra/icm-agent-memory/releases';
+export const SUPPORTED_TARGETS = [
+  'darwin-amd64',
+  'darwin-arm64',
+  'linux-amd64',
+  'linux-arm64',
+  'windows-amd64',
+  'windows-arm64',
+] as const;
+export type Target = (typeof SUPPORTED_TARGETS)[number];
+
+export function goArch(arch: string): 'amd64' | 'arm64' | null {
+  if (arch === 'x64' || arch === 'amd64') return 'amd64';
+  if (arch === 'arm64') return 'arm64';
+  return null;
+}
+
+export function goOs(platform: string): 'darwin' | 'linux' | 'windows' | null {
+  if (platform === 'darwin') return 'darwin';
+  if (platform === 'linux') return 'linux';
+  if (platform === 'win32' || platform === 'windows') return 'windows';
+  return null;
+}
+
+/** Map Node platform/arch to an icm release target such as "darwin-arm64". */
+export function targetFor(platform: string, arch: string): Target | null {
+  const os = goOs(platform);
+  const a = goArch(arch);
+  if (!os || !a) return null;
+  const target = `${os}-${a}` as Target;
+  return (SUPPORTED_TARGETS as readonly string[]).includes(target) ? target : null;
+}
+
+export function binaryFileName(platform: string): string {
+  return goOs(platform) === 'windows' ? 'icm.exe' : 'icm';
+}
+
+/** Release asset name, matching Makefile release output. */
+export function assetName(platform: string, arch: string): string | null {
+  const target = targetFor(platform, arch);
+  if (!target) return null;
+  return target.startsWith('windows-') ? `icm-${target}.exe` : `icm-${target}`;
+}
+
+export function releaseDownloadUrl(version: string, asset: string): string {
+  const base = !version || version === 'latest' ? `${RELEASE_BASE}/latest/download` : `${RELEASE_BASE}/download/${encodeURIComponent(version)}`;
+  return `${base}/${asset}`;
+}
+
+/** Parse a SHA256SUMS file into a lowercase hash map keyed by file name. */
+export function parseChecksums(text: string): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const match = /^([0-9a-fA-F]{64})\s+[* ]?(.+)$/.exec(line);
+    if (!match) continue;
+    const hash = (match[1] ?? '').toLowerCase();
+    const name = (match[2] ?? '').trim().replace(/^\.\//, '');
+    if (name) map.set(name, hash);
+  }
+  return map;
+}
+
+export function sha256Hex(data: Uint8Array): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+export class ChecksumError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ChecksumError';
+  }
+}
+
+export interface DownloadDeps {
+  fetchBytes(url: string): Promise<Uint8Array>;
+  writeFile(path: string, data: Uint8Array, mode: number): Promise<void>;
+  mkdirp(dir: string): Promise<void>;
+  join(...parts: string[]): string;
+  version: string;
+  platform: string;
+  arch: string;
+  destDir: string;
+}
+
+/**
+ * Download the release binary for the current platform, verify its SHA-256 against
+ * the release SHA256SUMS file, and write it to destDir. Returns the binary path.
+ */
+export async function downloadReleaseBinary(deps: DownloadDeps): Promise<{ path: string; target: string; version: string }> {
+  const asset = assetName(deps.platform, deps.arch);
+  const target = targetFor(deps.platform, deps.arch);
+  if (!asset || !target) {
+    throw new Error(`No icm release binary for ${deps.platform}/${deps.arch}.`);
+  }
+  const sums = parseChecksums(new TextDecoder().decode(await deps.fetchBytes(releaseDownloadUrl(deps.version, 'SHA256SUMS'))));
+  const expected = sums.get(asset);
+  if (!expected) {
+    throw new ChecksumError(`SHA256SUMS has no entry for ${asset}.`);
+  }
+  const bytes = await deps.fetchBytes(releaseDownloadUrl(deps.version, asset));
+  const actual = sha256Hex(bytes);
+  if (actual !== expected) {
+    throw new ChecksumError(`Checksum mismatch for ${asset}: expected ${expected}, got ${actual}.`);
+  }
+  await deps.mkdirp(deps.destDir);
+  const dest = deps.join(deps.destDir, binaryFileName(deps.platform));
+  const mode = deps.platform === 'win32' || deps.platform === 'windows' ? 0o644 : 0o755;
+  await deps.writeFile(dest, bytes, mode);
+  return { path: dest, target, version: deps.version };
+}

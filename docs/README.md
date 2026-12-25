@@ -46,6 +46,7 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [FAQ](faq.md) | Scope, data, agents, platforms, limits |
 | [Troubleshooting](troubleshooting.md) | Fix setup, PATH, detection, cleanup, and graph issues |
 | [Distribution](distribution.md) | Where ICM is listed, how to submit, and listing copy |
+| [VS Code Extension](../editors/vscode/README.md) | Install, features, commands, settings, and development for the ICM Agent Memory extension |
 | [Contributing](contributing.md) | Development setup, tests, docs rules, pull requests |
 | [Testing](../TESTING.md) | Unit, integration, fuzz tests, OS mocks, CI matrix |
 | [Releasing](../RELEASING.md) | One-click releases, dry runs, tags, checksums, rollback |

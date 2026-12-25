@@ -1,0 +1,356 @@
+{
+  "name": "icm-agent-memory",
+  "displayName": "ICM Agent Memory",
+  "description": "Repo-native memory and a local code graph for every coding agent. Human-side view for the icm CLI.",
+  "version": "0.1.0",
+  "publisher": "AkashdeepPatra",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Akashdeep-Patra/icm-agent-memory",
+    "directory": "editors/vscode"
+  },
+  "homepage": "https://github.com/Akashdeep-Patra/icm-agent-memory",
+  "bugs": {
+    "url": "https://github.com/Akashdeep-Patra/icm-agent-memory/issues"
+  },
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "galleryBanner": {
+    "color": "#1e1b4b",
+    "theme": "dark"
+  },
+  "keywords": [
+    "icm",
+    "icm-agent-memory",
+    "agent memory",
+    "code graph",
+    "lessons learned",
+    "ai agents",
+    "mcp"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The extension runs the icm CLI against workspace files and requires Workspace Trust."
+    },
+    "virtualWorkspaces": true
+  },
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onView:icm.main",
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "icm",
+          "title": "ICM Agent Memory",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "icm": [
+        {
+          "type": "webview",
+          "id": "icm.main",
+          "name": "ICM",
+          "contextualTitle": "ICM Agent Memory"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "icm.open",
+        "title": "Open Sidebar",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.installCli",
+        "title": "Install CLI",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.setup",
+        "title": "Set Up Repository",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.init",
+        "title": "Initialize Repository",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.connect",
+        "title": "Connect an Agent",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.remember",
+        "title": "Save a Lesson",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.rememberSelection",
+        "title": "Remember Selection as Lesson",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.openStage",
+        "title": "Open a Stage",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.openLessons",
+        "title": "Open Lessons File",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.searchLessons",
+        "title": "Search Lessons",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.refresh",
+        "title": "Refresh",
+        "category": "ICM",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "icm.graphOpen",
+        "title": "Open Graph Panel",
+        "category": "ICM",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "icm.graphExplain",
+        "title": "Explain Symbol in Graph",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.graphAffected",
+        "title": "Show Symbol Impact in Graph",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.session",
+        "title": "Session Brief",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.recall",
+        "title": "Recall Lessons",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.guide",
+        "title": "Run Guided Workflow",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.clean",
+        "title": "Clean Artifacts",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.status",
+        "title": "Show Status",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.doctor",
+        "title": "Run Doctor",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.detect",
+        "title": "Detect Agent Harness",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.graphUpdate",
+        "title": "Update Graph",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.graphLive",
+        "title": "Open Live Graph",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.graphQuery",
+        "title": "Query Graph",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.graphPath",
+        "title": "Graph Path",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.graphGodNodes",
+        "title": "Graph Top Nodes",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.graphStatus",
+        "title": "Graph Status",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.graphExport",
+        "title": "Export Graph",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.graphBenchmark",
+        "title": "Graph Benchmark",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.autoStatus",
+        "title": "Auto Status",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.autoEnable",
+        "title": "Enable Automation",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.autoDisable",
+        "title": "Disable Automation",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.autoRunDryRun",
+        "title": "Auto Run (Dry Run)",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.hookInstall",
+        "title": "Install Git Hooks",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.hookUninstall",
+        "title": "Uninstall Git Hooks",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.mcpInfo",
+        "title": "MCP Server Info",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.version",
+        "title": "Show CLI Version",
+        "category": "ICM"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "icm.rememberSelection",
+          "when": "editorHasSelection",
+          "group": "9_icm@1"
+        },
+        {
+          "command": "icm.graphExplain",
+          "when": "editorHasSelection",
+          "group": "9_icm@2"
+        },
+        {
+          "command": "icm.graphAffected",
+          "when": "editorHasSelection",
+          "group": "9_icm@3"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "icm.refresh",
+          "when": "view == icm.main",
+          "group": "navigation@1"
+        },
+        {
+          "command": "icm.graphOpen",
+          "when": "view == icm.main",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "ICM Agent Memory",
+      "properties": {
+        "icm.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "markdownDescription": "Path to the `icm` executable. Leave empty to use the bundled binary, then the extension-managed download, then `PATH` and common install folders."
+        },
+        "icm.showStatusBar": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "description": "Show ICM setup health, lesson count, and graph age in the status bar."
+        },
+        "icm.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "description": "Refresh the sidebar when ICM files change."
+        },
+        "icm.releaseVersion": {
+          "type": "string",
+          "default": "latest",
+          "scope": "application",
+          "markdownDescription": "Release tag or `latest` used by the **ICM: Install CLI** command. The download is checked against the release `SHA256SUMS` file."
+        }
+      }
+    },
+    "restrictedConfigurations": [
+      "icm.path"
+    ]
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "build:production": "node esbuild.mjs --production",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "build:tests": "node scripts/build-tests.mjs",
+    "test": "node scripts/build-tests.mjs && node scripts/run-tests.mjs",
+    "test:vscode": "vscode-test",
+    "stage-binary": "node scripts/stage-binary.mjs",
+    "package": "node esbuild.mjs --production && vsce package --no-dependencies",
+    "package:all": "node scripts/package-all.mjs",
+    "publish:dry": "node scripts/publish.mjs --dry-run",
+    "publish:marketplace": "node scripts/publish.mjs marketplace",
+    "publish:openvsx": "node scripts/publish.mjs openvsx",
+    "publish:all": "node scripts/publish.mjs marketplace openvsx"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/vscode": "^1.96.0",
+    "@vscode/test-cli": "^0.0.16",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "ovsx": "^1.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.0"
+  }
+}
