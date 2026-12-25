@@ -1,0 +1,143 @@
+name: extension
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'editors/vscode/**'
+      - 'cmd/**'
+      - 'embed.go'
+      - 'icm/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/extension.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'editors/vscode/**'
+      - 'cmd/**'
+      - 'embed.go'
+      - 'icm/**'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/extension.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: extension test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+          - os: macos-15
+            name: macos-latest
+          - os: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Build icm binary
+        shell: bash
+        run: |
+          mkdir -p bin
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            go build -trimpath -o bin/icm.exe ./cmd/icm
+          else
+            go build -trimpath -o bin/icm ./cmd/icm
+          fi
+      - name: Install extension dependencies
+        working-directory: editors/vscode
+        run: npm ci
+      - name: Typecheck
+        working-directory: editors/vscode
+        run: npm run typecheck
+      - name: Unit and CLI integration tests
+        working-directory: editors/vscode
+        run: npm test
+      - name: Build extension bundle
+        working-directory: editors/vscode
+        run: npm run build
+
+  vscode:
+    name: extension host tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Install VS Code runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0 libnss3 libgbm1 libasound2t64 || \
+            sudo apt-get install -y xvfb libgtk-3-0 libnss3 libgbm1 libasound2
+      - name: Install extension dependencies
+        working-directory: editors/vscode
+        run: npm ci
+      - name: Build
+        working-directory: editors/vscode
+        run: npm run build
+      - name: Run extension host tests
+        working-directory: editors/vscode
+        run: xvfb-run -a npm run test:vscode
+
+  package:
+    name: package VSIX files
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Install extension dependencies
+        working-directory: editors/vscode
+        run: npm ci
+      - name: Build production bundle
+        working-directory: editors/vscode
+        run: npm run build:production
+      - name: Package general and platform VSIX files
+        working-directory: editors/vscode
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ../../dist-vsix ../../dist
+          npx vsce package --no-dependencies --out ../../dist-vsix/icm-agent-memory.vsix
+          # goTarget is the bin/<target>/ folder the extension looks in; vsceTarget is the VS Code target name.
+          for pair in darwin-amd64:darwin-x64 darwin-arm64:darwin-arm64 linux-amd64:linux-x64 linux-arm64:linux-arm64 windows-amd64:win32-x64 windows-arm64:win32-arm64; do
+            target="${pair%%:*}"
+            vsce_target="${pair##*:}"
+            goos="${target%%-*}"
+            goarch="${target##*-}"
+            file="icm-${target}"
+            if [ "$goos" = "windows" ]; then file="${file}.exe"; fi
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "-s -w" -o "../../dist/${file}" ../../cmd/icm
+            node scripts/stage-binary.mjs "../../dist/${file}" "$target"
+            npx vsce package --no-dependencies --target "$vsce_target" --out "../../dist-vsix/icm-agent-memory-${vsce_target}.vsix"
+          done
+          rm -rf bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: dist-vsix/*.vsix

@@ -63,6 +63,10 @@ npx skills add Akashdeep-Patra/icm-agent-memory
 
 Direct binaries for every platform, checksum checks, source builds, and uninstall steps are in [Installation](docs/installation.md).
 
+## VS Code extension
+
+Use the **ICM Agent Memory** extension to set up the CLI, see stages and lessons, save lessons from code or a failing command, open the graph in the editor, and run every `icm` command from the sidebar. It works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. See [editors/vscode/README.md](editors/vscode/README.md).
+
 ## Quick start
 
 ```bash

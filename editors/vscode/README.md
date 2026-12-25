@@ -1,0 +1,90 @@
+# ICM Agent Memory for VS Code
+
+The human-side view of [ICM Agent Memory](https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/README.md). See your stages and lessons, save lessons from code or a failing command, open the local code graph inside the editor, and set up the `icm` CLI without leaving VS Code.
+
+All memory logic stays in the `icm` Go binary. The extension calls the CLI and shows the result. It never edits `LESSONS.md`, `CONTEXT.md`, or `graph.json` directly.
+
+This extension is not related to `rtk-ai/icm`.
+
+## What you get
+
+- **Guided setup.** Install the CLI, initialize the repository, connect an agent, and run `icm doctor` from one path.
+- **Sidebar with stages and lessons.** Five stages with the active one marked. Search lessons, filter by stage, save a lesson with a stage and pin. Every lesson opens its line in `LESSONS.md`.
+- **Remember from the editor.** Select code, right-click, and choose **ICM: Remember Selection as Lesson**.
+- **Graph inside the editor.** Open `graphify-out/graph.html` as a snapshot, or start a live view with `icm graph serve --port 0`. Right-click a symbol for **Explain** and **Show impact**.
+- **Status bar.** Setup health, lesson count, and graph age at a glance. Click to open the sidebar or fix setup.
+- **Lesson from a failure.** When a terminal command fails and shell integration is active, the extension offers to save a lesson. It never saves without your click.
+- **Every ICM command.** A Tools tab lists all commands: session, recall, guide, clean, status, doctor, detect, init, connect, graph update, query, explain, path, affected, top nodes, export, benchmark, cluster, label, auto status/run/enable/disable, hook install/uninstall, MCP info, and version.
+- **React UI.** The sidebar uses React with a small accessible component layer: tab keyboard navigation, labelled fields, focus rings, and theme colors from VS Code.
+
+## Install
+
+Install **ICM Agent Memory** from the VS Code Marketplace or Open VSX. The same package works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. It runs as a workspace extension, so it works over SSH, WSL, Dev Containers, and Codespaces.
+
+Choose one CLI path:
+
+1. **Bundled.** Platform packages such as `icm-agent-memory-darwin-arm64.vsix` include the `icm` binary. Nothing else to install.
+2. **Extension-managed download.** In the general package, click **Install CLI**. The extension downloads the release binary for your platform and checks its SHA-256 against the release `SHA256SUMS` file. The binary is stored in the extension storage folder.
+3. **Your own install.** Install `icm` with Homebrew, Scoop, winget, or Go, or set `icm.path`. See [Installation](https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/docs/installation.md).
+
+## Use it
+
+1. Open a project folder. Trust the workspace when VS Code asks; the extension runs the CLI on repository files and requires Workspace Trust.
+2. Open the ICM icon in the activity bar.
+3. Click **Set Up Repository** (or **Install CLI** first when the general package asks).
+4. Save a lesson in the **Lessons** tab, or select code and right-click **ICM: Remember Selection as Lesson**.
+5. Open the **Graph** panel. Use **Build graph**, then open the snapshot or the live view.
+6. Use the **Tools** tab for every other command. Output goes to the **ICM Agent Memory** output channel.
+
+## Commands
+
+All commands are in the Command Palette under **ICM**:
+
+`icm.open`, `icm.installCli`, `icm.setup`, `icm.init`, `icm.connect`, `icm.remember`, `icm.rememberSelection`, `icm.openStage`, `icm.openLessons`, `icm.searchLessons`, `icm.refresh`, `icm.graphOpen`, `icm.graphLive`, `icm.graphUpdate`, `icm.graphExplain`, `icm.graphAffected`, `icm.graphQuery`, `icm.graphPath`, `icm.graphGodNodes`, `icm.graphStatus`, `icm.graphExport`, `icm.graphBenchmark`, `icm.session`, `icm.recall`, `icm.guide`, `icm.clean`, `icm.status`, `icm.doctor`, `icm.detect`, `icm.autoStatus`, `icm.autoEnable`, `icm.autoDisable`, `icm.autoRunDryRun`, `icm.hookInstall`, `icm.hookUninstall`, `icm.mcpInfo`, `icm.version`.
+
+## Settings
+
+| Setting | Default | Effect |
+|---------|---------|--------|
+| `icm.path` | empty | Path to the `icm` executable. Empty uses the bundled binary, then the managed download, then `PATH` and common install folders. |
+| `icm.showStatusBar` | `true` | Show setup health, lesson count, and graph age in the status bar. |
+| `icm.autoRefresh` | `true` | Refresh the sidebar when ICM files change. |
+| `icm.releaseVersion` | `latest` | Release tag or `latest` used by **Install CLI**. |
+
+`icm.path` is a restricted configuration. Workspace values are ignored until the workspace is trusted.
+
+## Safety and limits
+
+- Commands run with argument arrays, never through a shell. The binary is found in this order: `icm.path`, bundled binary, managed download, `PATH`, common install folders.
+- `icm init` never overwrites files. `icm connect claude` also writes `~/.claude/skills/icm-guide/SKILL.md`, so the extension asks first.
+- `icm clean`, `icm guide`, `icm init`, `icm connect`, and `icm hook install` ask for confirmation.
+- Lessons are plain Markdown and may contain secrets from code or logs. The extension shows the lesson text before save. Review lessons before you commit.
+- The live graph panel starts `icm graph serve` on a free localhost port and stops it when the panel closes or the extension deactivates. In remote workspaces the URL is mapped with `vscode.env.asExternalUri`.
+- The graph panel reuses the dashboard built into the `icm` binary (`graph.html` and `icm graph serve`). The sidebar is a React webview.
+- The extension requires VS Code 1.96 or newer for the best proxy support. Remote windows install the extension on the remote host, so the CLI also runs there.
+- The extension does not support Restricted Mode.
+
+## Development
+
+```bash
+cd editors/vscode
+npm install
+npm run build          # bundle extension and React sidebar
+npm run typecheck
+npm test               # unit tests plus real CLI integration tests
+npm run build:production && vsce package --no-dependencies
+```
+
+The integration tests use the binary at `bin/icm` (or `ICM_TEST_BINARY`). Build it first from the repository root with `make build`.
+
+Extension host tests run the extension inside VS Code:
+
+```bash
+npm run test:vscode
+```
+
+Package all platform VSIX files (needs `make release` in the repository root and `vsce` on `PATH`):
+
+```bash
+npm run package:all
+```

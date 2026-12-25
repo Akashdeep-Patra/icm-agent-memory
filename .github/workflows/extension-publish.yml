@@ -1,0 +1,137 @@
+name: extension-publish
+
+on:
+  push:
+    tags:
+      - "extension-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Extension version x.y.z (no pre-release suffix). Leave empty to use package.json."
+        required: false
+        default: ""
+        type: string
+      registry:
+        description: "Registry to publish"
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - marketplace
+          - openvsx
+      dry_run:
+        description: "Build and print publish commands; do not upload"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: extension-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: package and publish extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Resolve extension version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -eu
+          VERSION="${INPUT_VERSION:-}"
+          if [ -z "$VERSION" ] && [ "$EVENT_NAME" = "push" ]; then
+            VERSION="${REF_NAME#extension-v}"
+          fi
+          if [ -n "$VERSION" ]; then
+            if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "error: version must be plain x.y.z (the Marketplace rejects semver pre-release suffixes)" >&2
+              exit 1
+            fi
+            (cd editors/vscode && npm version "$VERSION" --no-git-tag-version --allow-same-version)
+          fi
+          echo "extension version: $(node -p "require('./editors/vscode/package.json').version")"
+      - name: Build CLI binaries for tests and platform packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p bin dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            go build -trimpath -o bin/icm.exe ./cmd/icm
+          else
+            go build -trimpath -o bin/icm ./cmd/icm
+          fi
+          for pair in darwin-amd64:darwin-x64 darwin-arm64:darwin-arm64 linux-amd64:linux-x64 linux-arm64:linux-arm64 windows-amd64:win32-x64 windows-arm64:win32-arm64; do
+            target="${pair%%:*}"
+            goos="${target%%-*}"
+            goarch="${target##*-}"
+            file="icm-${target}"
+            if [ "$goos" = "windows" ]; then file="${file}.exe"; fi
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "-s -w" -o "dist/${file}" ./cmd/icm
+          done
+      - name: Install extension dependencies
+        working-directory: editors/vscode
+        run: npm ci
+      - name: Typecheck and test
+        working-directory: editors/vscode
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run typecheck
+          npm test
+      - name: Package all VSIX files
+        working-directory: editors/vscode
+        run: npm run package:all
+      - name: Publish
+        working-directory: editors/vscode
+        shell: bash
+        env:
+          REGISTRY: ${{ inputs.registry || 'all' }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+          OVSX_REGISTRY_URL: ${{ vars.OVSX_REGISTRY_URL }}
+        run: |
+          set -euo pipefail
+          REG="${REGISTRY:-all}"
+          EXTRA=""
+          if [ "${DRY_RUN:-false}" = "true" ]; then EXTRA="--dry-run"; fi
+
+          if [ "$REG" = "all" ] || [ "$REG" = "marketplace" ]; then
+            if [ -n "${VSCE_PAT:-}" ]; then
+              node scripts/publish.mjs marketplace $EXTRA
+            else
+              node scripts/publish.mjs marketplace --oidc $EXTRA
+            fi
+          fi
+
+          if [ "$REG" = "all" ] || [ "$REG" = "openvsx" ]; then
+            if [ -n "${OVSX_PAT:-}" ]; then
+              node scripts/publish.mjs openvsx $EXTRA
+            else
+              node scripts/publish.mjs openvsx --trusted $EXTRA
+            fi
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: editors/vscode/dist-vsix/*.vsix
+          if-no-files-found: error

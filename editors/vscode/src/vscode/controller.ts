@@ -1,0 +1,832 @@
+import os from 'node:os';
+import path from 'node:path';
+import * as vscode from 'vscode';
+import {
+  HARNESSES,
+  STAGES,
+  isStageId,
+  type CliInfo,
+  type IcmState,
+  type LastResult,
+  type StageId,
+  type ViewModel,
+  type WebviewMessage,
+} from '../shared/protocol';
+import { getTool, buildToolArgs } from '../shared/tools';
+import { installCliBinary } from '../core/install';
+import { locateIcm, type LocatedCli } from '../core/locator';
+import { nodeRunner, type CliResult } from '../core/runner';
+import { collectState } from '../core/state';
+import {
+  GRAPH_HTML_REL,
+  LESSONS_REL,
+  isFile,
+  resolveWorkspaceRoot,
+} from '../core/workspace';
+
+export const INSTALL_DOCS_URL = 'https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/docs/installation.md';
+
+export interface GraphPanelLike {
+  open(root: string, mode: 'snapshot' | 'live'): Promise<void>;
+  reload(): Promise<void>;
+}
+
+function emptyBase(platform: string, arch: string): IcmState {
+  return {
+    cli: { found: false },
+    root: null,
+    workspaceName: null,
+    trusted: false,
+    initialized: false,
+    stages: STAGES.map((stage) => ({ ...stage, file: `icm/${stage.id}/CONTEXT.md`, exists: false })),
+    lessons: [],
+    graph: { exists: false, nodes: 0, edges: 0 },
+    auto: null,
+    doctor: null,
+    harness: null,
+    detectedAgents: [],
+    activeStage: '01-problem',
+    platform: { os: platform, arch },
+  };
+}
+
+function quoteArg(arg: string): string {
+  return /^[A-Za-z0-9_./:@%+=,-]+$/.test(arg) ? arg : JSON.stringify(arg);
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+export class IcmController implements vscode.Disposable {
+  private readonly output: vscode.OutputChannel;
+  private readonly changeEmitter = new vscode.EventEmitter<ViewModel>();
+  private baseState: IcmState;
+  private busy: string | null = null;
+  private lastResult: LastResult | null = null;
+  private refreshing = false;
+  private refreshQueued = false;
+  private lastRefreshAt = 0;
+  private readonly versionCache = new Map<string, string>();
+  private refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  private graphPanel: GraphPanelLike | undefined;
+  private disposed = false;
+
+  readonly onDidChange = this.changeEmitter.event;
+
+  constructor(private readonly context: vscode.ExtensionContext) {
+    this.output = vscode.window.createOutputChannel('ICM Agent Memory');
+    this.baseState = emptyBase(process.platform, process.arch);
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    this.changeEmitter.dispose();
+    this.output.dispose();
+  }
+
+  get viewModel(): ViewModel {
+    return { ...this.baseState, busy: this.busy, lastResult: this.lastResult };
+  }
+
+  setGraphPanel(panel: GraphPanelLike): void {
+    this.graphPanel = panel;
+  }
+
+  showOutput(): void {
+    this.output.show(true);
+  }
+
+  private emit(): void {
+    if (this.disposed) return;
+    this.changeEmitter.fire(this.viewModel);
+  }
+
+  private get config(): vscode.WorkspaceConfiguration {
+    return vscode.workspace.getConfiguration('icm');
+  }
+
+  private workspaceFolders(): string[] {
+    return (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath);
+  }
+
+  private activeFilePath(): string | undefined {
+    return vscode.window.activeTextEditor?.document.uri.fsPath;
+  }
+
+  getRoot(): string | null {
+    const resolved = resolveWorkspaceRoot({
+      folders: this.workspaceFolders(),
+      activeFile: this.activeFilePath(),
+    });
+    return resolved?.root ?? null;
+  }
+
+  workspaceName(root: string | null): string | null {
+    if (!root) return null;
+    return path.basename(root);
+  }
+
+  hasWorkspaceRoot(): boolean {
+    return this.getRoot() !== null;
+  }
+
+  locateCli(): LocatedCli {
+    const configured = vscode.workspace.isTrusted ? this.config.get<string>('icm.path', '') : '';
+    return locateIcm({
+      configured,
+      bundledDir: path.join(this.context.extensionPath, 'bin'),
+      managedDir: path.join(this.context.globalStorageUri.fsPath, 'bin'),
+      envPath: process.env.PATH ?? process.env.Path ?? '',
+      platform: process.platform,
+      arch: process.arch,
+      home: os.homedir(),
+      exists: isFile,
+    });
+  }
+
+  getSpawnInfo(): { binaryPath: string; root: string } | null {
+    const located = this.locateCli();
+    const root = this.getRoot();
+    if (!located.found || !located.path || !root) return null;
+    return { binaryPath: located.path, root };
+  }
+
+  /** Clear cached CLI metadata after a config change or a CLI install. */
+  invalidateCliCache(): void {
+    this.versionCache.clear();
+  }
+
+  /** Refresh only when the active editor points to a different project root. */
+  refreshIfRootChanged(): void {
+    if (this.getRoot() !== this.baseState.root) this.scheduleRefresh();
+  }
+
+  /** Re-run state collection. Coalesces overlapping requests. */
+  async refresh(): Promise<void> {
+    if (this.refreshing) {
+      this.refreshQueued = true;
+      return;
+    }
+    this.refreshing = true;
+    try {
+      do {
+        this.refreshQueued = false;
+        await this.refreshNow();
+      } while (this.refreshQueued && !this.disposed);
+    } finally {
+      this.refreshing = false;
+    }
+  }
+
+  scheduleRefresh(delayMs = 450): void {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    this.refreshTimer = setTimeout(() => {
+      this.refreshTimer = undefined;
+      void this.refresh();
+    }, delayMs);
+  }
+
+  private async refreshNow(): Promise<void> {
+    const located = this.locateCli();
+    const cli: CliInfo = located.found
+      ? { found: true, path: located.path, source: located.source }
+      : { found: false, source: located.source };
+    let root = this.getRoot();
+    if (root && !this.baseState.root) {
+      const resolved = resolveWorkspaceRoot({ folders: this.workspaceFolders(), activeFile: this.activeFilePath() });
+      root = resolved?.root ?? root;
+    }
+    const trusted = vscode.workspace.isTrusted;
+    const knownVersion = located.found && located.path ? this.versionCache.get(located.path) : undefined;
+    try {
+      this.baseState = await collectState({
+        root,
+        workspaceName: this.workspaceName(root),
+        cli,
+        runner: nodeRunner,
+        trusted,
+        platform: process.platform,
+        arch: process.arch,
+        home: os.homedir(),
+        env: process.env,
+        extensionIds: vscode.extensions.all.map((e) => e.id),
+        knownVersion,
+      });
+      const version = this.baseState.cli.version;
+      if (version && located.path) this.versionCache.set(located.path, version);
+    } catch (err) {
+      this.output.appendLine(`state refresh failed: ${errorMessage(err)}`);
+    }
+    this.lastRefreshAt = Date.now();
+    this.emit();
+  }
+
+  private setResult(result: LastResult): void {
+    this.lastResult = result;
+    this.emit();
+  }
+
+  private setResultFromExec(label: string, res: CliResult): void {
+    if (res.error && res.code === null) {
+      const reason = res.timedOut ? `timed out` : res.error;
+      this.setResult({ kind: 'error', text: `${label}: ${reason}` });
+      return;
+    }
+    const raw = (res.stderr.trim() || res.stdout.trim()).trim();
+    if (res.code === 0) {
+      const firstLine = res.stdout.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? '';
+      this.setResult({ kind: 'success', text: firstLine ? `${label}: ${firstLine}` : `${label}: ok`, detail: raw.slice(0, 800) || undefined });
+      return;
+    }
+    if (res.code === 4) {
+      this.setResult({ kind: 'info', text: `${label}: no match found in the graph.`, detail: raw.slice(0, 800) || undefined });
+      return;
+    }
+    const detail = raw || res.error || `exit code ${res.code ?? 'unknown'}`;
+    this.setResult({ kind: 'error', text: `${label}: ${detail.split(/\r?\n/)[0] ?? detail}`, detail: detail.slice(0, 800) });
+  }
+
+  private async exec(args: string[], label: string): Promise<CliResult> {
+    const located = this.locateCli();
+    if (!located.found || !located.path) {
+      this.output.appendLine(`[${label}] icm CLI not found.`);
+      return { code: null, stdout: '', stderr: '', timedOut: false, error: 'icm CLI not found' };
+    }
+    const root = this.getRoot();
+    this.output.appendLine(`$ icm ${args.map(quoteArg).join(' ')}${root ? `  (cwd: ${root})` : ''}`);
+    const res = await nodeRunner.run(located.path, args, { cwd: root ?? undefined, timeoutMs: 180_000 });
+    if (res.stdout.trim()) this.output.appendLine(res.stdout.trimEnd());
+    if (res.stderr.trim()) this.output.appendLine(res.stderr.trimEnd());
+    if (res.error) this.output.appendLine(`error: ${res.error}`);
+    this.output.appendLine(`exit: ${res.code ?? 'none'}`);
+    return res;
+  }
+
+  private async withBusy<T>(label: string, fn: () => Promise<T>): Promise<T | undefined> {
+    const started = Date.now();
+    this.busy = label;
+    this.emit();
+    try {
+      return await fn();
+    } catch (err) {
+      this.setResult({ kind: 'error', text: `${label}: ${errorMessage(err)}` });
+      return undefined;
+    } finally {
+      this.busy = null;
+      await this.refresh();
+      if (Date.now() - started < 250) this.output.appendLine(`${label}: done`);
+    }
+  }
+
+  private async confirm(message: string, action = 'Continue'): Promise<boolean> {
+    const choice = await vscode.window.showWarningMessage(message, { modal: true }, action);
+    return choice === action;
+  }
+
+  private requireRoot(): string | null {
+    const root = this.getRoot();
+    if (!root) {
+      void vscode.window.showWarningMessage('Open a folder before you use ICM.');
+      return null;
+    }
+    return root;
+  }
+
+  // ---------- Actions ----------
+
+  async installCli(): Promise<void> {
+    const located = this.locateCli();
+    if (located.found) {
+      void vscode.window.showInformationMessage(`icm is already available at ${located.path ?? 'PATH'}.`);
+      return;
+    }
+    const configured = vscode.workspace.isTrusted ? this.config.get<string>('icm.path', '').trim() : '';
+    if (configured) {
+      const pick = await vscode.window.showErrorMessage(
+        `icm.path is "${configured}", but that file does not exist.`,
+        'Open Settings',
+      );
+      if (pick === 'Open Settings') await vscode.commands.executeCommand('workbench.action.openSettings', 'icm.path');
+      return;
+    }
+    const version = this.config.get<string>('icm.releaseVersion', 'latest') || 'latest';
+    const destDir = path.join(this.context.globalStorageUri.fsPath, 'bin');
+    try {
+      const res = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: 'Installing icm CLI',
+          cancellable: false,
+        },
+        async (progress) => {
+          progress.report({ message: `Downloading ${version} binary for ${process.platform}/${process.arch}` });
+          return installCliBinary({
+            version,
+            destDir,
+            platform: process.platform,
+            arch: process.arch,
+          });
+        },
+      );
+      this.output.appendLine(`Installed icm ${res.version} (${res.target}) to ${res.path}`);
+      this.versionCache.clear();
+      await this.refresh();
+      if (this.baseState.cli.found) {
+        const ver = this.baseState.cli.version ? ` v${this.baseState.cli.version}` : '';
+        const pick = await vscode.window.showInformationMessage(`ICM CLI${ver} installed. Next: set up this repository.`, 'Set Up');
+        if (pick === 'Set Up') await this.setupAll();
+      } else {
+        const pick = await vscode.window.showWarningMessage(
+          'The binary was downloaded but did not run. Check the output for details.',
+          'Show Output',
+        );
+        if (pick === 'Show Output') this.showOutput();
+      }
+    } catch (err) {
+      const message = errorMessage(err);
+      this.output.appendLine(`install failed: ${message}`);
+      this.setResult({ kind: 'error', text: `Install failed: ${message}` });
+      const pick = await vscode.window.showErrorMessage(`ICM CLI install failed: ${message}`, 'Open install docs', 'Set CLI path');
+      if (pick === 'Open install docs') await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
+      else if (pick === 'Set CLI path') await vscode.commands.executeCommand('workbench.action.openSettings', 'icm.path');
+    }
+  }
+
+  async setupAll(harness?: string): Promise<void> {
+    if (!vscode.workspace.isTrusted) {
+      void vscode.window.showWarningMessage('Trust this workspace before you use ICM.');
+      return;
+    }
+    let located = this.locateCli();
+    if (!located.found) {
+      const pick = await vscode.window.showWarningMessage(
+        'The icm CLI was not found. Install it now?',
+        'Install CLI',
+        'Open install docs',
+      );
+      if (pick === 'Install CLI') await this.installCli();
+      else if (pick === 'Open install docs') await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
+      else return;
+      located = this.locateCli();
+      if (!located.found) return;
+    }
+    const root = this.requireRoot();
+    if (!root) return;
+    await this.refresh();
+    if (!this.baseState.initialized) {
+      const ok = await this.confirm(
+        `Initialize ICM in ${root}? This creates missing ICM folders, rule files, the lessons file, and auto config. Existing files are not overwritten.`,
+        'Initialize',
+      );
+      if (!ok) return;
+      await this.withBusy('Initializing ICM', async () => {
+        const res = await this.exec(['init', '--harness', 'auto'], 'init');
+        this.setResultFromExec('Initialized repository', res);
+      });
+      if (this.lastResult?.kind === 'error') {
+        const pick = await vscode.window.showErrorMessage(`Setup failed: ${this.lastResult.text}`, 'Show Output');
+        if (pick === 'Show Output') this.showOutput();
+        return;
+      }
+    }
+    let target = harness;
+    if (!target) {
+      const detected = this.baseState.detectedAgents;
+      const preferred = detected[0];
+      const items: (vscode.QuickPickItem & { harness: string })[] = [
+        ...(preferred ? [{ label: preferred, description: 'detected in this workspace', harness: preferred }] : []),
+        ...HARNESSES.filter((h) => h !== preferred).map((h) => ({
+          label: h,
+          description: h === 'agents' ? 'any agent that reads AGENTS.md' : undefined,
+          harness: h,
+        })),
+      ];
+      const picked = await vscode.window.showQuickPick(items, {
+        placeHolder: 'Connect an agent harness (runs icm connect)',
+        ignoreFocusOut: true,
+      });
+      if (!picked) return;
+      target = picked.harness;
+    }
+    await this.connectHarness(target, true);
+    if (this.lastResult?.kind === 'error') return;
+    await this.withBusy('Checking setup', async () => {
+      const res = await this.exec(['doctor'], 'doctor');
+      this.setResultFromExec('Setup check', res);
+    });
+    const result = this.lastResult;
+    if (result?.kind === 'error') {
+      const pick = await vscode.window.showErrorMessage(`ICM setup needs attention: ${result.text}`, 'Run Doctor', 'Show Output');
+      if (pick === 'Run Doctor') await this.promptRunTool('doctor');
+      else if (pick === 'Show Output') this.showOutput();
+    } else {
+      const pick = await vscode.window.showInformationMessage(
+        'ICM setup is ready. Save your first lesson from the sidebar.',
+        'Open Sidebar',
+      );
+      if (pick === 'Open Sidebar') await vscode.commands.executeCommand('icm.open');
+    }
+  }
+
+  async initRepo(harness = 'auto'): Promise<void> {
+    const root = this.requireRoot();
+    if (!root) return;
+    const ok = await this.confirm(
+      `Initialize ICM in ${root}? Existing files are not overwritten.`,
+      'Initialize',
+    );
+    if (!ok) return;
+    await this.withBusy('Initializing ICM', async () => {
+      const args = ['init', '--harness', harness || 'auto'];
+      const res = await this.exec(args, 'init');
+      this.setResultFromExec('Initialized repository', res);
+    });
+  }
+
+  async connectHarness(harness: string, skipConfirm = false): Promise<void> {
+    const valid = harness === 'auto' || (HARNESSES as readonly string[]).includes(harness);
+    if (!valid) {
+      this.setResult({ kind: 'error', text: `Unknown harness: ${harness}` });
+      return;
+    }
+    if (!skipConfirm) {
+      const note =
+        harness === 'claude'
+          ? 'Connect claude? This adds missing rule files and copies SKILL.md to ~/.claude/skills/icm-guide/SKILL.md.'
+          : `Connect ${harness}? This adds missing rule files and never overwrites existing files.`;
+      const ok = await this.confirm(note, 'Connect');
+      if (!ok) return;
+    }
+    await this.withBusy(`Connecting ${harness}`, async () => {
+      const res = await this.exec(['connect', harness], 'connect');
+      this.setResultFromExec(`Connected ${harness}`, res);
+    });
+  }
+
+  async remember(text: string, stage: string, pin: boolean): Promise<CliResult | undefined> {
+    const clean = text.replace(/\s+/g, ' ').trim();
+    if (!clean) {
+      this.setResult({ kind: 'error', text: 'Lesson text is empty.' });
+      return undefined;
+    }
+    const args = ['remember'];
+    if (pin) args.push('--pin');
+    args.push(clean);
+    if (stage) {
+      if (!isStageId(stage)) {
+        this.setResult({ kind: 'error', text: `Unknown stage: ${stage}` });
+        return undefined;
+      }
+      args.push(stage);
+    }
+    let result: CliResult | undefined;
+    await this.withBusy('Saving lesson', async () => {
+      result = await this.exec(args, 'remember');
+      this.setResultFromExec(pin ? 'Saved pinned lesson' : 'Saved lesson', result);
+    });
+    return result;
+  }
+
+  async promptRemember(prefill?: string): Promise<void> {
+    const text = await vscode.window.showInputBox({
+      title: 'ICM: Save a lesson',
+      prompt: 'Lesson text. It is saved to graphify-out/memory/LESSONS.md as plain Markdown.',
+      value: (prefill ?? '').replace(/\s+/g, ' ').trim().slice(0, 400),
+      placeHolder: 'Run migrations before integration tests',
+      ignoreFocusOut: true,
+    });
+    if (text === undefined) return;
+    if (!text.trim()) {
+      void vscode.window.showWarningMessage('Lesson text is empty. Nothing was saved.');
+      return;
+    }
+    const stagePick = await vscode.window.showQuickPick(
+      STAGES.map((s) => ({ label: s.id, description: s.title, detail: s.hint })),
+      { placeHolder: 'Select the stage for this lesson', ignoreFocusOut: true },
+    );
+    if (!stagePick) return;
+    const stage = isStageId(stagePick.label) ? stagePick.label : '05-reflection';
+    const pinPick = await vscode.window.showQuickPick(
+      [
+        { label: 'Save normally', description: 'Subject to the lesson line cap', pin: false },
+        { label: 'Save and pin', description: 'Kept during trimming', pin: true },
+      ],
+      { placeHolder: 'Pin this lesson?', ignoreFocusOut: true },
+    );
+    if (!pinPick) return;
+    await this.remember(text, stage, pinPick.pin);
+    if (this.lastResult?.kind === 'success') {
+      const pick = await vscode.window.showInformationMessage(this.lastResult.text, 'Open Lessons');
+      if (pick === 'Open Lessons') await this.openLessons();
+    } else if (this.lastResult?.kind === 'error') {
+      const pick = await vscode.window.showErrorMessage(this.lastResult.text, 'Show Output');
+      if (pick === 'Show Output') this.showOutput();
+    }
+  }
+
+  async rememberFromSelection(): Promise<void> {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) {
+      void vscode.window.showWarningMessage('Open a file and select text first.');
+      return;
+    }
+    const selection = editor.document.getText(editor.selection).replace(/\s+/g, ' ').trim();
+    if (!selection) {
+      void vscode.window.showWarningMessage('Select text first.');
+      return;
+    }
+    await this.promptRemember(selection);
+  }
+
+  async runTool(
+    toolId: string,
+    values: Record<string, string> = {},
+    opts: { skipConfirm?: boolean; quiet?: boolean; reloadGraph?: boolean } = {},
+  ): Promise<CliResult | undefined> {
+    const tool = getTool(toolId);
+    if (!tool) {
+      this.setResult({ kind: 'error', text: `Unknown tool: ${toolId}` });
+      return undefined;
+    }
+    let args: string[];
+    try {
+      args = buildToolArgs(tool, values);
+    } catch (err) {
+      this.setResult({ kind: 'error', text: errorMessage(err) });
+      return undefined;
+    }
+    if (tool.confirm && !opts.skipConfirm) {
+      const ok = await this.confirm(tool.confirm);
+      if (!ok) return undefined;
+    }
+    let result: CliResult | undefined;
+    await this.withBusy(tool.title, async () => {
+      result = await this.exec(args, tool.id);
+      this.setResultFromExec(tool.title, result);
+    });
+    if (opts.reloadGraph && result?.code === 0 && this.graphPanel) {
+      await this.graphPanel.reload();
+    }
+    if (!opts.quiet) await this.notifyResult();
+    return result;
+  }
+
+  private async notifyResult(): Promise<void> {
+    const result = this.lastResult;
+    if (!result) return;
+    if (result.kind === 'error') {
+      const pick = await vscode.window.showErrorMessage(result.text, 'Show Output');
+      if (pick === 'Show Output') this.showOutput();
+    } else if (result.kind === 'success') {
+      const pick = await vscode.window.showInformationMessage(result.text, 'Show Output');
+      if (pick === 'Show Output') this.showOutput();
+    } else {
+      const pick = await vscode.window.showInformationMessage(result.text, 'Show Output');
+      if (pick === 'Show Output') this.showOutput();
+    }
+  }
+
+  async runToolWithUi(toolId: string): Promise<void> {
+    const tool = getTool(toolId);
+    if (!tool) return;
+    if (tool.inputs.length > 0) {
+      await this.promptRunTool(toolId);
+      return;
+    }
+    await this.runTool(toolId, {}, { reloadGraph: toolId === 'graph-update' });
+  }
+
+  async promptRunTool(toolId: string): Promise<void> {
+    const tool = getTool(toolId);
+    if (!tool) return;
+    if (toolId === 'remember') {
+      await this.promptRemember();
+      return;
+    }
+    const values: Record<string, string> = {};
+    for (const input of tool.inputs) {
+      if (input.kind === 'text') {
+        const value = await vscode.window.showInputBox({
+          title: `ICM: ${tool.title}`,
+          prompt: input.label,
+          placeHolder: input.placeholder,
+          value: input.defaultValue ?? '',
+          ignoreFocusOut: true,
+        });
+        if (value === undefined) return;
+        values[input.key] = value;
+      } else {
+        const options = input.options ?? [];
+        const picked = await vscode.window.showQuickPick(
+          options.map((o) => ({
+            label: o,
+            description: input.defaultValue === o ? 'default' : undefined,
+          })),
+          { placeHolder: `Select ${input.label}`, ignoreFocusOut: true },
+        );
+        if (!picked) return;
+        values[input.key] = picked.label;
+      }
+    }
+    await this.runTool(toolId, values, { reloadGraph: toolId === 'graph-update' });
+  }
+
+  private symbolCandidate(): string {
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) return '';
+    const selected = editor.document.getText(editor.selection).trim();
+    const match = /[A-Za-z_$][\w$]*/.exec(selected);
+    return match ? match[0] : '';
+  }
+
+  async explainFromSelection(): Promise<void> {
+    const candidate = this.symbolCandidate();
+    const symbol = await vscode.window.showInputBox({
+      title: 'ICM: Explain symbol in graph',
+      prompt: 'Symbol name (runs icm graph explain)',
+      value: candidate,
+      placeHolder: 'Handler',
+      ignoreFocusOut: true,
+    });
+    if (!symbol?.trim()) return;
+    await this.runTool('graph-explain', { symbol: symbol.trim() });
+  }
+
+  async affectedFromSelection(): Promise<void> {
+    const candidate = this.symbolCandidate();
+    const symbol = await vscode.window.showInputBox({
+      title: 'ICM: Show symbol impact',
+      prompt: 'Symbol name (runs icm graph affected --depth 2)',
+      value: candidate,
+      placeHolder: 'Handler',
+      ignoreFocusOut: true,
+    });
+    if (!symbol?.trim()) return;
+    await this.runTool('graph-affected', { symbol: symbol.trim(), depth: '2' });
+  }
+
+  async promptOpenStage(): Promise<void> {
+    const picked = await vscode.window.showQuickPick(
+      this.baseState.stages.map((s) => ({
+        label: s.id,
+        description: s.title,
+        detail: s.hint,
+        stage: s.id,
+      })),
+      { placeHolder: 'Open a stage CONTEXT.md', ignoreFocusOut: true },
+    );
+    if (picked) await this.openStage(picked.stage);
+  }
+
+  async openStage(stage: string): Promise<void> {
+    if (!isStageId(stage)) return;
+    const root = this.requireRoot();
+    if (!root) return;
+    const rel = path.join('icm', stage, 'CONTEXT.md');
+    if (!isFile(path.join(root, rel))) {
+      const pick = await vscode.window.showWarningMessage(
+        `Stage file not found: icm/${stage}/CONTEXT.md. Run ICM setup first.`,
+        'Set Up',
+      );
+      if (pick === 'Set Up') await this.setupAll();
+      return;
+    }
+    await this.openFileAtLine(rel, 1);
+  }
+
+  async openLessons(line?: number): Promise<void> {
+    const root = this.requireRoot();
+    if (!root) return;
+    if (!isFile(path.join(root, LESSONS_REL))) {
+      const pick = await vscode.window.showWarningMessage('No lessons file yet. Run ICM setup first.', 'Set Up');
+      if (pick === 'Set Up') await this.setupAll();
+      return;
+    }
+    await this.openFileAtLine(LESSONS_REL, line ?? 1);
+  }
+
+  async openFileAtLine(relPath: string, line: number): Promise<void> {
+    const root = this.requireRoot();
+    if (!root) return;
+    const uri = vscode.Uri.file(path.join(root, relPath));
+    try {
+      const doc = await vscode.workspace.openTextDocument(uri);
+      const editor = await vscode.window.showTextDocument(doc, { preview: false });
+      const zero = Math.max(0, Math.min(doc.lineCount - 1, line - 1));
+      const pos = new vscode.Position(zero, 0);
+      editor.selection = new vscode.Selection(pos, pos);
+      editor.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+    } catch (err) {
+      void vscode.window.showErrorMessage(`Cannot open ${relPath}: ${errorMessage(err)}`);
+    }
+  }
+
+  async searchLessons(): Promise<void> {
+    const lessons = this.baseState.lessons;
+    if (lessons.length === 0) {
+      void vscode.window.showInformationMessage('No lessons saved yet.');
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(
+      lessons
+        .slice()
+        .reverse()
+        .map((lesson) => ({
+          label: `${lesson.pinned ? '$(pin) ' : ''}${lesson.text}`,
+          description: lesson.stage || 'no stage',
+          detail: lesson.timestamp,
+          line: lesson.line,
+        })),
+      { placeHolder: 'Search lessons', matchOnDescription: true, matchOnDetail: true },
+    );
+    if (picked) await this.openLessons(picked.line);
+  }
+
+  async openGraph(): Promise<void> {
+    const root = this.requireRoot();
+    if (!root || !this.graphPanel) return;
+    await this.graphPanel.open(root, 'snapshot');
+  }
+
+  async openGraphLive(): Promise<void> {
+    const root = this.requireRoot();
+    if (!root || !this.graphPanel) return;
+    await this.graphPanel.open(root, 'live');
+  }
+
+  async openGraphHtmlInEditor(): Promise<void> {
+    const root = this.requireRoot();
+    if (!root) return;
+    if (!isFile(path.join(root, GRAPH_HTML_REL))) {
+      void vscode.window.showWarningMessage('graph.html is not built yet. Run ICM: Update Graph.');
+      return;
+    }
+    await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, GRAPH_HTML_REL)), { preview: true });
+  }
+
+  async openSettings(): Promise<void> {
+    await vscode.commands.executeCommand('workbench.action.openSettings', 'icm');
+  }
+
+  /** Handle one message from the React sidebar. */
+  async handleMessage(msg: WebviewMessage): Promise<void> {
+    try {
+      switch (msg.type) {
+        case 'ready':
+          // The provider may send a state right after activation refreshed it.
+          // Skip the extra CLI round trip when the data is fresh.
+          if (Date.now() - this.lastRefreshAt > 800) await this.refresh();
+          break;
+        case 'refresh':
+          await this.refresh();
+          break;
+        case 'installCli':
+          await this.installCli();
+          break;
+        case 'setupAll':
+          await this.setupAll(msg.harness);
+          break;
+        case 'init':
+          await this.initRepo(msg.harness);
+          break;
+        case 'connect':
+          await this.connectHarness(msg.harness);
+          break;
+        case 'openStage':
+          await this.openStage(msg.stage);
+          break;
+        case 'openLessons':
+          await this.openLessons(msg.line);
+          break;
+        case 'remember':
+          await this.remember(msg.text, msg.stage, msg.pin);
+          break;
+        case 'runTool':
+          await this.runTool(msg.tool, msg.args ?? {}, { quiet: true, reloadGraph: msg.tool === 'graph-update' });
+          break;
+        case 'openGraph':
+          await this.openGraph();
+          break;
+        case 'openGraphLive':
+          await this.openGraphLive();
+          break;
+        case 'updateGraph':
+          await this.runTool('graph-update', {}, { quiet: true, reloadGraph: true });
+          break;
+        case 'openSettings':
+          await this.openSettings();
+          break;
+        default: {
+          const never: never = msg;
+          this.output.appendLine(`unknown message: ${JSON.stringify(never)}`);
+        }
+      }
+    } catch (err) {
+      const message = errorMessage(err);
+      this.output.appendLine(`message failed: ${message}`);
+      this.setResult({ kind: 'error', text: message });
+    }
+  }
+}

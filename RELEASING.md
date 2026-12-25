@@ -61,6 +61,51 @@ Pushing a `v*` tag runs the same test, build, checksum, and release steps. The t
 - Running the workflow again for an existing tag at the same commit updates the release assets with `--clobber`.
 - A tag that points to a different commit is rejected. Delete the wrong tag and release first, or use a new version.
 
+## VS Code extension releases
+
+The extension lives in `editors/vscode/`. It publishes to the Visual Studio Marketplace and Open VSX. Open VSX also feeds Cursor, Windsurf (Devin Desktop), VSCodium, Kiro, Trae, Positron, Gitpod, and Theia. Those editors need no separate publish.
+
+### One-time setup
+
+1. Visual Studio Marketplace: the publisher ID `AkashdeepPatra` exists (`https://marketplace.visualstudio.com/publishers/AkashdeepPatra`). It must match `publisher` in `editors/vscode/package.json` exactly.
+2. Open VSX: create an eclipse.org account with your GitHub username, sign in at https://open-vsx.org, accept the Publisher Agreement, generate a token at https://open-vsx.org/user-settings/tokens, then claim the namespace:
+
+   ```bash
+   cd editors/vscode
+   npx ovsx create-namespace AkashdeepPatra
+   ```
+
+   Set `OVSX_PAT` in the shell first.
+3. CI auth: add repository secrets `VSCE_PAT` and `OVSX_PAT`, or configure trusted publishing:
+   - Marketplace: publisher page, **Trusted Publishing**, policy for repository `Akashdeep-Patra/icm-agent-memory` and workflow `extension-publish.yml`.
+   - Open VSX: **Settings**, **Trusted Publishers**, for namespace `AkashdeepPatra`. The first release of an extension still needs `OVSX_PAT`.
+
+### Publish with GitHub Actions
+
+1. Bump `version` in `editors/vscode/package.json` to a plain `x.y.z` value and commit it to `main`.
+2. Open the **extension-publish** workflow, choose the registry (`all`), set `dry_run` to `true` first if you want to check the commands, then run it without `dry_run`.
+3. You can also push a tag such as `extension-v0.1.1` to trigger the same workflow.
+
+The workflow runs typecheck and tests, builds the six CLI binaries, packages the general VSIX and six platform VSIX files, then publishes the general package first and the platform packages after it.
+
+### Publish locally
+
+```bash
+cd editors/vscode
+npm run package:all
+VSCE_PAT=<token> npm run publish:marketplace
+OVSX_PAT=<token> npm run publish:openvsx
+```
+
+`npm run publish:dry` prints the exact commands without uploading. `npm run publish:all` publishes to both registries.
+
+### Extension publish rules
+
+- A published version cannot be reused. Bump the version for every publish.
+- The Marketplace rejects semver pre-release suffixes. Use `x.y.z`, or `x.y.z` with the `--pre-release` flag for preview builds.
+- Send the general VSIX before the platform VSIX files for the same version. `scripts/publish.mjs` enforces this order.
+- Listing metadata lives in `editors/vscode/package.json` and `editors/vscode/README.md`. The icon is `editors/vscode/media/icon.png`.
+
 ## Why not GitHub Pages?
 
 GitHub Pages only serves static files. It cannot run tests, build binaries, create git tags, or upload GitHub Release assets. GitHub Actions gives you the **Run workflow** button and runs the full release pipeline. No Node.js setup is needed in this repo; the workflow uses GitHub's hosted actions, which now run on Node.js 24.
