@@ -447,7 +447,7 @@ func TestCmdConnect(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, string(embedded), te.read(copilotInstructionsPath))
 		assert.Contains(t, te.stdout.String(), "connected: vscode")
-		assert.Contains(t, te.stdout.String(), copilotInstructionsPath)
+		assert.Contains(t, te.stdout.String(), filepath.FromSlash(copilotInstructionsPath))
 	})
 
 	t.Run("claude copies skill and project rule", func(t *testing.T) {
