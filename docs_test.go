@@ -30,6 +30,7 @@ var requiredDocs = []string{
 	"docs/agents/codex.md",
 	"docs/agents/cursor.md",
 	"docs/agents/gemini-cli.md",
+	"docs/agents/vscode.md",
 	"docs/agents/generic-agents.md",
 }
 

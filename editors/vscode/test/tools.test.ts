@@ -116,6 +116,7 @@ test('init and connect use the selected harness', () => {
   assert.deepEqual(buildToolArgs(init, {}), ['init', '--harness', 'auto']);
   assert.deepEqual(buildToolArgs(init, { harness: 'cursor' }), ['init', '--harness', 'cursor']);
   assert.deepEqual(buildToolArgs(connect, { harness: 'claude' }), ['connect', 'claude']);
+  assert.deepEqual(buildToolArgs(connect, { harness: 'vscode' }), ['connect', 'vscode']);
   assert.deepEqual(buildToolArgs(connect, {}), ['connect', 'auto']);
 });
 

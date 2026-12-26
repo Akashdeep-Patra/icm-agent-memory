@@ -83,6 +83,14 @@ Extension host tests run the extension inside VS Code:
 npm run test:vscode
 ```
 
+UI end-to-end and performance tests:
+
+```bash
+make build             # from the repository root: builds bin/icm
+npm run test:e2e:ui    # real VS Code window, Playwright, screenshots in out/e2e/
+npm run test:perf      # bundle size and CLI latency budgets
+```
+
 Package all platform VSIX files (needs `make release` in the repository root and `vsce` on `PATH`):
 
 ```bash

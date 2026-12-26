@@ -230,6 +230,26 @@ test('detectAgents finds agents from workspace files', () => {
   }
 });
 
+test('detectAgents finds VS Code from env, extension ids, and Copilot instructions', () => {
+  const root = tempDir();
+  const home = tempDir('icm-home-');
+  try {
+    assert.deepEqual(detectAgents({ root, home, env: { TERM_PROGRAM: 'vscode' }, extensionIds: [] }), ['vscode']);
+    assert.deepEqual(detectAgents({ root, home, env: { TERM_PROGRAM: 'VSCode' }, extensionIds: [] }), ['vscode']);
+    assert.deepEqual(detectAgents({ root, home, env: { VSCODE_PID: '1' }, extensionIds: [] }), ['vscode']);
+    assert.deepEqual(detectAgents({ root, home, env: {}, extensionIds: ['GitHub.copilot-chat'] }), ['vscode']);
+    write(root, '.github/copilot-instructions.md', '# rules');
+    assert.deepEqual(detectAgents({ root, home, env: {}, extensionIds: [] }), ['vscode']);
+    assert.deepEqual(
+      detectAgents({ root, home, env: { TERM_PROGRAM: 'vscode', CLAUDECODE: '1' }, extensionIds: [] }),
+      ['claude', 'vscode'],
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('detectAgents uses environment hints and installed extension ids', () => {
   const home = tempDir('icm-home-');
   try {

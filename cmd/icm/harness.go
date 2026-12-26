@@ -12,6 +12,7 @@ import (
 var embeddedFS = icmassets.FS
 
 const cursorRulePath = ".cursor/rules/icm-agent-memory.mdc"
+const copilotInstructionsPath = ".github/copilot-instructions.md"
 
 // detectFromEnv checks common environment hints for agent harnesses.
 func detectFromEnv(getenv func(string) string) string {
@@ -26,6 +27,9 @@ func detectFromEnv(getenv func(string) string) string {
 	}
 	if getenv("GEMINI_CLI") != "" || getenv("GEMINI_CLI_VERSION") != "" || getenv("GCLI_SESSION_ID") != "" {
 		return "gemini"
+	}
+	if strings.EqualFold(getenv("TERM_PROGRAM"), "vscode") || getenv("VSCODE_PID") != "" || getenv("VSCODE_IPC_HOOK") != "" || getenv("VSCODE_IPC_HOOK_CLI") != "" || getenv("VSCODE_CWD") != "" {
+		return "vscode"
 	}
 	if getenv("FREEBUFF_DESKTOP_STATE_PATH") != "" || getenv("FREEBUFF_APP_VERSION") != "" || getenv("CODEBUFF_WASM_DIR") != "" || strings.Contains(strings.ToLower(getenv("__CFBundleIdentifier")), "freebuff") {
 		return "agents"
@@ -43,6 +47,9 @@ func (a *app) detectProcessHint() string {
 				return h
 			}
 		}
+		if isVSCodeProcess(name) {
+			return "vscode"
+		}
 		if strings.Contains(lower, "freebuff") || strings.Contains(lower, "codebuff") {
 			return "agents"
 		}
@@ -53,6 +60,21 @@ func (a *app) detectProcessHint() string {
 		pid = next
 	}
 	return ""
+}
+
+// isVSCodeProcess matches the VS Code (and VS Code Insiders) app and helper
+// processes. It avoids bare "code" substring matches such as "opencode".
+func isVSCodeProcess(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if lower == "" {
+		return false
+	}
+	if strings.Contains(lower, "visual studio code") || strings.Contains(lower, "code helper") {
+		return true
+	}
+	base := filepath.Base(strings.ReplaceAll(lower, "\\", "/"))
+	base = strings.TrimSuffix(base, ".exe")
+	return base == "code" || base == "code-insiders" || base == "code - insiders"
 }
 
 func (a *app) processName(pid int) string {
@@ -112,6 +134,8 @@ func ruleFileFor(harness string) string {
 		return "GEMINI.md"
 	case "cursor":
 		return cursorRulePath
+	case "vscode":
+		return copilotInstructionsPath
 	default:
 		return "AGENTS.md"
 	}
@@ -152,6 +176,7 @@ func (a *app) ensureRuleFiles(root string) ([]string, error) {
 		{"SKILL.md", "SKILL.md"},
 		{"HARNESSES.md", "HARNESSES.md"},
 		{cursorRulePath, cursorRulePath},
+		{copilotInstructionsPath, copilotInstructionsPath},
 	}
 	for _, f := range files {
 		ok, err := a.ensureRuleFile(root, f.rel, f.asset)
@@ -187,7 +212,7 @@ func (a *app) cmdInit(root string, args []string) int {
 			harness = strings.TrimPrefix(arg, "--harness=")
 		default:
 			fmt.Fprintf(a.stderr, "error: unknown argument: %s\n", arg)
-			fmt.Fprintln(a.stderr, "usage: icm init [--harness auto|claude|cursor|codex|gemini|agents]")
+			fmt.Fprintln(a.stderr, "usage: icm init [--harness auto|claude|cursor|codex|gemini|vscode|agents]")
 			return 2
 		}
 	}
@@ -351,9 +376,22 @@ func (a *app) connectHarness(root, target string, fromInit bool) int {
 		fmt.Fprintln(a.stdout, "connected: gemini")
 		fmt.Fprintf(a.stdout, "  project rule: %s\n", filepath.Join(root, "GEMINI.md"))
 		return 0
+	case "vscode":
+		if _, err := a.ensureRuleFile(root, "AGENTS.md", "AGENTS.md"); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
+			return 1
+		}
+		if _, err := a.ensureRuleFile(root, copilotInstructionsPath, copilotInstructionsPath); err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
+			return 1
+		}
+		fmt.Fprintln(a.stdout, "connected: vscode")
+		fmt.Fprintf(a.stdout, "  project rule: %s\n", filepath.Join(root, "AGENTS.md"))
+		fmt.Fprintf(a.stdout, "  copilot instructions: %s\n", filepath.Join(root, filepath.FromSlash(copilotInstructionsPath)))
+		return 0
 	default:
 		fmt.Fprintf(a.stderr, "error: unknown harness: %s\n", target)
-		fmt.Fprintln(a.stderr, "usage: icm connect [auto|claude|cursor|codex|gemini|agents]")
+		fmt.Fprintln(a.stderr, "usage: icm connect [auto|claude|cursor|codex|gemini|vscode|agents]")
 		return 2
 	}
 }

@@ -31,7 +31,7 @@ export class ToolInputError extends Error {
 }
 
 const STAGE_OPTIONS = STAGES.map((s) => s.id);
-const HARNESS_OPTIONS = ['auto', 'claude', 'cursor', 'codex', 'gemini', 'agents'];
+const HARNESS_OPTIONS = ['auto', 'claude', 'cursor', 'codex', 'gemini', 'vscode', 'agents'];
 const FORMAT_OPTIONS = ['html', 'callflow-html', 'svg', 'graphml', 'neo4j', 'falkordb', 'wiki', 'obsidian', 'json'];
 const TRIGGER_OPTIONS = ['manual', 'post-commit', 'post-merge', 'pre-push'];
 
@@ -325,10 +325,10 @@ export const TOOLS: ToolDef[] = [
   {
     id: 'connect',
     title: 'Connect agent',
-    description: 'Add missing rule files for one agent. claude also copies SKILL.md to ~/.claude/skills.',
+    description: 'Add missing rule files for one agent. claude also copies SKILL.md to ~/.claude/skills; vscode adds AGENTS.md and .github/copilot-instructions.md.',
     group: 'workflow',
     inputs: [harnessInput],
-    confirm: 'Add missing rule files for the selected agent? For claude, icm connect also writes ~/.claude/skills/icm-guide/SKILL.md.',
+    confirm: 'Add missing rule files for the selected agent? For claude, icm connect also writes ~/.claude/skills/icm-guide/SKILL.md. For vscode, it adds .github/copilot-instructions.md.',
     build: (v) => ['connect', optional(v, 'harness') || 'auto'],
   },
   {

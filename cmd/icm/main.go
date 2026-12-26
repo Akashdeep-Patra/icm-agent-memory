@@ -39,7 +39,7 @@ func (a *app) usage() {
 Usage: icm <command> [args]
 
 Commands:
-  init [--harness auto|claude|cursor|codex|gemini|agents]
+  init [--harness auto|claude|cursor|codex|gemini|vscode|agents]
                               Set up ICM folders, rule files, and lessons file in this repo
   guide                       Run the ICM workflow (read folders, save lessons, clean)
   remember [--pin] "<text>" [stage]
@@ -49,9 +49,9 @@ Commands:
   clean                       Remove artifacts selected by cleanup.patterns (defaults: %s; empty dirs); honors cleanup.enabled
   status                      Show project, harness, built-in graph, and lesson state
   doctor                      Check guardrails and prerequisites
-  detect                      Print the detected agent harness (claude, cursor, codex, gemini, unknown)
+  detect                      Print the detected agent harness (claude, cursor, codex, gemini, vscode, unknown)
   session                     Session start: detect harness, show rule file, print saved lessons
-  connect [harness]           Connect this repo to a harness (auto, claude, cursor, codex, gemini, agents)
+  connect [harness]           Connect this repo to a harness (auto, claude, cursor, codex, gemini, vscode, agents)
   graph <command>             Build, query, cluster, and export the built-in knowledge graph
   auto run|status|enable|disable
                               Automatic lesson capture and safe cleanup from config

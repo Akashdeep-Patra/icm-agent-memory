@@ -10,6 +10,7 @@
 | [Cursor](cursor.md) | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | `icm connect cursor` | `CURSOR_TRACE_ID`, `CURSOR_AGENT`, `TERM_PROGRAM=cursor`, process name `cursor` |
 | [Codex](codex.md) | `AGENTS.md` | `icm connect codex` | `CODEX_HOME`, `CODEX_SANDBOX`, `CODEX_THREAD_ID`, `CODEX_MANAGED_BY_NPM`, process name `codex` |
 | [Gemini CLI](gemini-cli.md) | `GEMINI.md` | `icm connect gemini` | `GEMINI_CLI`, `GEMINI_CLI_VERSION`, `GCLI_SESSION_ID`, process name `gemini` |
+| [VS Code](vscode.md) | `.github/copilot-instructions.md`, `AGENTS.md` | `icm connect vscode` | `TERM_PROGRAM=vscode`, `VSCODE_PID`, `VSCODE_IPC_HOOK`, `VSCODE_IPC_HOOK_CLI`, `VSCODE_CWD`, process name `code` or `Code.exe` |
 | [Any other agent](generic-agents.md) | `AGENTS.md` (if it reads it) | `icm connect agents` | fallback `unknown` |
 
 ## How connection works
@@ -23,7 +24,7 @@ You can connect later at any time:
 
 ```bash
 icm connect            # detect automatically
-icm connect claude     # or cursor, codex, gemini, agents
+icm connect claude     # or cursor, codex, gemini, vscode, agents
 ```
 
 `connect` only adds missing files. It never overwrites edited rule files.
@@ -33,7 +34,7 @@ icm connect claude     # or cursor, codex, gemini, agents
 `icm detect` checks in this order:
 
 1. **Environment variables** for known agents. Exact variable names are listed in the table above and in each agent guide.
-2. **Parent process names**: up to five parent processes are checked for `claude`, `cursor`, `codex`, or `gemini`. On macOS/Linux this uses `ps`; on Windows it uses `tasklist`.
+2. **Parent process names**: up to five parent processes are checked for `claude`, `cursor`, `codex`, `gemini`, or `vscode`. On macOS/Linux this uses `ps`; on Windows it uses `tasklist`.
 3. **Fallback**: prints `unknown`. The project still works with `AGENTS.md` and the command list.
 
 Environment variables win over process names. For example, if `CLAUDECODE=1` is set, detection returns `claude` even if the parent process looks like something else.
@@ -68,6 +69,7 @@ Every agent reads the same files, so no extra setup is needed:
 - Claude Code uses `CLAUDE.md`.
 - Cursor uses `.cursor/rules/icm-agent-memory.mdc` and `AGENTS.md`.
 - Codex uses `AGENTS.md`.
+- VS Code uses `.github/copilot-instructions.md` and `AGENTS.md`.
 - Gemini CLI uses `GEMINI.md`.
 - Other agents use `AGENTS.md` or the pasted instruction.
 

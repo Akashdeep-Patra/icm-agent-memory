@@ -12,6 +12,7 @@ This repo keeps memory in plain files and runs through the single `icm` Go binar
 | Cursor | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | `icm connect cursor` | Add the rule in Cursor Settings → Rules |
 | Codex | `AGENTS.md` | `icm connect codex` | Paste `AGENTS.md` into custom instructions |
 | Gemini CLI | `GEMINI.md` | `icm connect gemini` | Add `GEMINI.md` as a context file |
+| VS Code | `.github/copilot-instructions.md`, `AGENTS.md` | `icm connect vscode` | Add `AGENTS.md` to Copilot instructions |
 | Any other harness | `AGENTS.md` (if it reads it) | `icm connect agents` | Give the agent the prompt below |
 
 ## Start a new repository
@@ -26,7 +27,7 @@ icm init --harness auto
 ## Auto-detect the harness
 
 ```bash
-icm detect     # prints: claude, cursor, codex, gemini, agents, or unknown
+icm detect     # prints: claude, cursor, codex, gemini, vscode, agents, or unknown
 icm session    # detect + rule file + recent lessons + stages
 icm connect    # connect using the detected harness (falls back to agents)
 ```
@@ -39,6 +40,7 @@ Detection hints:
 - **Cursor**: `CURSOR_TRACE_ID`, `CURSOR_AGENT`, `TERM_PROGRAM=cursor`, process name `cursor`
 - **Codex**: `CODEX_HOME`, `CODEX_SANDBOX`, `CODEX_THREAD_ID`, `CODEX_MANAGED_BY_NPM`, process name `codex`
 - **Gemini CLI**: `GEMINI_CLI`, `GEMINI_CLI_VERSION`, `GCLI_SESSION_ID`, process name `gemini`
+- **VS Code**: `TERM_PROGRAM=vscode`, `VSCODE_PID`, `VSCODE_IPC_HOOK`, `VSCODE_IPC_HOOK_CLI`, `VSCODE_CWD`, process name `code`, `code-insiders`, or `Code.exe`
 
 ## Claude Code
 
@@ -68,6 +70,15 @@ During `icm init`, the skill is copied only if `~/.claude` already exists. Run `
 1. Gemini CLI reads `GEMINI.md` from the project root.
 2. Run `icm connect gemini` to confirm it exists.
 3. Manual connection: add `GEMINI.md` to your context files if your setup does not load it automatically.
+
+## VS Code
+
+1. VS Code with GitHub Copilot reads `.github/copilot-instructions.md` and `AGENTS.md` from the project root.
+2. Run `icm connect vscode` to confirm both files exist.
+3. In the VS Code terminal, use `icm session`, `icm remember`, `icm clean`, and `icm guide`.
+4. The ICM Agent Memory extension adds a sidebar for the same files and commands.
+
+VS Code forks can set the same terminal variables. If your fork is detected as `vscode`, run `icm connect` with the right harness name.
 
 ## Any other harness
 
@@ -116,9 +127,9 @@ icm hook install                                 # optional git post-commit clea
 
 ## Tested behavior
 
-- `detect` returns `claude` when `CLAUDECODE=1` is set, `cursor` when `CURSOR_TRACE_ID` is set, `codex` when `CODEX_HOME` is set, `gemini` when `GEMINI_CLI=1` is set, and `unknown` with no hints.
+- `detect` returns `claude` when `CLAUDECODE=1` is set, `cursor` when `CURSOR_TRACE_ID` is set, `codex` when `CODEX_HOME` is set, `gemini` when `GEMINI_CLI=1` is set, `vscode` when `TERM_PROGRAM=vscode` is set, and `unknown` with no hints.
 - `session` prints the detected harness, its rule file, recent lessons, and ICM stages.
 - `connect claude` copies `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md`.
-- `connect cursor`, `connect codex`, `connect gemini`, and `connect agents` confirm the matching rule file.
+- `connect cursor`, `connect codex`, `connect gemini`, `connect vscode`, and `connect agents` confirm the matching rule files.
 - `doctor` passes in an initialized repo and from a subfolder.
 - `graph update`, `query`, `path`, `explain`, `affected`, and `export` work with an empty `PATH`.

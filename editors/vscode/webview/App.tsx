@@ -553,6 +553,9 @@ function ConnectCard({ state }: { state: ViewModel }) {
         </button>
       </div>
       {harness === 'claude' ? <p className="hint">For claude, connect also copies SKILL.md to ~/.claude/skills/icm-guide/SKILL.md.</p> : null}
+      {harness === 'vscode' ? (
+        <p className="hint">For vscode, connect adds AGENTS.md and .github/copilot-instructions.md.</p>
+      ) : null}
     </section>
   );
 }

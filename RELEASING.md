@@ -65,6 +65,16 @@ Pushing a `v*` tag runs the same test, build, checksum, and release steps. The t
 
 The extension lives in `editors/vscode/`. It publishes to the Visual Studio Marketplace and Open VSX. Open VSX also feeds Cursor, Windsurf (Devin Desktop), VSCodium, Kiro, Trae, Positron, Gitpod, and Theia. Those editors need no separate publish.
 
+### Independent versioning
+
+The CLI and the extension have separate versions and separate tags:
+
+- CLI releases use `vX.Y.Z` tags and the `release` workflow.
+- Extension releases use `extension-vX.Y.Z` tags, the `version` in `editors/vscode/package.json`, and the `extension-publish` workflow.
+- The version numbers do not need to match. For example, CLI `v1.4.0` can ship with extension `0.2.0`.
+- A `v*` tag does not start the extension workflow. An `extension-v*` tag does not start the CLI workflow.
+- An extension tag push creates a GitHub Release named `extension-vX.Y.Z` with the seven VSIX files attached. The CLI release keeps its own `vX.Y.Z` GitHub Release.
+
 ### One-time setup
 
 1. Visual Studio Marketplace: the publisher ID `AkashdeepPatra` exists (`https://marketplace.visualstudio.com/publishers/AkashdeepPatra`). It must match `publisher` in `editors/vscode/package.json` exactly.
@@ -82,9 +92,9 @@ The extension lives in `editors/vscode/`. It publishes to the Visual Studio Mark
 
 ### Publish with GitHub Actions
 
-1. Bump `version` in `editors/vscode/package.json` to a plain `x.y.z` value and commit it to `main`.
-2. Open the **extension-publish** workflow, choose the registry (`all`), set `dry_run` to `true` first if you want to check the commands, then run it without `dry_run`.
-3. You can also push a tag such as `extension-v0.1.1` to trigger the same workflow.
+1. Bump `version` in `editors/vscode/package.json` to a plain `x.y.z` value, update `editors/vscode/CHANGELOG.md`, and merge it to `main`.
+2. Push a tag from that commit: `git tag extension-v0.2.0 && git push origin extension-v0.2.0`. The tag push publishes to both registries and creates the GitHub Release with the VSIX files.
+3. You can also use **Run workflow** on **extension-publish** with `registry=all`. That path publishes but does not create a tag or a GitHub Release. Set `dry_run` to `true` first to check the commands.
 
 The workflow runs typecheck and tests, builds the six CLI binaries, packages the general VSIX and six platform VSIX files, then publishes the general package first and the platform packages after it.
 

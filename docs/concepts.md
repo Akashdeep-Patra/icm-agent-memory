@@ -95,7 +95,7 @@ next session        same files load for any agent
 
 `icm detect`, `icm session`, and `icm init --harness auto` use best-effort hints:
 
-1. Environment variables set by known agents.
+1. Environment variables set by known agents, including `TERM_PROGRAM=vscode` in the VS Code terminal.
 2. Parent process names, checked up to five levels.
 3. Fallback: `unknown`, which uses `AGENTS.md`.
 
@@ -118,6 +118,7 @@ Run `icm graph update .` directly for clustering, the report, and HTML visualiza
 - `CLAUDE.md` for Claude Code
 - `GEMINI.md` for Gemini CLI
 - `.cursor/rules/icm-agent-memory.mdc` for Cursor
+- `.github/copilot-instructions.md` for VS Code and GitHub Copilot
 - `HARNESSES.md` for per-harness commands
 - `SKILL.md` for the skill definition and triggers
 

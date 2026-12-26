@@ -186,6 +186,7 @@ See [Automatic Memory and Cleanup](docs/auto.md).
 | [Cursor](docs/agents/cursor.md) | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | `icm connect cursor` |
 | [Codex](docs/agents/codex.md) | `AGENTS.md` | `icm connect codex` |
 | [Gemini CLI](docs/agents/gemini-cli.md) | `GEMINI.md` | `icm connect gemini` |
+| [VS Code](docs/agents/vscode.md) | `.github/copilot-instructions.md`, `AGENTS.md` | `icm connect vscode` |
 | [Any other agent](docs/agents/generic-agents.md) | `AGENTS.md` or pasted instructions | `icm connect agents` |
 
 No plugin or API key is needed. `icm mcp` is optional.
@@ -194,7 +195,7 @@ No plugin or API key is needed. `icm mcp` is optional.
 
 | Command | Purpose |
 |---------|---------|
-| `icm init [--harness auto\|claude\|cursor\|codex\|gemini\|agents]` | Set up a repo; creates only missing files |
+| `icm init [--harness auto\|claude\|cursor\|codex\|gemini\|vscode\|agents]` | Set up a repo; creates only missing files |
 | `icm session` | Start of session: harness, rule file, lessons, stages |
 | `icm remember [--pin] "<text>" [stage]` | Save a lesson |
 | `icm recall` | Print all saved lessons |

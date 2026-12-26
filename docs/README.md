@@ -34,6 +34,7 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [Cursor](agents/cursor.md) | Cursor rules and terminal workflow |
 | [Codex](agents/codex.md) | `AGENTS.md` and headless use |
 | [Gemini CLI](agents/gemini-cli.md) | `GEMINI.md` and context files |
+| [VS Code](agents/vscode.md) | Copilot instructions, `AGENTS.md`, and detection in the VS Code terminal |
 | [Any Other Agent](agents/generic-agents.md) | Generic instructions and integration patterns |
 
 ## Reference
@@ -61,5 +62,6 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [AGENTS.md](../AGENTS.md) | Universal agent rules and guardrails |
 | [CLAUDE.md](../CLAUDE.md) | Rule file for Claude Code |
 | [GEMINI.md](../GEMINI.md) | Rule file for Gemini CLI |
+| [.github/copilot-instructions.md](../.github/copilot-instructions.md) | Rule file for VS Code and GitHub Copilot |
 | [.cursor/rules/icm-agent-memory.mdc](../.cursor/rules/icm-agent-memory.mdc) | Rule file for Cursor |
 | [LICENSE](../LICENSE) | MIT License |

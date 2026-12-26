@@ -776,8 +776,10 @@ export class IcmController implements vscode.Disposable {
       switch (msg.type) {
         case 'ready':
           // The provider may send a state right after activation refreshed it.
-          // Skip the extra CLI round trip when the data is fresh.
+          // Skip the extra CLI round trip when the data is fresh, but always
+          // send the current state: the webview may load after the first post.
           if (Date.now() - this.lastRefreshAt > 800) await this.refresh();
+          else this.emit();
           break;
         case 'refresh':
           await this.refresh();
