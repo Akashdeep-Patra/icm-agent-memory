@@ -9,11 +9,30 @@ The human-side view of [ICM Agent Memory](https://github.com/Akashdeep-Patra/icm
 
 All memory logic stays in the `icm` Go binary. The extension calls the CLI and shows the result. It never edits `LESSONS.md`, `CONTEXT.md`, or `graph.json` directly.
 
-| Stages and setup | MCP control |
+| Stages and setup | Lessons |
 |---|---|
-| ![ICM sidebar with stages, local graph, and session brief](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-stages.png) | ![ICM MCP tab with server test, editor connection, and project configs](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-mcp.png) |
+| ![ICM sidebar with setup health and five stages](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-stages.png) | ![Lessons tab with lesson form, search, and pinned lessons](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-lessons.png) |
+| **Tools** | **MCP control** |
+| ![Tools tab with grouped ICM commands and run buttons](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-tools.png) | ![MCP tab with server test, editor connection, and project configs](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-mcp.png) |
+
+![ICM Graph panel with the local graph open next to the sidebar](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-graph.png)
+
+| Light theme: stages | Light theme: lessons | Light theme: graph |
+|---|---|---|
+| ![ICM sidebar in a light VS Code theme](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-stages-light.png) | ![Lessons tab in a light VS Code theme](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-lessons-light.png) | ![Graph panel in a light VS Code theme](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-graph-light.png) |
 
 This extension is not related to `rtk-ai/icm`.
+
+## Design and theme
+
+The sidebar uses its own theme system, called **Paper & Clay**. It does not use template colors or gradients.
+
+- **Two palettes, one accent.** Light themes use warm paper surfaces with ink text. Dark themes use warm charcoal with cream text. Both use a clay accent for active stages, links, and focus rings.
+- **System fonts.** All UI text uses the VS Code UI font, or the platform system font in a browser. Paths, counts, and timestamps use the editor monospace font. Text sizes follow the VS Code font size setting.
+- **Flat surfaces.** Thin 1px lines, soft shadows, and no gradients. Each component has its own layout and states: health grid, tabs, numbered stage list, lesson form and list, grouped tools, MCP cards, graph stats, connect card, result banners, and footer.
+- **Follows VS Code.** The theme reads the VS Code light, dark, and high-contrast classes, so it changes with your editor theme. Focus rings stay visible, and the UI respects reduced motion.
+- **The graph panel uses the same tokens.** The standalone dashboard follows the system light or dark preference and reacts when it changes. In the editor, the snapshot and live graph follow the VS Code theme instead. Node dots, edges, and text use theme variables, so the graph stays consistent with the sidebar.
+- **No extra libraries.** The sidebar is React with one CSS token sheet and inline SVG icons. The bundle stays small and offline.
 
 ## What you get
 
@@ -25,7 +44,7 @@ This extension is not related to `rtk-ai/icm`.
 - **Lesson from a failure.** When a terminal command fails and shell integration is active, the extension offers to save a lesson. It never saves without your click.
 - **Every ICM command.** A Tools tab lists all commands: session, recall, guide, clean, status, doctor, detect, init, connect, graph update, query, explain, path, affected, top nodes, export, benchmark, cluster, label, auto status/run/enable/disable, hook install/uninstall, MCP info, and version.
 - **MCP control.** The MCP tab tests the local `icm mcp` server, registers ICM with the agent in the current editor (VS Code and compatible forks with the MCP provider API), and connects or removes the `icm` entry in project MCP configs for VS Code/Copilot (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), and Gemini CLI (`.gemini/settings.json`). Other servers and settings stay unchanged.
-- **React UI.** The sidebar uses React with a small accessible component layer: tab keyboard navigation, labelled fields, focus rings, and theme colors from VS Code.
+- **Custom UI.** The sidebar uses React with a small accessible component layer and the Paper & Clay theme: tab keyboard navigation, labelled fields, focus rings, and light, dark, and high-contrast support.
 
 ## Install
 
@@ -38,7 +57,7 @@ cursor --install-extension AkashdeepPatra.icm-agent-memory    # Cursor
 
 The same package works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. It runs as a workspace extension, so it works over SSH, WSL, Dev Containers, and Codespaces.
 
-Extension `0.4.0` works with CLI `v1.5.0`. MCP features need CLI `1.3.3` or newer (`icm mcp`). The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
+Extension `0.5.0` works with CLI `v1.5.1`. MCP features need CLI `1.3.3` or newer (`icm mcp`). The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
 
 Choose one CLI path:
 
@@ -129,6 +148,7 @@ UI end-to-end and performance tests:
 ```bash
 make build             # from the repository root: builds bin/icm
 npm run test:e2e:ui    # real VS Code window, Playwright, screenshots in out/e2e/
+# out/e2e/docs-*.png are the dark and light sidebar shots shown in this README
 npm run test:perf      # bundle size and CLI latency budgets
 ```
 

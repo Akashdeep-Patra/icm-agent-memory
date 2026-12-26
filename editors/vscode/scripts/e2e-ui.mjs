@@ -87,6 +87,107 @@ async function findSidebarFrame(win, timeoutMs = 20000) {
   throw new Error('ICM sidebar webview did not render initialized state');
 }
 
+async function findGraphFrame(win, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    for (const frame of win.frames()) {
+      if (frame.isDetached()) continue;
+      try {
+        if (await frame.locator('#canvas').first().isVisible({ timeout: 250 })) return frame;
+      } catch {
+        // not the graph frame
+      }
+    }
+    await sleep(200);
+  }
+  return null;
+}
+
+async function launchVSCode({ executablePath, env, userDataDir, extensionsDir, workspace, settings }) {
+  fs.mkdirSync(path.join(userDataDir, 'User'), { recursive: true });
+  fs.writeFileSync(path.join(userDataDir, 'User', 'settings.json'), JSON.stringify(settings, null, 2));
+  const app = await electron.launch({
+    executablePath,
+    args: [
+      `--extensionDevelopmentPath=${extRoot}`,
+      '--disable-extensions',
+      '--disable-updates',
+      '--disable-telemetry',
+      '--skip-welcome',
+      '--skip-release-notes',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      `--user-data-dir=${userDataDir}`,
+      `--extensions-dir=${extensionsDir}`,
+      workspace,
+    ],
+    env,
+    timeout: 60000,
+  });
+  const win = await app.firstWindow({ timeout: 60000 });
+  await win.locator('.monaco-workbench').waitFor({ timeout: 60000 });
+  return { app, win };
+}
+
+async function openSidebar(win) {
+  const icmButton = win.locator('.activitybar .action-item').filter({
+    has: win.locator('[aria-label*="ICM"]'),
+  });
+  await icmButton.first().waitFor({ timeout: 30000 });
+  await icmButton.first().click();
+  return findSidebarFrame(win, 20000);
+}
+
+async function resizeWindow(app, width, height) {
+  await app.evaluate(
+    ({ BrowserWindow }, size) => {
+      const windows = BrowserWindow.getAllWindows();
+      if (windows[0]) windows[0].setContentSize(size.width, size.height);
+    },
+    { width, height },
+  );
+  await sleep(700);
+}
+
+async function scrollToTabs(sidebar) {
+  await sidebar.evaluate(() => {
+    const topbar = document.querySelector('.topbar');
+    const tabs = document.querySelector('.tabs');
+    if (!tabs) return;
+    const offset = topbar ? topbar.getBoundingClientRect().height + 2 : 0;
+    window.scrollTo(0, tabs.getBoundingClientRect().top + window.scrollY - offset);
+  });
+  await sleep(200);
+}
+
+async function captureSidebar(win, sidebar, name, { atTabs = false } = {}) {
+  if (atTabs) {
+    await scrollToTabs(sidebar);
+  } else {
+    await sidebar.evaluate(() => window.scrollTo(0, 0));
+    await sleep(200);
+  }
+  // The sidebar pane includes the VS Code title bar (24 CSS px). Leave it out.
+  const box = await win
+    .locator('.part.sidebar')
+    .first()
+    .boundingBox({ timeout: 2000 })
+    .catch(() => null);
+  let clip = null;
+  if (box && box.width > 100 && box.height > 100) {
+    clip = { ...box, y: box.y + 24, height: box.height - 24 };
+  }
+  const started = Date.now();
+  await win.screenshot({
+    path: path.join(artifacts, name),
+    ...(clip ? { clip } : {}),
+    animations: 'disabled',
+    caret: 'hide',
+  });
+  console.log(`shot - ${name} (${Date.now() - started} ms)`);
+}
+
 async function dismissToasts(win) {
   try {
     const buttons = win.locator('.notifications-toasts .codicon-close');
@@ -96,6 +197,89 @@ async function dismissToasts(win) {
     }
   } catch {
     // notifications are optional
+  }
+}
+
+async function captureDocs({ executablePath, env, tmp, workspace, icmBin, theme }) {
+  const light = theme.includes('Light');
+  const userDataDir = path.join(tmp, light ? 'user-data-light' : 'user-data-docs');
+  const { app, win } = await launchVSCode({
+    executablePath,
+    env,
+    userDataDir,
+    extensionsDir: path.join(tmp, 'extensions'),
+    workspace,
+    settings: {
+      'icm.path': icmBin,
+      'workbench.colorTheme': theme,
+      'workbench.startupEditor': 'none',
+      'security.workspace.trust.enabled': false,
+    },
+  });
+  try {
+    await resizeWindow(app, 1440, 1060);
+    await dismissToasts(win);
+    const sidebar = await openSidebar(win);
+    // Hide the transient overlay scrollbar so the docs shots stay clean.
+    await sidebar.addStyleTag({ content: '::-webkit-scrollbar{display:none !important}' }).catch(() => {});
+    const suffix = light ? '-light' : '';
+    await captureSidebar(win, sidebar, `docs-stages${suffix}.png`);
+
+    await sidebar.locator('#tab-lessons').click();
+    await sidebar.locator('.lesson-list .lesson').first().waitFor({ timeout: 15000 });
+    await sidebar.locator('.lesson-form textarea').fill('Verify the rollback path before each release');
+    await sidebar.locator('.lesson-form select').selectOption('04-testing');
+    await captureSidebar(win, sidebar, `docs-lessons${suffix}.png`, { atTabs: true });
+    if (light) {
+      await sidebar.locator('#tab-stages').click();
+      await sidebar.getByRole('button', { name: 'Open graph', exact: true }).click();
+      await win.locator('.tab .label-name').filter({ hasText: 'ICM Graph' }).first().waitFor({ timeout: 15000 });
+      await sleep(1200);
+      await win.mouse.move(720, 520).catch(() => {});
+      await win.keyboard.press(process.platform === 'darwin' ? 'Meta+Alt+B' : 'Control+Alt+B').catch(() => {});
+      await sleep(400);
+      await win
+        .evaluate(() => {
+          document.querySelectorAll('.notifications-toasts .notification-toast').forEach((el) => el.remove());
+        })
+        .catch(() => {});
+      await sleep(250);
+      await win.screenshot({ path: path.join(artifacts, 'docs-graph-light.png') });
+      return;
+    }
+
+    await sidebar.locator('#tab-tools').click();
+    await sidebar.locator('button.group-toggle').first().waitFor({ timeout: 10000 });
+    await captureSidebar(win, sidebar, 'docs-tools.png', { atTabs: true });
+
+    await sidebar.locator('#tab-mcp').click();
+    await sidebar.locator('.mcp-panel .card').first().waitFor({ timeout: 10000 });
+    await sidebar
+      .locator('.mcp-panel .card')
+      .first()
+      .locator('.panel-head .pill')
+      .filter({ hasText: 'ready' })
+      .waitFor({ timeout: 15000 })
+      .catch(() => {});
+    await captureSidebar(win, sidebar, 'docs-mcp.png', { atTabs: true });
+
+    await sidebar.locator('#tab-stages').click();
+    await sidebar.getByRole('button', { name: 'Open graph', exact: true }).click();
+    await win.locator('.tab .label-name').filter({ hasText: 'ICM Graph' }).first().waitFor({ timeout: 15000 });
+    await sleep(1200);
+    await win.mouse.move(720, 520).catch(() => {});
+    // Close the secondary side bar and clear notices for a clean docs shot.
+    await win.keyboard.press(process.platform === 'darwin' ? 'Meta+Alt+B' : 'Control+Alt+B').catch(() => {});
+    await sleep(500);
+    await win
+      .evaluate(() => {
+        document.querySelectorAll('.notifications-toasts .notification-toast').forEach((el) => el.remove());
+      })
+      .catch(() => {});
+    await sleep(250);
+    await win.screenshot({ path: path.join(artifacts, 'docs-graph.png') });
+  } finally {
+    await app.close().catch(() => {});
   }
 }
 
@@ -120,43 +304,39 @@ async function main() {
   const runIcm = (args) => execFileSync(icmBin, args, { cwd: workspace, env, encoding: 'utf8' });
   runIcm(['init', '--harness', 'agents']);
   runIcm(['graph', 'update', '.']);
+  // Seed a few realistic lessons so every screenshot and the Lessons view look useful.
+  const seedLessons = [
+    ['Run migrations in a transaction and verify the rollback path before release', '04-testing', true],
+    ['Keep project config writes atomic so an interrupted save never leaves a half-written file', '03-implementation', false],
+    ['Read the problem folder before editing code: constraints are cheaper to change early', '01-problem', false],
+    ['Pin security and privacy decisions so trimming never removes them', '05-reflection', true],
+  ];
+  for (const [text, stage, pinned] of seedLessons) {
+    runIcm(['remember', ...(pinned ? ['--pin'] : []), text, stage]);
+  }
 
   const executablePath = await findVSCode();
   const perf = {};
   let app;
   let win;
   try {
-    app = await electron.launch({
+    ({ app, win } = await launchVSCode({
       executablePath,
-      args: [
-        `--extensionDevelopmentPath=${extRoot}`,
-        '--disable-extensions',
-        '--disable-workspace-trust',
-        '--disable-updates',
-        '--disable-telemetry',
-        '--skip-welcome',
-        '--skip-release-notes',
-        '--disable-gpu',
-        '--no-sandbox',
-        '--disable-dev-shm-usage',
-        `--user-data-dir=${path.join(tmp, 'user-data')}`,
-        `--extensions-dir=${path.join(tmp, 'extensions')}`,
-        workspace,
-      ],
       env,
-      timeout: 60000,
-    });
-    win = await app.firstWindow({ timeout: 60000 });
-    await win.locator('.monaco-workbench').waitFor({ timeout: 60000 });
+      userDataDir: path.join(tmp, 'user-data'),
+      extensionsDir: path.join(tmp, 'extensions'),
+      workspace,
+      settings: {
+        'icm.path': icmBin,
+        'workbench.colorTheme': 'Default Dark Modern',
+        'workbench.startupEditor': 'none',
+        'security.workspace.trust.enabled': false,
+      },
+    }));
     await dismissToasts(win);
 
-    const icmButton = win.locator('.activitybar .action-item').filter({
-      has: win.locator('[aria-label*="ICM"]'),
-    });
-    await icmButton.first().waitFor({ timeout: 30000 });
     const openedAt = Date.now();
-    await icmButton.first().click();
-    const sidebar = await findSidebarFrame(win, 20000);
+    const sidebar = await openSidebar(win);
     perf.sidebarReadyMs = Date.now() - openedAt;
     check('sidebar renders after clicking the activity bar icon', perf.sidebarReadyMs < 15000, `${perf.sidebarReadyMs} ms`);
 
@@ -193,6 +373,8 @@ async function main() {
     await sidebar.locator('input[aria-label="Search lessons"]').fill('migrations');
     await sidebar.locator('.lesson-list').filter({ hasText: lessonText }).waitFor({ timeout: 5000 });
     check('lesson search filters the list', true);
+    await sidebar.locator('input[aria-label="Search lessons"]').fill('');
+    await sidebar.locator('.lesson-list').filter({ hasText: lessonText }).waitFor({ timeout: 5000 });
 
     // Clicking a lesson opens LESSONS.md at the lesson line.
     await sidebar.locator('.lesson-list .lesson').first().click();
@@ -273,8 +455,20 @@ async function main() {
     await sidebar.getByRole('button', { name: 'Open graph', exact: true }).click();
     await win.locator('.tab .label-name').filter({ hasText: 'ICM Graph' }).first().waitFor({ timeout: 15000 });
     check('graph panel opens in an editor tab', true);
-
+    const graphFrame = await findGraphFrame(win, 15000);
+    check('graph panel renders the dashboard', graphFrame !== null);
+    const graphTheme = await graphFrame.evaluate(() => document.documentElement.getAttribute('data-theme'));
+    const graphHost = await graphFrame.evaluate(() => document.documentElement.getAttribute('data-host'));
+    check('graph dashboard follows the VS Code theme', graphTheme === 'dark' && graphHost === 'vscode', `${graphTheme}/${graphHost}`);
+    await sleep(1500);
+    await dismissToasts(win);
     await win.screenshot({ path: path.join(artifacts, 'ui-e2e.png') });
+
+    // Clean, seeded screenshots for the docs: dark theme first, then light theme.
+    await app.close().catch(() => {});
+    app = undefined;
+    await captureDocs({ executablePath, env, tmp, workspace, icmBin, theme: 'Default Dark Modern' });
+    await captureDocs({ executablePath, env, tmp, workspace, icmBin, theme: 'Default Light Modern' });
   } catch (err) {
     if (win) await win.screenshot({ path: path.join(artifacts, 'ui-e2e-failure.png') }).catch(() => {});
     throw err;

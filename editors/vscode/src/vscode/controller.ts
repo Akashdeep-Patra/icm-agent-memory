@@ -166,7 +166,7 @@ export class IcmController implements vscode.Disposable {
   }
 
   locateCli(): LocatedCli {
-    const configured = vscode.workspace.isTrusted ? this.config.get<string>('icm.path', '') : '';
+    const configured = vscode.workspace.isTrusted ? this.config.get<string>('path', '') : '';
     return locateIcm({
       configured,
       bundledDir: path.join(this.context.extensionPath, 'bin'),
@@ -337,7 +337,7 @@ export class IcmController implements vscode.Disposable {
       void vscode.window.showInformationMessage(`icm is already available at ${located.path ?? 'PATH'}.`);
       return;
     }
-    const configured = vscode.workspace.isTrusted ? this.config.get<string>('icm.path', '').trim() : '';
+    const configured = vscode.workspace.isTrusted ? this.config.get<string>('path', '').trim() : '';
     if (configured) {
       const pick = await vscode.window.showErrorMessage(
         `icm.path is "${configured}", but that file does not exist.`,
@@ -346,7 +346,7 @@ export class IcmController implements vscode.Disposable {
       if (pick === 'Open Settings') await vscode.commands.executeCommand('workbench.action.openSettings', 'icm.path');
       return;
     }
-    const version = this.config.get<string>('icm.releaseVersion', 'latest') || 'latest';
+    const version = this.config.get<string>('releaseVersion', 'latest') || 'latest';
     const destDir = path.join(this.context.globalStorageUri.fsPath, 'bin');
     try {
       const res = await vscode.window.withProgress(

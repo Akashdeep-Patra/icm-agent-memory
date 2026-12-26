@@ -78,6 +78,7 @@ func TestGraphDashboardHandlesMissingAndPartialGraph(t *testing.T) {
 	d.ServeHTTP(rec, dashboardRequest(http.MethodGet, "/"))
 	assert.Equal(t, http.StatusNotFound, rec.Code)
 	assert.Contains(t, rec.Body.String(), "Graph not found")
+	assert.Contains(t, rec.Body.String(), "prefers-color-scheme")
 
 	rec = httptest.NewRecorder()
 	d.ServeHTTP(rec, dashboardRequest(http.MethodGet, "/api/graph"))
@@ -175,4 +176,33 @@ func TestRenderGraphHTMLEscapesScriptAndLineSeparators(t *testing.T) {
 	assert.NotContains(t, html, "\u2029")
 	assert.Contains(t, html, `\u2028`)
 	assert.Contains(t, html, `\u2029`)
+}
+
+func TestGraphDashboardThemeFollowsSystemAndEditor(t *testing.T) {
+	g := &Graph{
+		Version: graphVersion,
+		Nodes:   []GraphNode{{ID: "n1", Label: "Node One", Kind: "function"}},
+		Edges:   []GraphEdge{},
+	}
+	html := renderGraphHTML(g)
+
+	// Theme tokens cover light and dark, and node dots come from CSS variables.
+	assert.Contains(t, html, `html[data-theme="light"]`)
+	assert.Contains(t, html, "--node-0")
+	assert.Contains(t, html, "--edge-active")
+	assert.Contains(t, html, "getComputedStyle")
+	assert.NotContains(t, html, "Inter,")
+	assert.NotContains(t, html, "ui-serif")
+	assert.Contains(t, html, "system-ui")
+
+	// Auto mode follows the system preference and reacts to changes.
+	assert.Contains(t, html, "prefers-color-scheme: dark")
+	assert.Contains(t, html, "addEventListener('change', onScheme)")
+	assert.Contains(t, html, "data-theme-mode")
+
+	// VS Code host themes win over saved choices, for live and snapshot views.
+	assert.Contains(t, html, "vscode-light")
+	assert.Contains(t, html, "vscode-dark")
+	assert.Contains(t, html, "icm-theme")
+	assert.Contains(t, html, "data-host")
 }

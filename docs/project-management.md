@@ -21,10 +21,11 @@ Rules:
 
 | Extension | CLI | Notes |
 |-----------|-----|-------|
+| `0.5.0` | `1.5.1` | New Paper & Clay theme and custom sidebar components, plus a matching graph dashboard theme for the CLI. Adds docs screenshots and fixes `icm.path` and `icm.releaseVersion` settings. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.4.0` | `1.5.0` | Adds **Check for CLI Updates** in the extension and `icm check-update` in the CLI. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.3.0` | `1.4.0` | MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 
-Update this table when either product ships a change that affects the other. The extension is `0.4.0` and the CLI is `v1.5.0`.
+Update this table when either product ships a change that affects the other. The extension is `0.5.0` and the CLI is `v1.5.1`.
 
 ## Documentation ownership
 
@@ -100,7 +101,7 @@ CI checks:
 
 ## Design and content rules
 
-- Screenshots in READMEs show the real sidebar. Regenerate them with `npm run test:e2e:ui` and crop the sidebar from `out/e2e/sidebar-stages.png` and `out/e2e/sidebar-mcp.png`.
+- Screenshots in READMEs show the real sidebar. Regenerate them with `npm run test:e2e:ui` and copy `out/e2e/docs-*.png` to `docs/assets/extension-*.png`: stages, lessons, tools, mcp, graph, and the light-theme stages, lessons, and graph views.
 - Marketplace and Open VSX show `editors/vscode/README.md` as the listing page, so it must stand alone: badges, install commands, features, commands, settings, and safety notes.
-- The root README is the front door. Keep the extension section short, show both screenshots, and link to the extension guide for details.
+- The root README is the front door. Keep the extension section short, show the extension screenshots, and link to the extension guide for details.
 - Use simple, direct English. State what a command does and what it does not do.

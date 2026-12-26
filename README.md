@@ -93,18 +93,27 @@ Open VSX feeds Cursor, Windsurf, VSCodium, and other VS Code based editors. See 
 
 The extension is the human-side view of ICM. Agents keep using the CLI or the local MCP server; the extension gives you one place to see state and control setup.
 
-| Stages and setup | MCP control |
+| Stages and setup | Lessons |
 |---|---|
-| ![ICM sidebar with stages, local graph, and session brief](docs/assets/extension-stages.png) | ![ICM MCP tab with server test, editor connection, and project configs](docs/assets/extension-mcp.png) |
+| ![ICM sidebar with setup health and five stages](docs/assets/extension-stages.png) | ![Lessons tab with lesson form, search, and pinned lessons](docs/assets/extension-lessons.png) |
+| **Tools** | **MCP control** |
+| ![Tools tab with grouped ICM commands and run buttons](docs/assets/extension-tools.png) | ![MCP tab with server test, editor connection, and project configs](docs/assets/extension-mcp.png) |
+
+![ICM Graph panel with the local graph open next to the sidebar](docs/assets/extension-graph.png)
+
+| Light theme: stages | Light theme: graph |
+|---|---|
+| ![ICM sidebar in a light VS Code theme](docs/assets/extension-stages-light.png) | ![Graph panel in a light VS Code theme](docs/assets/extension-graph-light.png) |
 
 - **Guided setup**: install the CLI, initialize the repository, connect an agent, and run `icm doctor` from the sidebar.
 - **Stages and lessons**: see the five stages and the active one, save a lesson with a stage and pin, search lessons, and jump to the exact line in `LESSONS.md`. Right-click selected code to save it as a lesson.
-- **Graph inside the editor**: open the graph snapshot or live view, explain a symbol, or show its impact.
+- **Graph inside the editor**: open the graph snapshot or live view, explain a symbol, or show its impact. The graph dashboard uses the same theme and follows the system or editor light and dark mode.
+- **Custom theme and components**: a warm paper and ink palette with a clay accent, system fonts, and flat hairline surfaces. It follows VS Code light, dark, and high-contrast themes and uses no gradients.
 - **Status bar and terminal help**: see setup health, lesson count, and graph age. When a terminal command fails and shell integration is active, the extension offers to save a lesson; it never saves without your click.
 - **Every `icm` command**: a Tools tab covers session, recall, guide, clean, status, doctor, detect, init, connect, graph, auto, hooks, MCP info, and version.
 - **MCP control**: test `icm mcp`, register ICM as an MCP server in the current editor, and add or remove the `icm` entry in project MCP configs for VS Code/Copilot (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), and Gemini CLI (`.gemini/settings.json`). Other servers and settings stay unchanged, and the extension never edits global agent config files.
 
-Extension `0.4.0` works with CLI `v1.5.0`. MCP features need CLI `v1.3.3` or newer (`icm mcp`). See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
+Extension `0.5.0` works with CLI `v1.5.1`. MCP features need CLI `v1.3.3` or newer (`icm mcp`). See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
 
 ## Quick start
 

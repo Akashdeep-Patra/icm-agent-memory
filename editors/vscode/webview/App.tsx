@@ -199,7 +199,7 @@ function StagesTab({ state }: { state: ViewModel }) {
           <span className="meta">Active: {state.activeStage ?? 'none'}</span>
         </div>
         <ol className="stage-list">
-          {state.stages.map((stage) => {
+          {state.stages.map((stage, index) => {
             const active = stage.id === state.activeStage;
             return (
               <li key={stage.id}>
@@ -210,11 +210,12 @@ function StagesTab({ state }: { state: ViewModel }) {
                   aria-current={active ? 'step' : undefined}
                   title={stage.exists ? `Open ${stage.file}` : `${stage.file} is missing. Setup creates it.`}
                 >
-                  <span className="stage-icon" aria-hidden="true">
-                    <Icon name={STAGE_ICONS[stage.id] ?? 'layers'} size={16} />
+                  <span className="stage-index" aria-hidden="true">
+                    {String(index + 1).padStart(2, '0')}
                   </span>
                   <span className="stage-body">
                     <span className="stage-title">
+                      <Icon name={STAGE_ICONS[stage.id] ?? 'layers'} size={14} className="stage-glyph" />
                       {stage.title}
                       {active ? <span className="pill pill-accent">active</span> : null}
                       {!stage.exists ? <span className="pill pill-muted">missing</span> : null}
