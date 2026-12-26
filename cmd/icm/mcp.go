@@ -11,6 +11,21 @@ import (
 
 const mcpDefaultProtocolVersion = "2025-06-18"
 
+// mcpSupportedProtocolVersions lists the MCP protocol revisions this server
+// understands. initialize echoes a requested version only when it is in this
+// list; otherwise it answers with the newest supported version, as the MCP
+// specification requires.
+var mcpSupportedProtocolVersions = []string{"2025-06-18", "2025-03-26", "2024-11-05"}
+
+func negotiateMCPProtocolVersion(requested string) string {
+	for _, v := range mcpSupportedProtocolVersions {
+		if requested == v {
+			return v
+		}
+	}
+	return mcpDefaultProtocolVersion
+}
+
 type mcpRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id,omitempty"`
@@ -153,8 +168,8 @@ func (a *app) mcpHandleLine(root, line string) *mcpResponse {
 		var params struct {
 			ProtocolVersion string `json:"protocolVersion"`
 		}
-		if len(req.Params) > 0 && json.Unmarshal(req.Params, &params) == nil && params.ProtocolVersion != "" {
-			pv = params.ProtocolVersion
+		if len(req.Params) > 0 && json.Unmarshal(req.Params, &params) == nil {
+			pv = negotiateMCPProtocolVersion(params.ProtocolVersion)
 		}
 		resp.Result = map[string]any{
 			"protocolVersion": pv,

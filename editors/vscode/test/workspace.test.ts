@@ -269,3 +269,32 @@ test('detectAgents uses environment hints and installed extension ids', () => {
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('atomicWriteFileSync writes content and leaves no temporary file', async () => {
+  const { atomicWriteFileSync } = await import('../src/core/workspace');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'icm-atomic-'));
+  try {
+    const file = path.join(dir, 'nested', 'config.json');
+    atomicWriteFileSync(file, '{"one":1}\n');
+    assert.equal(fs.readFileSync(file, 'utf8'), '{"one":1}\n');
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), ['config.json']);
+    atomicWriteFileSync(file, '{"two":2}\n');
+    assert.equal(fs.readFileSync(file, 'utf8'), '{"two":2}\n');
+    assert.deepEqual(fs.readdirSync(path.dirname(file)), ['config.json']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('atomicWriteFileSync keeps the old file when the target is a directory', async () => {
+  const { atomicWriteFileSync } = await import('../src/core/workspace');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'icm-atomic-fail-'));
+  try {
+    const target = path.join(dir, 'taken');
+    fs.mkdirSync(target);
+    assert.throws(() => atomicWriteFileSync(target, 'x'));
+    assert.deepEqual(fs.readdirSync(dir), ['taken']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

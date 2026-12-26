@@ -124,14 +124,17 @@ summary:focus-visible {
 .brand-mark {
   width: 28px;
   height: 28px;
-  border-radius: var(--icm-radius-md);
+  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  color: var(--icm-accent);
-  background: var(--icm-accent-soft);
-  border: 1px solid color-mix(in srgb, var(--icm-accent) 24%, transparent);
+  color: #ffffff;
+  background: linear-gradient(135deg, #6366f1 0%, #4338ca 52%, #272264 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 1px 2px rgba(30, 27, 75, 0.35);
 }
 
 .brand-copy {
@@ -569,19 +572,20 @@ code {
 }
 
 .tab {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   min-height: 28px;
-  padding: 0 var(--icm-space-2);
+  padding: 0 5px;
+  overflow: hidden;
   background: transparent;
   color: var(--icm-muted);
   border: 1px solid transparent;
   border-radius: var(--icm-radius-md);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   transition:
     background 0.12s ease,
@@ -601,17 +605,48 @@ code {
   box-shadow: var(--icm-shadow-raised);
 }
 
+.tab > span:not(.tab-count) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab .icon {
+  width: 12px;
+  height: 12px;
+}
+
 .tab-active .icon {
   color: var(--icm-accent);
 }
 
+/* Narrow sidebars: keep all four labels readable without icons. */
+@media (max-width: 340px) {
+  .tab {
+    gap: 3px;
+    padding: 0 4px;
+  }
+
+  .tab .icon {
+    display: none;
+  }
+
+  .tab-count {
+    min-width: 13px;
+    padding: 0 3px;
+    font-size: 9px;
+    line-height: 13px;
+  }
+}
+
 .tab-count {
-  font-size: 10px;
+  flex: none;
+  font-size: 9.5px;
   font-weight: 600;
-  padding: 0 5px;
-  min-width: 17px;
+  padding: 0 4px;
+  min-width: 15px;
   text-align: center;
-  line-height: 16px;
+  line-height: 14px;
   border-radius: var(--icm-radius-pill);
   background: var(--vscode-badge-background, rgba(128, 128, 128, 0.3));
   color: var(--vscode-badge-foreground, #ffffff);

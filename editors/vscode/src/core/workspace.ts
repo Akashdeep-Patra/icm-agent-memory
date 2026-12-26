@@ -206,6 +206,24 @@ export function detectAgents(input: DetectAgentsInput): string[] {
   return detected;
 }
 
+/** Write a small file atomically by renaming a temporary sibling into place. */
+export function atomicWriteFileSync(file: string, content: string): void {
+  const dir = path.dirname(file);
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, `.${path.basename(file)}.icm-tmp-${process.pid}-${Date.now()}`);
+  try {
+    fs.writeFileSync(tmp, content, 'utf8');
+    fs.renameSync(tmp, file);
+  } catch (err) {
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {
+      // best effort cleanup
+    }
+    throw err;
+  }
+}
+
 /** Read a stage CONTEXT.md file. Returns null when missing. */
 export function readStageContent(root: string, stage: string): string | null {
   if (!isStageId(stage)) return null;

@@ -107,7 +107,7 @@ Many repositories and utilities:
   global [path] [--out PATH]  Build or merge a global graph
   status [--graph PATH]       Show graph file and counts
   provider                    Show the local extraction provider
-  check-update                Show version and update channel
+  check-update [--json]       Check GitHub Releases for a newer stable CLI release
   clone <url> [dest] [--no-graph]
                               Clone a repository with git, then build its graph
   hook install|uninstall      Manage the optional post-commit cleanup hook
@@ -162,8 +162,7 @@ func (a *app) cmdGraph(root string, args []string) int {
 		fmt.Fprintln(a.stdout, "local (built-in Go extractor; no network or API key)")
 		return 0
 	case "check-update":
-		fmt.Fprintf(a.stdout, "icm %s (updates are delivered through icm releases)\n", effectiveVersion())
-		return 0
+		return a.cmdCheckUpdate(rest)
 	case "clone":
 		return a.cmdGraphClone(root, rest)
 	case "hook":
@@ -236,9 +235,9 @@ func (a *app) cmdGraphClusterOnly(root string, args []string) int {
 		return 1
 	}
 	reportDir := filepath.Dir(path)
-	_ = graphWriteFile(a.fs, filepath.Join(reportDir, "GRAPH_REPORT.md"), []byte(renderGraphReport(g)))
+	_ = a.writeFileAtomic(filepath.Join(reportDir, "GRAPH_REPORT.md"), []byte(renderGraphReport(g)), 0o644)
 	if !noViz {
-		_ = graphWriteFile(a.fs, filepath.Join(reportDir, "graph.html"), []byte(renderGraphHTML(g)))
+		_ = a.writeFileAtomic(filepath.Join(reportDir, "graph.html"), []byte(renderGraphHTML(g)), 0o644)
 	}
 	fmt.Fprintf(a.stdout, "Clustered %d nodes into %d communities: %s\n", len(g.Nodes), len(g.Communities), path)
 	return 0
@@ -488,7 +487,9 @@ func (a *app) cmdGraphClone(root string, args []string) int {
 		}
 		dest = base
 	}
-	if err := a.runCmd("git", "clone", url, dest); err != nil {
+	// "--" stops git from reading a URL or destination that starts with a dash
+	// as an option.
+	if err := a.runCmd("git", "clone", "--", url, dest); err != nil {
 		fmt.Fprintf(a.stderr, "error: git clone failed: %v\n", err)
 		return 1
 	}

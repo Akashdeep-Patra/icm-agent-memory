@@ -246,6 +246,62 @@ func TestNoLegacyRuntimeFiles(t *testing.T) {
 	}
 }
 
+func TestReadmeCoversBothProducts(t *testing.T) {
+	read := func(rel string) string {
+		t.Helper()
+		data, err := os.ReadFile(rel)
+		if err != nil {
+			t.Fatalf("read %s: %v", rel, err)
+		}
+		return string(data)
+	}
+
+	readme := read("README.md")
+	for _, want := range []string{
+		"https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory",
+		"https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory",
+		"editors/vscode/README.md",
+		"editors/vscode/CHANGELOG.md",
+		"code --install-extension AkashdeepPatra.icm-agent-memory",
+		"filter=v%2A",
+		"filter=extension-v%2A",
+		"docs/project-management.md",
+		"docs/assets/extension-stages.png",
+		"docs/assets/extension-mcp.png",
+	} {
+		if !strings.Contains(readme, want) {
+			t.Errorf("README.md is missing %q", want)
+		}
+	}
+	if strings.Contains(readme, "/releases/latest") {
+		t.Error("README.md must not use /releases/latest; it can point to an extension release")
+	}
+
+	index := read("docs/README.md")
+	for _, want := range []string{
+		"../editors/vscode/README.md",
+		"../editors/vscode/CHANGELOG.md",
+		"project-management.md",
+	} {
+		if !strings.Contains(index, want) {
+			t.Errorf("docs/README.md is missing %q", want)
+		}
+	}
+
+	ext := read("editors/vscode/README.md")
+	for _, want := range []string{
+		"https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory",
+		"https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory",
+		"docs/assets/extension-stages.png",
+		"docs/assets/extension-mcp.png",
+		"## MCP",
+	} {
+		if !strings.Contains(ext, want) {
+			t.Errorf("editors/vscode/README.md is missing %q", want)
+		}
+	}
+}
+
 func TestDocsHaveNoLegacyRuntimeReferences(t *testing.T) {
 	bad := []string{
 		"icm-memory.sh", "icm-guide.sh", "python3", "pip3", "graphifyy",

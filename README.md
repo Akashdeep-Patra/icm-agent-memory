@@ -8,7 +8,10 @@ Lessons, stage context, and graph data live in plain files inside your repositor
 
 <br/>
 
-<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/RELEASE-v1.3.2-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
+<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/releases?q=v&expanded=true"><img alt="Latest CLI release" src="https://img.shields.io/github/v/release/Akashdeep-Patra/icm-agent-memory?filter=v%2A&display_name=tag&label=CLI&labelColor=1e1b4b&color=4338ca&style=for-the-badge" /></a>
+<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/releases?q=extension-v&expanded=true"><img alt="Latest extension release" src="https://img.shields.io/github/v/release/Akashdeep-Patra/icm-agent-memory?filter=extension-v%2A&display_name=tag&label=VS%20Code&labelColor=1e1b4b&color=4338ca&style=for-the-badge" /></a>
+<a href="https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory"><img alt="Install from VS Code Marketplace" src="https://img.shields.io/badge/Marketplace-Install-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
+<a href="https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory"><img alt="Open VSX version" src="https://img.shields.io/open-vsx/v/AkashdeepPatra/icm-agent-memory?style=for-the-badge&labelColor=1e1b4b&color=4338ca" /></a>
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/LICENSE-MIT-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
 <a href="https://github.com/Akashdeep-Patra/icm-agent-memory/issues"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-WELCOME-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
 <a href="https://mcpservers.org/servers/akashdeep-patra/icm-agent-memory"><img alt="Listed on mcpservers.org" src="https://mcpservers.org/badge.svg" /></a>
@@ -25,7 +28,7 @@ Lessons, stage context, and graph data live in plain files inside your repositor
 
 ---
 
-One static Go binary with embedded templates and a built-in graph engine. No database, no API key, no network calls. An optional `icm mcp` command serves the same files over local stdio MCP.
+One static Go binary with embedded templates and a built-in graph engine. No database, no API key, no network calls. Use it from the terminal with the `icm` CLI, or from VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors with the **ICM Agent Memory** extension. An optional `icm mcp` command serves the same files over local stdio MCP.
 
 ## Features
 
@@ -37,9 +40,21 @@ One static Go binary with embedded templates and a built-in graph engine. No dat
 - **Safe cleanup**: removes only artifacts selected by config; protects `.git`, memory files, and dangerous paths, and skips tracked files when `git` works.
 - **Any agent**: Claude Code, Cursor, Codex, Gemini CLI, or any tool that reads files or runs shell commands.
 - **Optional MCP server**: `icm mcp` exposes recall, remember, and graph query as local MCP tools over stdio. Core commands never need it.
+- **VS Code extension**: sidebar for stages, lessons, search, and the graph; one-click setup; a MCP tab; and every CLI command in one place. Works in VS Code and other VS Code based editors.
 - **Every major OS**: macOS, Linux, and Windows on `amd64` and `arm64`.
 
 ## Install
+
+There are two products in this repository. They have separate versions and release tags, and you can install either one on its own:
+
+| Product | Installs | Version tag | Release workflow |
+|---------|----------|-------------|------------------|
+| **`icm` CLI** | `icm` binary, agent rule files, graph engine | `vX.Y.Z` | `release.yml` |
+| **ICM Agent Memory extension** | Sidebar, graph panel, MCP controls, editor commands | `extension-vX.Y.Z` | `extension-publish.yml` |
+
+The extension calls the CLI. Platform VSIX files bundle the CLI; the general VSIX finds an installed `icm` or offers to download it.
+
+### CLI
 
 ```bash
 # macOS and Linux
@@ -61,11 +76,35 @@ Install the agent skill into your agent (Claude Code, Cursor, Codex, and others)
 npx skills add Akashdeep-Patra/icm-agent-memory
 ```
 
-Direct binaries for every platform, checksum checks, source builds, and uninstall steps are in [Installation](docs/installation.md).
+Direct binaries for every platform, checksum checks, source builds, and uninstall steps are in [Installation](docs/installation.md). CLI releases use `vX.Y.Z` tags. The curl installer picks the newest stable `vX.Y.Z` release and skips extension releases.
+
+### VS Code extension
+
+Install **ICM Agent Memory** from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory) or [Open VSX](https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory), or run:
+
+```bash
+code --install-extension AkashdeepPatra.icm-agent-memory      # VS Code
+cursor --install-extension AkashdeepPatra.icm-agent-memory    # Cursor
+```
+
+Open VSX feeds Cursor, Windsurf, VSCodium, and other VS Code based editors. See [Platform VSIX files](editors/vscode/README.md#install) when you want the CLI bundled in the extension. The extension does not support Restricted Mode, because it runs the CLI against repository files.
 
 ## VS Code extension
 
-Use the **ICM Agent Memory** extension to set up the CLI, see stages and lessons, save lessons from code or a failing command, open the graph in the editor, and run every `icm` command from the sidebar. It works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. See [editors/vscode/README.md](editors/vscode/README.md).
+The extension is the human-side view of ICM. Agents keep using the CLI or the local MCP server; the extension gives you one place to see state and control setup.
+
+| Stages and setup | MCP control |
+|---|---|
+| ![ICM sidebar with stages, local graph, and session brief](docs/assets/extension-stages.png) | ![ICM MCP tab with server test, editor connection, and project configs](docs/assets/extension-mcp.png) |
+
+- **Guided setup**: install the CLI, initialize the repository, connect an agent, and run `icm doctor` from the sidebar.
+- **Stages and lessons**: see the five stages and the active one, save a lesson with a stage and pin, search lessons, and jump to the exact line in `LESSONS.md`. Right-click selected code to save it as a lesson.
+- **Graph inside the editor**: open the graph snapshot or live view, explain a symbol, or show its impact.
+- **Status bar and terminal help**: see setup health, lesson count, and graph age. When a terminal command fails and shell integration is active, the extension offers to save a lesson; it never saves without your click.
+- **Every `icm` command**: a Tools tab covers session, recall, guide, clean, status, doctor, detect, init, connect, graph, auto, hooks, MCP info, and version.
+- **MCP control**: test `icm mcp`, register ICM as an MCP server in the current editor, and add or remove the `icm` entry in project MCP configs for VS Code/Copilot (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), and Gemini CLI (`.gemini/settings.json`). Other servers and settings stay unchanged, and the extension never edits global agent config files.
+
+Extension `0.4.0` works with CLI `v1.5.0`. MCP features need CLI `v1.3.3` or newer (`icm mcp`). See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
 
 ## Quick start
 
@@ -189,7 +228,7 @@ See [Automatic Memory and Cleanup](docs/auto.md).
 | [VS Code](docs/agents/vscode.md) | `.github/copilot-instructions.md`, `AGENTS.md` | `icm connect vscode` |
 | [Any other agent](docs/agents/generic-agents.md) | `AGENTS.md` or pasted instructions | `icm connect agents` |
 
-No plugin or API key is needed. `icm mcp` is optional.
+No plugin or API key is needed. `icm mcp` is optional. The VS Code extension can register `icm mcp` in the editor and write the project MCP configs for VS Code/Copilot, Cursor, Claude Code, and Gemini CLI.
 
 ## CLI quick reference
 
@@ -206,6 +245,7 @@ No plugin or API key is needed. `icm mcp` is optional.
 | `icm detect` / `icm connect [harness]` | Detect or connect an agent harness |
 | `icm auto run\|status\|enable\|disable` | Automatic memory and cleanup |
 | `icm hook install\|uninstall` | Manage git hooks |
+| `icm check-update [--json]` | Check GitHub Releases for a newer stable CLI release |
 | `icm graph update [path]` | Build the graph and HTML view |
 | `icm graph query\|explain\|path\|affected\|god-nodes` | Query, inspect, and trace the graph |
 | `icm graph export <format>` | Export html, callflow-html, svg, graphml, neo4j, falkordb, wiki, obsidian, or json |
@@ -239,6 +279,9 @@ Start at the [documentation index](docs/README.md).
 | [CLI Reference](docs/cli-reference.md) | Every command, flag, exit code, variable, and file |
 | [Workflows](docs/workflows.md) | Daily loop, teams, multiple agents, CI, hooks |
 | [Agent Overview](docs/agents/README.md) | Support matrix and setup for each agent |
+| [VS Code Extension](editors/vscode/README.md) | Install, sidebar, MCP tab, commands, settings, and development |
+| [Extension Changelog](editors/vscode/CHANGELOG.md) | Extension releases and changes |
+| [Project Management](docs/project-management.md) | Product scope, versioning, labels, PR flow, and release checklists |
 | [Comparison](docs/comparison.md) | How this project compares with other tools |
 | [Architecture](docs/architecture.md) | Components, data flow, extension points |
 | [Security and Privacy](docs/security-privacy.md) | Local-only design, cleanup safety, sensitive data |
@@ -257,7 +300,7 @@ make docs-check     # Markdown links, anchors, and docs index
 make bench-compare  # reproducible comparison against Graphify
 ```
 
-CI runs on Ubuntu, macOS, and Windows with a separate race job and cross-compile check. Releases publish six static binaries and `SHA256SUMS` from the Actions tab.
+CI runs on Ubuntu, macOS, and Windows with a separate race job and cross-compile check. CLI releases publish six static binaries and `SHA256SUMS`. Extension releases publish seven VSIX files to the Marketplace, Open VSX, and a GitHub Release. See [Releasing](RELEASING.md) for both workflows.
 
 ## License
 

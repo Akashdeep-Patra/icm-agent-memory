@@ -31,11 +31,11 @@ jobs:
       - name: Check formatting
         shell: bash
         run: |
-          unformatted="$(gofmt -l cmd embed.go)"
+          unformatted="$(gofmt -l cmd embed.go docs_test.go tools)"
           if [ -n "$unformatted" ]; then
             echo "These files need gofmt:"
             echo "$unformatted"
-            gofmt -d cmd embed.go
+            gofmt -d cmd embed.go docs_test.go tools
             exit 1
           fi
       - name: Vet

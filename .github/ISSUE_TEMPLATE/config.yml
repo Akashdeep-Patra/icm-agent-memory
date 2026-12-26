@@ -6,3 +6,6 @@ contact_links:
   - name: Documentation
     url: https://github.com/Akashdeep-Patra/icm-agent-memory/tree/main/docs
     about: Read the guides, CLI reference, and troubleshooting pages.
+  - name: VS Code extension guide
+    url: https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/editors/vscode/README.md
+    about: Install the extension, read commands and settings, and set up MCP.

@@ -14,7 +14,7 @@ The winget package waits for acceptance of [winget-pkgs PR #510049](https://gith
 
 ## Curl installer
 
-The installer detects macOS or Linux and `amd64` or `arm64`, downloads the matching binary and `SHA256SUMS`, verifies the checksum, and installs `icm` to `~/.local/bin`:
+The installer detects macOS or Linux and `amd64` or `arm64`, finds the newest stable CLI release (`vX.Y.Z` tag), downloads the matching binary and `SHA256SUMS`, verifies the checksum, and installs `icm` to `~/.local/bin`. Extension releases use `extension-vX.Y.Z` tags, so the installer reads the release list and skips them:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | sh
@@ -42,19 +42,20 @@ Each GitHub Release publishes six static binaries and a checksum file:
 | `icm-windows-arm64.exe` | Windows | arm64 |
 | `SHA256SUMS` | All | Checksums for the binaries above |
 
-Download from the [Releases page](https://github.com/Akashdeep-Patra/icm-agent-memory/releases) or directly from the latest release:
+The repository publishes both CLI releases (`vX.Y.Z` tags, with the six binaries) and VS Code extension releases (`extension-vX.Y.Z` tags, with VSIX files). The GitHub `latest` release can be an extension release, so always download CLI binaries from a `vX.Y.Z` tag. Download from the [Releases page](https://github.com/Akashdeep-Patra/icm-agent-memory/releases) and pick the newest `vX.Y.Z` tag, or use it directly:
 
 ```bash
-# macOS Apple Silicon, per-user install
+# macOS Apple Silicon, per-user install. Replace v1.4.0 with the newest CLI tag.
+CLI_TAG=v1.4.0
 mkdir -p "$HOME/.local/bin"
 curl -fL -o "$HOME/.local/bin/icm" \
-  https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest/download/icm-darwin-arm64
-curl -fLO https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest/download/SHA256SUMS
+  "https://github.com/Akashdeep-Patra/icm-agent-memory/releases/download/${CLI_TAG}/icm-darwin-arm64"
+curl -fLO "https://github.com/Akashdeep-Patra/icm-agent-memory/releases/download/${CLI_TAG}/SHA256SUMS"
 chmod +x "$HOME/.local/bin/icm"
 shasum -a 256 "$HOME/.local/bin/icm"   # compare with the matching line in SHA256SUMS
 ```
 
-For a specific release, replace `latest/download` with `download/${TAG}` (for example `download/v1.2.1`). On Windows, download `icm-windows-amd64.exe` or `icm-windows-arm64.exe`, rename it to `icm.exe`, and put it in a folder on your PATH.
+The curl installer above resolves the newest `vX.Y.Z` tag for you. On Windows, download `icm-windows-amd64.exe` or `icm-windows-arm64.exe` from the same `vX.Y.Z` tag, rename it to `icm.exe`, and put it in a folder on your PATH.
 
 Verify the download on each platform:
 
@@ -119,7 +120,7 @@ The production binary uses only the Go standard library. Test-only dependencies 
 - **Go**: run `go install ...@latest` again
 - **Source**: `git pull`, then `make build`
 
-Run `icm doctor` after upgrading. `icm init` never overwrites existing repo files, so lessons and edited rule files stay in place. Regenerate graph files with `icm graph update .`.
+To check for a newer stable CLI release first, run `icm check-update` (add `--json` for machine-readable output). Run `icm doctor` after upgrading. `icm init` never overwrites existing repo files, so lessons and edited rule files stay in place. Regenerate graph files with `icm graph update .`.
 
 ## Uninstall
 

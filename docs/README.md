@@ -34,8 +34,18 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [Cursor](agents/cursor.md) | Cursor rules and terminal workflow |
 | [Codex](agents/codex.md) | `AGENTS.md` and headless use |
 | [Gemini CLI](agents/gemini-cli.md) | `GEMINI.md` and context files |
-| [VS Code](agents/vscode.md) | Copilot instructions, `AGENTS.md`, and detection in the VS Code terminal |
+| [VS Code](agents/vscode.md) | Copilot instructions, `AGENTS.md`, extension, MCP setup, and detection in the VS Code terminal |
 | [Any Other Agent](agents/generic-agents.md) | Generic instructions and integration patterns |
+
+## Editor extension
+
+| Guide | What it covers |
+|-------|----------------|
+| [VS Code Extension](../editors/vscode/README.md) | Install, sidebar, MCP tab, commands, settings, safety, and development |
+| [Extension Changelog](../editors/vscode/CHANGELOG.md) | Extension releases and changes |
+| [Releasing: VS Code extension](../RELEASING.md#vs-code-extension-releases) | Versioning, tags, Marketplace and Open VSX publishing, and checklists |
+
+The extension and the CLI have separate versions and release tags. The extension is `0.4.0`, the CLI is `v1.5.0`, and MCP control needs CLI `v1.3.3` or newer.
 
 ## Reference
 
@@ -47,7 +57,7 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [FAQ](faq.md) | Scope, data, agents, platforms, limits |
 | [Troubleshooting](troubleshooting.md) | Fix setup, PATH, detection, cleanup, and graph issues |
 | [Distribution](distribution.md) | Where ICM is listed, how to submit, and listing copy |
-| [VS Code Extension](../editors/vscode/README.md) | Install, features, commands, settings, and development for the ICM Agent Memory extension |
+| [Project Management](project-management.md) | Product scope, docs ownership, labels, PR flow, compatibility, and release checklists |
 | [Contributing](contributing.md) | Development setup, tests, docs rules, pull requests |
 | [Testing](../TESTING.md) | Unit, integration, fuzz tests, OS mocks, CI matrix |
 | [Releasing](../RELEASING.md) | One-click releases, dry runs, tags, checksums, rollback |

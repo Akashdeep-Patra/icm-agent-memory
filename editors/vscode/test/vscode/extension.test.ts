@@ -9,6 +9,7 @@ const EXTENSION_ID = 'AkashdeepPatra.icm-agent-memory';
 const EXPECTED_COMMANDS = [
   'icm.open',
   'icm.installCli',
+  'icm.updateCli',
   'icm.setup',
   'icm.init',
   'icm.connect',

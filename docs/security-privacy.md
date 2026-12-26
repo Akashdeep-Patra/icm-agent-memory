@@ -107,6 +107,13 @@ Before running a downloaded binary:
 | `ICM_AUTO=0` | Disable automatic mode for one process (`false`, `off`, `no`, `disabled` also work) |
 | `ICM_AUTO_DISABLE=1` | Disable automatic mode for one process |
 | `ICM_GIT_DIR` | Override the `.git` folder path for hooks and graph clone |
+| `ICM_UPDATE_API_URL` | Release list endpoint used by `icm check-update` (default: GitHub Releases API) |
+
+## Update check and network use
+
+`icm check-update` makes one HTTPS GET request to the GitHub Releases API, sends only a `User-Agent` header, and writes nothing. It rejects non-HTTP schemes, other HTTP status codes, and responses larger than 2 MiB. `icm graph clone` runs `git clone` and is the only other command that uses the network. `icm graph serve` listens on `127.0.0.1` only, rejects unknown `Host` headers (DNS rebinding protection), and sends strict security headers.
+
+The VS Code extension checks for updates only when you run **Check for CLI Updates**, and downloads binaries only from GitHub Releases with SHA-256 verification. Downloads are capped at 64 MiB and installed atomically through a temporary file.
 
 Harness-detection variables are listed in [Agent Overview](agents/README.md).
 

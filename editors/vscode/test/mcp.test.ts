@@ -12,7 +12,12 @@ import {
   mcpServerCommand,
   currentMcpTarget,
 } from '../src/core/mcp';
-import { callMcpTool, probeMcpServer } from '../src/core/mcpClient';
+import {
+  MCP_CLIENT_VERSION,
+  MCP_MAX_BUFFER_CHARS,
+  callMcpTool,
+  probeMcpServer,
+} from '../src/core/mcpClient';
 
 function target(id: string) {
   const found = getMcpTarget(id);
@@ -161,6 +166,7 @@ if (mode === 'exit') {
   process.exit(3);
 }
 if (mode === 'garbage') process.stdout.write('not json at all\\n');
+if (mode === 'huge') process.stdout.write('x'.repeat(5 * 1024 * 1024) + '\\n');
 const rl = readline.createInterface({ input: process.stdin });
 rl.on('line', (line) => {
   if (!line.trim()) return;
@@ -305,5 +311,23 @@ test('probeMcpServer reports JSON-RPC errors, early exit, timeouts, and missing 
     fs.rmSync(rpc.dir, { recursive: true, force: true });
     fs.rmSync(exits.dir, { recursive: true, force: true });
     fs.rmSync(slow.dir, { recursive: true, force: true });
+  }
+});
+
+test('MCP client version matches the extension package version', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const pkg = JSON.parse(await readFile(path.join(process.cwd(), 'package.json'), 'utf8')) as { version: string };
+  assert.equal(MCP_CLIENT_VERSION, pkg.version);
+});
+
+test('probeMcpServer caps server output without a newline', async () => {
+  assert.equal(MCP_MAX_BUFFER_CHARS, 4 * 1024 * 1024);
+  const server = makeFakeServer('huge');
+  try {
+    const probe = await probeMcpServer({ command: server.command, args: server.args, timeoutMs: 3000 });
+    assert.equal(probe.ok, false);
+    assert.match(probe.error ?? '', /exceeded/);
+  } finally {
+    fs.rmSync(server.dir, { recursive: true, force: true });
   }
 });

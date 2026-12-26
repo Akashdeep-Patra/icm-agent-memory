@@ -313,9 +313,9 @@ func TestIntegrationBuiltInGraphWorkflow(t *testing.T) {
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	assert.Contains(t, res.stdout, "local")
 
-	res = c.run(c.repo, nil, "graph", "check-update")
+	res = c.run(c.repo, nil, "graph", "check-update", "--help")
 	require.Equal(t, 0, res.exitCode, res.stderr)
-	assert.Contains(t, res.stdout, "icm integration-test")
+	assert.Contains(t, res.stdout, "Usage: icm check-update")
 }
 
 func TestIntegrationHookLifecycle(t *testing.T) {

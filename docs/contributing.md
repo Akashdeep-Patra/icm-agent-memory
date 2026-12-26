@@ -30,6 +30,23 @@ make docs-check              # Markdown link and docs index checks
 
 See [Testing](../TESTING.md) for the test layers, mocks, and fuzz test.
 
+## Products and project management
+
+This repository ships two products: the `icm` CLI and the VS Code extension in `editors/vscode/`. They have separate versions, changelogs, and release tags. See [Project Management](project-management.md) for scope, labels, compatibility, and release checklists.
+
+Extension changes need the extension checks:
+
+```bash
+cd editors/vscode
+npm run typecheck
+npm test
+npm run test:vscode
+npm run test:e2e:ui
+npm run test:perf
+```
+
+Useful labels: `product:cli`, `product:vscode`, `product:shared`, and `mcp`. Use the pull request template to mark which product changed and which checks ran.
+
 ## Code style
 
 - Use the Go standard library for production code. Keep third-party modules test-only.
@@ -65,6 +82,8 @@ Keep embedded rule files self-contained. They are copied into user projects, so 
 - Every `docs/*.md` file must be linked from [docs/README.md](README.md).
 - Relative Markdown links must point to real files and headings. `make docs-check` verifies this.
 - Update `README.md` when you add a major user-facing feature.
+- For extension changes, update `editors/vscode/README.md` and `editors/vscode/CHANGELOG.md` when user-facing behavior changes.
+- Keep the documentation ownership map in [Project Management](project-management.md#documentation-ownership) current.
 - Keep commands accurate for macOS, Linux, and Windows.
 - Do not add internal brand names or private paths to tracked files.
 
@@ -124,7 +143,7 @@ The pull request template lists the checks to run. Report security issues privat
 
 ## Releases
 
-Maintainers release from the GitHub Actions **release** workflow with one click, or by pushing a `v*` tag. Release tags are not affected by the `main` pull request rule. See [Releasing](../RELEASING.md) for the version bump, dry-run, checksum, and rollback process.
+The CLI releases from the GitHub Actions **release** workflow with one click, or by pushing a `v*` tag. The extension releases by pushing an `extension-v*` tag. Release tags are not affected by the `main` pull request rule. See [Releasing](../RELEASING.md) for both workflows and [Project Management](project-management.md#release-checklists) for the checklists.
 
 ## License
 
