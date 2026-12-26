@@ -373,7 +373,7 @@
     "publish:all": "node scripts/publish.mjs marketplace openvsx"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/vscode": "^1.96.0",
