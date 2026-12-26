@@ -29,7 +29,7 @@ For a live view that updates as you edit, run `icm graph serve .` and open `http
 
 ![Local graph dashboard showing communities, filters, and inspector](assets/graphdashboard.jpg)
 
-The dashboard has search, community and kind filters, a node inspector, zoom and fit controls, and light and dark themes. The server rebuilds the graph when files change and the page refreshes. Use `--port` for the port, `--interval` for the file check interval, and `--watch=false` for a fixed snapshot.
+The dashboard has search, community and kind filters, a node inspector, zoom and fit controls, and light and dark themes. It follows the system light or dark preference by default, reacts when the system changes, and follows the VS Code theme when opened in the editor. The server rebuilds the graph when files change and the page refreshes. Use `--port` for the port, `--interval` for the file check interval, and `--watch=false` for a fixed snapshot.
 
 ## Build and refresh
 

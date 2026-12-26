@@ -267,7 +267,10 @@ func TestReadmeCoversBothProducts(t *testing.T) {
 		"filter=extension-v%2A",
 		"docs/project-management.md",
 		"docs/assets/extension-stages.png",
+		"docs/assets/extension-lessons.png",
+		"docs/assets/extension-tools.png",
 		"docs/assets/extension-mcp.png",
+		"docs/assets/extension-graph.png",
 	} {
 		if !strings.Contains(readme, want) {
 			t.Errorf("README.md is missing %q", want)
@@ -293,7 +296,13 @@ func TestReadmeCoversBothProducts(t *testing.T) {
 		"https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory",
 		"https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory",
 		"docs/assets/extension-stages.png",
+		"docs/assets/extension-lessons.png",
+		"docs/assets/extension-tools.png",
 		"docs/assets/extension-mcp.png",
+		"docs/assets/extension-graph.png",
+		"docs/assets/extension-stages-light.png",
+		"docs/assets/extension-lessons-light.png",
+		"docs/assets/extension-graph-light.png",
 		"## MCP",
 	} {
 		if !strings.Contains(ext, want) {

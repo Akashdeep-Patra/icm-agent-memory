@@ -44,21 +44,97 @@ function nonce(): string {
   return randomBytes(16).toString('base64');
 }
 
+function currentTheme(): 'light' | 'dark' {
+  const kind = vscode.window.activeColorTheme.kind;
+  return kind === vscode.ColorThemeKind.Light || kind === vscode.ColorThemeKind.HighContrastLight ? 'light' : 'dark';
+}
+
+/** Add host theme params so the live dashboard follows the editor theme. */
+function withThemeParams(raw: string, theme: 'light' | 'dark'): string {
+  try {
+    const url = new URL(raw);
+    url.searchParams.set('theme', theme);
+    url.searchParams.set('host', 'vscode');
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
 const BASE_STYLE = `
 :root { color-scheme: light dark; }
+* { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; }
-body { font-family: var(--vscode-font-family, system-ui, sans-serif); background: var(--vscode-editor-background, #1e1e1e); color: var(--vscode-foreground, #ddd); }
-.bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--vscode-panel-border, #333); font-size: 12px; }
+body {
+  font-family: var(--vscode-font-family, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif);
+  font-size: var(--vscode-font-size, 12.5px);
+  font-weight: var(--vscode-font-weight, 400);
+  background: var(--vscode-editor-background, #161513);
+  color: var(--vscode-foreground, #ece7dd);
+}
+.bar {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.28));
+  background: var(--vscode-editor-background, #161513);
+  font-size: 12px;
+}
+.bar > span:first-child {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vscode-descriptionForeground, #8a8376);
+}
 .bar .grow { flex: 1; }
-button { background: var(--vscode-button-background, #0e639c); color: var(--vscode-button-foreground, #fff); border: none; padding: 4px 10px; border-radius: 3px; cursor: pointer; font-size: 12px; }
-button.secondary { background: var(--vscode-button-secondaryBackground, #3a3d41); color: var(--vscode-button-secondaryForeground, #fff); }
-button:hover { filter: brightness(1.1); }
-button:focus-visible { outline: 2px solid var(--vscode-focusBorder, #007fd4); outline-offset: 1px; }
-iframe { width: 100%; height: calc(100vh - 36px); border: 0; display: block; background: #0b0e12; }
-.empty { max-width: 520px; margin: 48px auto; padding: 0 16px; line-height: 1.5; }
-.empty h1 { font-size: 16px; margin: 0 0 8px; }
-.actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-code { background: var(--vscode-textCodeBlock-background, #2d2d2d); padding: 1px 4px; border-radius: 3px; }
+button {
+  background: var(--vscode-button-background, #1f1d1a);
+  color: var(--vscode-button-foreground, #fffefc);
+  border: 1px solid transparent;
+  padding: 5px 11px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+button:hover:not(:disabled) { opacity: 0.88; }
+button.secondary {
+  background: transparent;
+  color: var(--vscode-foreground, #ddd);
+  border-color: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+}
+button.secondary:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.15));
+  opacity: 1;
+}
+button:focus-visible { outline: 2px solid var(--vscode-focusBorder, #b0563a); outline-offset: 2px; }
+iframe {
+  width: 100%;
+  height: calc(100vh - 40px);
+  border: 0;
+  display: block;
+  background: var(--vscode-editor-background, #161513);
+}
+.empty { max-width: 520px; margin: 56px auto; padding: 0 20px; line-height: 1.55; }
+.empty h1 {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 8px;
+}
+.empty p { margin: 0; color: var(--vscode-descriptionForeground, #8a8376); }
+.actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.92em;
+  background: var(--vscode-textCodeBlock-background, rgba(128, 128, 128, 0.15));
+  border: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.25));
+  padding: 1px 4px;
+  border-radius: 4px;
+}
 `;
 
 export class GraphPanel implements vscode.Disposable {
@@ -71,7 +147,15 @@ export class GraphPanel implements vscode.Disposable {
   constructor(
     private readonly controller: IcmController,
     private readonly extensionUri: vscode.Uri,
-  ) {}
+  ) {
+    this.disposables.push(vscode.window.onDidChangeActiveColorTheme(() => this.syncLiveTheme()));
+  }
+
+  /** Send the current editor theme to the live dashboard when it changes. */
+  private syncLiveTheme(): void {
+    if (!this.panel || !this.liveChild) return;
+    void this.panel.webview.postMessage({ type: 'theme', theme: currentTheme() });
+  }
 
   dispose(): void {
     this.stopLive();
@@ -300,7 +384,16 @@ export class GraphPanel implements vscode.Disposable {
       externalUrl = url;
     }
     if (this.liveChild === undefined && this.liveUrl === undefined) return;
+    const theme = currentTheme();
+    const themedUrl = withThemeParams(externalUrl, theme);
     const src = frameSource(externalUrl);
+    let targetOrigin = '*';
+    try {
+      const origin = new URL(externalUrl).origin;
+      if (origin !== 'null') targetOrigin = origin;
+    } catch {
+      // keep the wildcard for unknown URLs
+    }
     const n = nonce();
     const csp = `default-src 'none'; frame-src ${src}; style-src 'unsafe-inline'; script-src 'nonce-${n}';`;
     panel.webview.html = `<!doctype html>
@@ -316,9 +409,24 @@ export class GraphPanel implements vscode.Disposable {
   <button id="update" class="secondary">Update graph</button>
   <button id="refresh">Reload</button>
 </div>
-<iframe title="ICM live graph dashboard" src="${escapeAttr(externalUrl)}"></iframe>
+<iframe id="frame" title="ICM live graph dashboard" src="${escapeAttr(themedUrl)}"></iframe>
 <script nonce="${n}">
   const vscode = acquireVsCodeApi();
+  const frame = document.getElementById('frame');
+  let theme = ${JSON.stringify(theme)};
+  function postTheme() {
+    if (frame && frame.contentWindow) {
+      frame.contentWindow.postMessage({ type: 'icm-theme', theme: theme }, ${JSON.stringify(targetOrigin)});
+    }
+  }
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (msg && msg.type === 'theme' && (msg.theme === 'light' || msg.theme === 'dark')) {
+      theme = msg.theme;
+      postTheme();
+    }
+  });
+  frame.addEventListener('load', postTheme);
   document.getElementById('stop').addEventListener('click', () => vscode.postMessage({ type: 'stop' }));
   document.getElementById('update').addEventListener('click', () => vscode.postMessage({ type: 'update' }));
   document.getElementById('refresh').addEventListener('click', () => vscode.postMessage({ type: 'live' }));

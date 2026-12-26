@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+- New **Paper & Clay** sidebar theme: a warm paper light palette and a warm charcoal dark palette with a clay accent, flat hairline surfaces, and no gradients. It follows VS Code light, dark, and high-contrast themes.
+- Use one system font stack for all UI text: the VS Code UI font, with the platform system font as fallback. Paths and metadata use the editor monospace font. Text sizes follow the VS Code font size setting, and the graph dashboard uses the same font stack.
+- Restyle every sidebar component with a quieter, production-grade look: neutral brand mark, hairline health table, underline tabs, numbered stage list with neutral selection, plain lesson rows, grouped tools, MCP cards, graph stats, connect card, result banners, empty states, and footer. Accent color is limited to small marks and focus rings.
+- Make the graph dashboard follow the system theme by default (auto, light, dark) and the VS Code editor theme inside the snapshot and live graph panels. Node dots, edges, labels, and every panel use Paper & Clay tokens with light and dark node palettes.
+- Add a light-theme graph screenshot and an E2E check that the graph panel follows the VS Code theme.
+- Add screenshots to the extension README for stages, lessons, tools, MCP, the graph panel, and light-theme views.
+- `npm run test:e2e:ui` now writes clean dark and light sidebar screenshots (`out/e2e/docs-*.png`) for the docs.
+- Fix `icm.path` and `icm.releaseVersion` settings: read the setting names in the `icm` section so a configured CLI path and release version take effect.
+- E2E test now uses the configured CLI path and seeds sample lessons for realistic screenshots.
+- Report client version `0.5.0` in the MCP handshake.
+
 ## 0.4.0
 
 - Add **ICM: Check for CLI Updates** (`icm.updateCli`). It compares the CLI in use with the newest stable GitHub release, asks before updating, verifies SHA-256, and installs into the extension-managed folder. A bundled CLI points you to an extension update.

@@ -4,7 +4,9 @@
   var canvas = document.getElementById('canvas');
   var ctx = canvas.getContext('2d');
   var $ = function (id) { return document.getElementById(id); };
-  var palette = ['#6ea8fe', '#5cc98f', '#e0b15b', '#d992c2', '#a78bfa', '#53c6d4', '#ef8f87', '#b8a4f4', '#8fd19e', '#e3c06b'];
+  var fallbackPalette = ['#d98264', '#d8b16b', '#8fbc9b', '#7fb7b0', '#8fa8c8', '#c092b4', '#b9a88a', '#a6b07a', '#c98d8d', '#9aa3b2'];
+  var cachedPalette = null;
+  var cachedFont = null;
   var state = {
     data: normalize(payload),
     positions: {},
@@ -47,10 +49,30 @@
     return m;
   }
 
-  function colorFor(node, cidx) {
+  function getVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function getPalette() {
+    if (cachedPalette) return cachedPalette;
+    var out = [];
+    for (var i = 0; i < fallbackPalette.length; i++) {
+      out.push(getVar('--node-' + i) || fallbackPalette[i]);
+    }
+    cachedPalette = out;
+    return out;
+  }
+
+  function bodyFont() {
+    if (cachedFont) return cachedFont;
+    cachedFont = getComputedStyle(document.body).fontFamily || 'system-ui, sans-serif';
+    return cachedFont;
+  }
+
+  function colorFor(node, cidx, pal) {
     var idx = cidx[node.community];
-    if (idx === undefined) return '#8492a6';
-    return palette[idx % palette.length];
+    if (idx === undefined) return getVar('--ink-3') || '#8a8376';
+    return pal[idx % pal.length];
   }
 
   function layout(data, keepPositions) {
@@ -174,10 +196,6 @@
     return set;
   }
 
-  function getVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  }
-
   function drawArrow(p1, p2, color) {
     var dx = p2.x - p1.x, dy = p2.y - p1.y;
     var len = Math.sqrt(dx * dx + dy * dy);
@@ -212,9 +230,10 @@
       visibleEdges.push(e);
     });
 
+    var pal = getPalette();
     var edgeColor = getVar('--edge');
     var edgeActive = getVar('--edge-active');
-    var textColor = getVar('--text');
+    var textColor = getVar('--ink');
     visibleEdges.forEach(function (e) {
       var a = byId[e.source], b = byId[e.target];
       if (!a || !b) return;
@@ -252,7 +271,7 @@
       ctx.globalAlpha = dim ? 0.2 : 1;
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-      ctx.fillStyle = colorFor(n, cidx);
+      ctx.fillStyle = colorFor(n, cidx, pal);
       ctx.fill();
       if (isSelected || isHovered || isMatched) {
         ctx.lineWidth = isSelected ? 2.2 : 1.4;
@@ -261,7 +280,7 @@
       }
       ctx.globalAlpha = 1;
       if (state.showLabels && (isSelected || isHovered || (isMatched && allowMatchedLabels) || ((labelThreshold || view.scale >= 0.55) && topLabels[n.id]))) {
-        ctx.font = (isSelected || isHovered ? '600 ' : '') + '11px Inter, system-ui, sans-serif';
+        ctx.font = (isSelected || isHovered ? '600 ' : '') + '11px ' + bodyFont();
         ctx.fillStyle = textColor;
         var label = String(n.label || n.id);
         if (label.length > 34) label = label.slice(0, 32) + '…';
@@ -311,6 +330,7 @@
     var host = $('communities');
     host.textContent = '';
     var cidx = communityIndex();
+    var pal = getPalette();
     var list = state.data.communities.slice().sort(function (a, b) { return (b.size || 0) - (a.size || 0); });
     if (!list.length) {
       var none = document.createElement('div');
@@ -325,7 +345,7 @@
       b.className = 'community-btn' + (state.community === c.id ? ' active' : '');
       var dot = document.createElement('span');
       dot.className = 'community-dot';
-      dot.style.background = palette[(cidx[c.id] || 0) % palette.length];
+      dot.style.background = pal[(cidx[c.id] || 0) % pal.length];
       var name = document.createElement('span');
       name.className = 'community-name';
       name.textContent = c.label || c.id;
@@ -350,13 +370,14 @@
     state.data.nodes.forEach(function (n) { var k = n.kind || 'other'; counts[k] = (counts[k] || 0) + 1; });
     var keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || (a < b ? -1 : 1); });
     if (!keys.length) return;
+    var pal = getPalette();
     keys.forEach(function (k, i) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'kind-btn' + (state.kind === k ? ' active' : '');
       var dot = document.createElement('span');
       dot.className = 'kind-dot';
-      dot.style.background = palette[i % palette.length];
+      dot.style.background = pal[i % pal.length];
       var name = document.createElement('span');
       name.className = 'kind-name';
       name.textContent = k;
@@ -589,6 +610,97 @@
     zoomAt(evt.clientX - rect.left, evt.clientY - rect.top, evt.deltaY < 0 ? 1.12 : 0.89);
   }, { passive: false });
 
+  // Theme controller. Priority: VS Code host theme, live iframe message/query,
+  // then the saved choice (auto / light / dark). Auto follows the system.
+  var root = document.documentElement;
+  var savedMode = 'auto';
+  try {
+    var stored = localStorage.getItem('icm-graph-theme');
+    if (stored === 'light' || stored === 'dark' || stored === 'auto') savedMode = stored;
+  } catch (e) {}
+  var hostTheme = null;
+  try {
+    var params = new URLSearchParams(location.search);
+    if (params.get('host') === 'vscode') {
+      var qt = params.get('theme');
+      if (qt === 'light' || qt === 'dark') hostTheme = qt;
+    }
+  } catch (e) {}
+  var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var appliedKey = '';
+  var appliedTheme = '';
+
+  function detectBodyTheme() {
+    var cl = document.body.classList;
+    if (cl.contains('vscode-light') || cl.contains('vscode-high-contrast-light')) return 'light';
+    if (cl.contains('vscode-dark') || cl.contains('vscode-high-contrast')) return 'dark';
+    return null;
+  }
+
+  function isVsCodeHost() {
+    return !!(hostTheme || detectBodyTheme());
+  }
+
+  function currentTheme() {
+    var host = hostTheme || detectBodyTheme();
+    if (host) return host;
+    if (savedMode === 'light' || savedMode === 'dark') return savedMode;
+    return media && media.matches ? 'dark' : 'light';
+  }
+
+  function modeLabel() {
+    if (isVsCodeHost()) return currentTheme() === 'dark' ? 'Dark (follows editor)' : 'Light (follows editor)';
+    if (savedMode === 'auto') return 'Auto (system)';
+    return savedMode === 'dark' ? 'Dark' : 'Light';
+  }
+
+  function applyTheme(force) {
+    var theme = currentTheme();
+    var host = isVsCodeHost();
+    var mode = host ? currentTheme() : savedMode;
+    var key = theme + '|' + (host ? 'vscode' : 'local') + '|' + mode;
+    if (!force && key === appliedKey) return;
+    appliedKey = key;
+    root.setAttribute('data-theme', theme);
+    if (host) root.setAttribute('data-host', 'vscode');
+    else root.removeAttribute('data-host');
+    root.setAttribute('data-theme-mode', mode);
+    var btn = $('theme');
+    if (btn) {
+      var label = modeLabel();
+      btn.title = 'Theme: ' + label;
+      btn.setAttribute('aria-label', 'Theme: ' + label + '. Click to change.');
+    }
+    if (theme !== appliedTheme) {
+      appliedTheme = theme;
+      cachedPalette = null;
+      cachedFont = null;
+      renderCommunities();
+      renderKinds();
+      schedule();
+    }
+  }
+
+  window.addEventListener('message', function (evt) {
+    var data = evt && evt.data;
+    if (data && data.type === 'icm-theme' && (data.theme === 'light' || data.theme === 'dark')) {
+      hostTheme = data.theme;
+      applyTheme();
+    }
+  });
+  if (window.MutationObserver) {
+    new MutationObserver(function () {
+      if (!hostTheme) applyTheme();
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+  if (media) {
+    var onScheme = function () {
+      if (savedMode === 'auto' && !isVsCodeHost()) applyTheme();
+    };
+    if (media.addEventListener) media.addEventListener('change', onScheme);
+    else if (media.addListener) media.addListener(onScheme);
+  }
+
   $('search').addEventListener('input', function (evt) { state.query = evt.target.value; schedule(); });
   $('allCommunities').addEventListener('click', function () { state.community = null; renderCommunities(); schedule(); });
   $('allKinds').addEventListener('click', function () { state.kind = null; renderKinds(); schedule(); });
@@ -603,11 +715,11 @@
   $('zoomOut').addEventListener('click', function () { zoomAt(size.w / 2, size.h / 2, 0.85); });
   $('closeInspector').addEventListener('click', function () { select(null); });
   $('theme').addEventListener('click', function () {
-    var root = document.documentElement;
-    var next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-    root.setAttribute('data-theme', next);
-    try { localStorage.setItem('icm-graph-theme', next); } catch (e) {}
-    schedule();
+    // In VS Code the graph follows the editor theme; the button is hidden.
+    if (isVsCodeHost()) return;
+    savedMode = savedMode === 'auto' ? 'light' : savedMode === 'light' ? 'dark' : 'auto';
+    try { localStorage.setItem('icm-graph-theme', savedMode); } catch (e) {}
+    applyTheme();
   });
   window.addEventListener('keydown', function (evt) {
     var tag = (evt.target && evt.target.tagName) || '';
@@ -628,16 +740,9 @@
     new ResizeObserver(function () { resize(); schedule(); }).observe(canvas);
   }
 
-  var savedTheme = null;
-  try { savedTheme = localStorage.getItem('icm-graph-theme'); } catch (e) {}
-  if (savedTheme === 'light' || savedTheme === 'dark') {
-    document.documentElement.setAttribute('data-theme', savedTheme);
-  } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
-    document.documentElement.setAttribute('data-theme', 'light');
-  }
-
   resize();
   applyGraph(payload, false);
+  applyTheme();
   if (location.protocol === 'http:' || location.protocol === 'https:') {
     setLive('Live', 'is-live', 'Connected to the local graph server');
     setInterval(pollGraph, 2000);

@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
 /** Must match package.json "version"; a test checks this. */
-export const MCP_CLIENT_VERSION = '0.4.0';
+export const MCP_CLIENT_VERSION = '0.5.0';
 /** Maximum buffered server output without a newline before the line is dropped. */
 export const MCP_MAX_BUFFER_CHARS = 4 * 1024 * 1024;
 
