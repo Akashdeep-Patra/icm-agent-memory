@@ -2,6 +2,21 @@
 
 Releases are automatic through GitHub Actions. You do not need to create a branch, tag, or release by hand.
 
+## Two release streams
+
+The repository ships two products with separate versions and tags:
+
+| Product | Tag | Workflow | Artifacts | Install docs |
+|---------|-----|----------|-----------|--------------|
+| `icm` CLI | `vX.Y.Z` | `release.yml` | 6 binaries + `SHA256SUMS` | [Installation](docs/installation.md) |
+| VS Code extension | `extension-vX.Y.Z` | `extension-publish.yml` | 7 VSIX files | [Extension README](editors/vscode/README.md#install) |
+
+Current versions: CLI `v1.4.0`, extension `0.3.0`. MCP control in the extension needs CLI `v1.3.3` or newer. Update the compatibility table in [Project Management](docs/project-management.md#compatibility) when either product changes.
+
+**Important:** GitHub `/releases/latest` points to the newest release by date. Because extension releases use the same repository, `/releases/latest` can point to an extension release that has no CLI binaries. Never use `releases/latest` for CLI downloads, install scripts, or the CLI badge. Use a `vX.Y.Z` tag, the filtered shields badge (`filter=v*`), or let `install.sh` and the extension resolve the newest stable CLI tag from the releases list.
+
+See [Project Management](docs/project-management.md) for labels, PR flow, and release checklists.
+
 ## One-click release (recommended)
 
 1. Make sure [CI on `main`](https://github.com/Akashdeep-Patra/icm-agent-memory/actions/workflows/ci.yml) is green.
@@ -71,7 +86,7 @@ The CLI and the extension have separate versions and separate tags:
 
 - CLI releases use `vX.Y.Z` tags and the `release` workflow.
 - Extension releases use `extension-vX.Y.Z` tags, the `version` in `editors/vscode/package.json`, and the `extension-publish` workflow.
-- The version numbers do not need to match. For example, CLI `v1.4.0` can ship with extension `0.2.0`.
+- The version numbers do not need to match. For example, CLI `v1.4.0` ships with extension `0.3.0`.
 - A `v*` tag does not start the extension workflow. An `extension-v*` tag does not start the CLI workflow.
 - An extension tag push creates a GitHub Release named `extension-vX.Y.Z` with the seven VSIX files attached. The CLI release keeps its own `vX.Y.Z` GitHub Release.
 
@@ -92,9 +107,12 @@ The CLI and the extension have separate versions and separate tags:
 
 ### Publish with GitHub Actions
 
-1. Bump `version` in `editors/vscode/package.json` to a plain `x.y.z` value, update `editors/vscode/CHANGELOG.md`, and merge it to `main`.
-2. Push a tag from that commit: `git tag extension-v0.2.0 && git push origin extension-v0.2.0`. The tag push publishes to both registries and creates the GitHub Release with the VSIX files.
-3. You can also use **Run workflow** on **extension-publish** with `registry=all`. That path publishes but does not create a tag or a GitHub Release. Set `dry_run` to `true` first to check the commands.
+1. Update the compatibility table in [Project Management](docs/project-management.md#compatibility) and any docs for the new version.
+2. Bump `version` in `editors/vscode/package.json` and `editors/vscode/package-lock.json` to a plain `x.y.z` value, update `editors/vscode/CHANGELOG.md`, and merge it to `main`.
+3. Run the extension checks locally: `npm run typecheck`, `npm test`, `npm run test:vscode`, `npm run test:e2e:ui`, and `npm run test:perf` in `editors/vscode/`.
+4. Push a tag from that commit: `git tag extension-v0.3.0 && git push origin extension-v0.3.0`. The tag push publishes to both registries and creates the GitHub Release with the VSIX files.
+5. Verify the GitHub Release assets (7 VSIX files), the Marketplace listing, and the Open VSX listing for all seven variants.
+6. You can also use **Run workflow** on **extension-publish** with `registry=all`. That path publishes but does not create a tag or a GitHub Release. Set `dry_run` to `true` first to check the commands.
 
 The workflow runs typecheck and tests, builds the six CLI binaries, packages the general VSIX and six platform VSIX files, then publishes the general package first and the platform packages after it.
 
@@ -111,10 +129,12 @@ OVSX_PAT=<token> npm run publish:openvsx
 
 ### Extension publish rules
 
+- Update the compatibility table in [Project Management](docs/project-management.md#compatibility) with the new extension version and CLI version.
 - A published version cannot be reused. Bump the version for every publish.
 - The Marketplace rejects semver pre-release suffixes. Use `x.y.z`, or `x.y.z` with the `--pre-release` flag for preview builds.
 - Send the general VSIX before the platform VSIX files for the same version. `scripts/publish.mjs` enforces this order.
-- Listing metadata lives in `editors/vscode/package.json` and `editors/vscode/README.md`. The icon is `editors/vscode/media/icon.png`.
+- Listing metadata lives in `editors/vscode/package.json` and `editors/vscode/README.md`. The icon is `editors/vscode/media/icon.png`. Screenshots live in `docs/assets/extension-*.png` and are linked with absolute raw GitHub URLs in the extension README so both registries show them.
+- CLI release checklists and the extension release checklist are in [Project Management](docs/project-management.md#release-checklists).
 
 ## Why not GitHub Pages?
 

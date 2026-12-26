@@ -32,11 +32,18 @@ export type IconName =
 const PATHS: Record<IconName, ReactNode> = {
   logo: (
     <>
-      <circle cx="12" cy="5" r="2" />
-      <circle cx="5" cy="12" r="2" />
-      <circle cx="19" cy="12" r="2" />
-      <circle cx="12" cy="19" r="2" />
-      <path d="M10.6 6.6 6.4 10.4M13.4 6.6l4.2 3.8M6.4 13.6l4.2 3.8M17.6 13.6l-4.2 3.8M7 12h10M12 7v10" />
+      <path
+        strokeWidth="1.35"
+        d="M8 3 2.96 6.66 4.89 12.59h6.22l1.93-5.93L8 3zM8 3v5.3M8 8.3 2.96 6.66M8 8.3l5.04-1.64M8 8.3l-3.11 4.29M8 8.3l3.11 4.29"
+      />
+      <g fill="currentColor" stroke="none">
+        <circle cx="8" cy="3" r="1.3" />
+        <circle cx="2.96" cy="6.66" r="1.2" />
+        <circle cx="13.04" cy="6.66" r="1.2" />
+        <circle cx="4.89" cy="12.59" r="1.2" />
+        <circle cx="11.11" cy="12.59" r="1.2" />
+        <circle cx="8" cy="8.3" r="1.85" />
+      </g>
     </>
   ),
   refresh: <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.3v2.9h-2.9" />,

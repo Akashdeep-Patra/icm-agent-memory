@@ -162,6 +162,7 @@ async function main() {
 
     const brand = await sidebar.locator('.brand-title').textContent();
     check('sidebar shows the ICM brand', brand?.trim() === 'ICM Agent Memory', String(brand));
+    await win.screenshot({ path: path.join(artifacts, 'sidebar-stages.png') });
     check('five ICM stages are listed', (await sidebar.locator('.stage-list > li').count()) === 5);
     const health = await sidebar.locator('.health .pill').first().textContent();
     check('setup health is healthy after init', health?.trim() === 'healthy', String(health));
@@ -262,6 +263,9 @@ async function main() {
     await vscodeRow.locator('.mcp-disconnect').waitFor({ timeout: 10000 });
     const reconnected = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
     check('MCP connect can be repeated', Boolean(reconnected.servers?.icm));
+    await sidebar.evaluate(() => window.scrollTo(0, 0));
+    await sleep(200);
+    await win.screenshot({ path: path.join(artifacts, 'sidebar-mcp.png') });
     await win.screenshot({ path: path.join(artifacts, 'mcp-e2e.png') });
 
     // Open the graph snapshot panel.

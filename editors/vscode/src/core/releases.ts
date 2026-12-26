@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 
 export const RELEASE_BASE = 'https://github.com/Akashdeep-Patra/icm-agent-memory/releases';
+export const RELEASES_API_URL = 'https://api.github.com/repos/Akashdeep-Patra/icm-agent-memory/releases?per_page=50';
+/** CLI release tags are vX.Y.Z. Extension tags start with extension-v. */
+export const CLI_TAG_PATTERN = /^v\d+\.\d+\.\d+$/;
 export const SUPPORTED_TARGETS = [
   'darwin-amd64',
   'darwin-arm64',
@@ -45,8 +48,30 @@ export function assetName(platform: string, arch: string): string | null {
 }
 
 export function releaseDownloadUrl(version: string, asset: string): string {
-  const base = !version || version === 'latest' ? `${RELEASE_BASE}/latest/download` : `${RELEASE_BASE}/download/${encodeURIComponent(version)}`;
+  if (!version || version === 'latest') {
+    throw new Error('A concrete CLI release tag such as v1.4.0 is required.');
+  }
+  const base = `${RELEASE_BASE}/download/${encodeURIComponent(version)}`;
   return `${base}/${asset}`;
+}
+
+export interface GitHubReleaseLike {
+  tag_name?: string;
+  draft?: boolean;
+  prerelease?: boolean;
+}
+
+/**
+ * Pick the newest stable CLI release tag from a GitHub releases list.
+ * Extension releases (extension-vX.Y.Z) and prereleases are skipped.
+ */
+export function pickLatestCliTag(releases: GitHubReleaseLike[]): string | null {
+  for (const release of releases) {
+    const tag = release.tag_name ?? '';
+    if (release.draft || release.prerelease) continue;
+    if (CLI_TAG_PATTERN.test(tag)) return tag;
+  }
+  return null;
 }
 
 /** Parse a SHA256SUMS file into a lowercase hash map keyed by file name. */

@@ -1,8 +1,17 @@
 # ICM Agent Memory for VS Code
 
-The human-side view of [ICM Agent Memory](https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/README.md). See your stages and lessons, save lessons from code or a failing command, open the local code graph inside the editor, and set up the `icm` CLI without leaving VS Code.
+[![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-4338ca?labelColor=1e1b4b)](https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory)
+[![Open VSX](https://img.shields.io/open-vsx/v/AkashdeepPatra/icm-agent-memory?labelColor=1e1b4b&color=4338ca)](https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory)
+[![Open VSX downloads](https://img.shields.io/open-vsx/dt/AkashdeepPatra/icm-agent-memory?labelColor=1e1b4b&color=4338ca)](https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory)
+[![Extension release](https://img.shields.io/github/v/release/Akashdeep-Patra/icm-agent-memory?filter=extension-v%2A&display_name=tag&label=release&labelColor=1e1b4b&color=4338ca)](https://github.com/Akashdeep-Patra/icm-agent-memory/releases?q=extension-v&expanded=true)
+
+The human-side view of [ICM Agent Memory](https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/README.md). See your stages and lessons, save lessons from code or a failing command, open the local code graph inside the editor, test and control MCP from the sidebar, and set up the `icm` CLI without leaving VS Code.
 
 All memory logic stays in the `icm` Go binary. The extension calls the CLI and shows the result. It never edits `LESSONS.md`, `CONTEXT.md`, or `graph.json` directly.
+
+| Stages and setup | MCP control |
+|---|---|
+| ![ICM sidebar with stages, local graph, and session brief](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-stages.png) | ![ICM MCP tab with server test, editor connection, and project configs](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-mcp.png) |
 
 This extension is not related to `rtk-ai/icm`.
 
@@ -20,7 +29,16 @@ This extension is not related to `rtk-ai/icm`.
 
 ## Install
 
-Install **ICM Agent Memory** from the VS Code Marketplace or Open VSX. The same package works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. It runs as a workspace extension, so it works over SSH, WSL, Dev Containers, and Codespaces.
+Install **ICM Agent Memory** from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory) or [Open VSX](https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory), or run:
+
+```bash
+code --install-extension AkashdeepPatra.icm-agent-memory      # VS Code
+cursor --install-extension AkashdeepPatra.icm-agent-memory    # Cursor
+```
+
+The same package works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. It runs as a workspace extension, so it works over SSH, WSL, Dev Containers, and Codespaces.
+
+Extension `0.3.0` works with CLI `v1.4.0`. MCP features need CLI `v1.3.3` or newer (`icm mcp`). The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
 
 Choose one CLI path:
 
@@ -37,6 +55,23 @@ Choose one CLI path:
 5. Open the **Graph** panel. Use **Build graph**, then open the snapshot or the live view.
 6. Use the **Tools** tab for every other command. Output goes to the **ICM Agent Memory** output channel.
 7. Open the **MCP** tab to test `icm mcp`, check that the agent in this editor can see ICM, and connect or remove project MCP configs for other clients. Codex CLI uses its global `~/.codex/config.toml`; the extension does not edit global config files.
+
+## Links
+
+- [Main project README](https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/README.md)
+- [VS Code agent guide](https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/docs/agents/vscode.md)
+- [Releasing](../../RELEASING.md) · [Testing](../../TESTING.md) · [Project management](../../docs/project-management.md)
+
+## MCP
+
+`icm mcp` is an optional local stdio MCP server. It exposes `recall_lessons`, `remember_lesson`, and `graph_query`. The extension's **MCP** tab controls it:
+
+- **Test MCP server** starts `icm mcp`, runs `initialize`, `tools/list`, and `recall_lessons`, and shows the tools and latency.
+- **Agent in this editor** registers ICM with the current editor through the VS Code MCP provider API, so the agent in this window can use ICM tools.
+- **Project MCP configs** adds or removes the `icm` entry in `.vscode/mcp.json` (VS Code/Copilot), `.cursor/mcp.json` (Cursor), `.mcp.json` (Claude Code), and `.gemini/settings.json` (Gemini CLI). Other servers, settings, comments, and trailing commas are kept. Broken JSON is never overwritten.
+- Commands: `icm.mcpTest`, `icm.mcpConnect`, `icm.mcpDisconnect`, `icm.mcpRefresh`, and `icm.mcpInfo`.
+
+MCP control needs CLI `1.3.3` or newer. The extension does not edit global config files. Codex CLI reads its MCP config from `~/.codex/config.toml`; add the `icm` server there yourself.
 
 ## Commands
 

@@ -1,17 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   ChecksumError,
+  RELEASES_API_URL,
   assetName,
   binaryFileName,
   downloadReleaseBinary,
   goArch,
   goOs,
   parseChecksums,
+  pickLatestCliTag,
   releaseDownloadUrl,
   sha256Hex,
   targetFor,
 } from '../src/core/releases';
+import { installCliBinary, resolveCliVersion } from '../src/core/install';
 
 test('targetFor maps all six supported platform pairs', () => {
   assert.equal(targetFor('darwin', 'arm64'), 'darwin-arm64');
@@ -42,19 +48,95 @@ test('binaryFileName adds .exe only on Windows', () => {
   assert.equal(binaryFileName('linux'), 'icm');
 });
 
-test('releaseDownloadUrl handles latest and pinned tags', () => {
+test('releaseDownloadUrl needs a concrete CLI tag and builds pinned URLs', () => {
   assert.equal(
-    releaseDownloadUrl('latest', 'icm-linux-amd64'),
-    'https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest/download/icm-linux-amd64',
+    releaseDownloadUrl('v1.4.0', 'icm-linux-amd64'),
+    'https://github.com/Akashdeep-Patra/icm-agent-memory/releases/download/v1.4.0/icm-linux-amd64',
   );
   assert.equal(
     releaseDownloadUrl('v1.3.2', 'icm-windows-amd64.exe'),
     'https://github.com/Akashdeep-Patra/icm-agent-memory/releases/download/v1.3.2/icm-windows-amd64.exe',
   );
-  assert.equal(
-    releaseDownloadUrl('', 'SHA256SUMS'),
-    'https://github.com/Akashdeep-Patra/icm-agent-memory/releases/latest/download/SHA256SUMS',
-  );
+  assert.throws(() => releaseDownloadUrl('latest', 'SHA256SUMS'), /concrete CLI release tag/);
+  assert.throws(() => releaseDownloadUrl('', 'SHA256SUMS'), /concrete CLI release tag/);
+});
+
+test('pickLatestCliTag skips extension releases, drafts, and prereleases', () => {
+  const releases = [
+    { tag_name: 'extension-v0.3.0' },
+    { tag_name: 'v1.5.0', draft: true },
+    { tag_name: 'v1.6.0-rc.1', prerelease: true },
+    { tag_name: 'v1.4.0' },
+    { tag_name: 'extension-v0.2.0' },
+    { tag_name: 'v1.3.3' },
+  ];
+  assert.equal(pickLatestCliTag(releases), 'v1.4.0');
+  assert.equal(pickLatestCliTag([{ tag_name: 'extension-v0.3.0' }]), null);
+  assert.equal(pickLatestCliTag([]), null);
+});
+
+test('resolveCliVersion resolves latest to the newest stable CLI tag', async () => {
+  const calls: string[] = [];
+  const fakeFetch = (async (url: string | URL | Request) => {
+    calls.push(String(url));
+    return {
+      ok: true,
+      status: 200,
+      json: async () => [
+        { tag_name: 'extension-v0.3.0' },
+        { tag_name: 'v1.4.0' },
+        { tag_name: 'v1.3.3' },
+      ],
+    } as Response;
+  }) as typeof fetch;
+  const tag = await resolveCliVersion('latest', fakeFetch);
+  assert.equal(tag, 'v1.4.0');
+  assert.deepEqual(calls, [RELEASES_API_URL]);
+  assert.equal(await resolveCliVersion('v1.2.3', fakeFetch), 'v1.2.3');
+  assert.equal(calls.length, 1);
+
+  const emptyFetch = (async () => ({ ok: true, status: 200, json: async () => [] }) as Response) as typeof fetch;
+  await assert.rejects(() => resolveCliVersion('latest', emptyFetch), /No stable CLI release/);
+});
+
+test('installCliBinary resolves latest and never uses the releases/latest path', async () => {
+  const payload = new TextEncoder().encode('fake-binary');
+  const sums = `${sha256Hex(payload)}  icm-darwin-arm64\n`;
+  const urls: string[] = [];
+  const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'icm-install-'));
+  const fetchImpl = (async (url: string | URL | Request) => {
+    const u = String(url);
+    urls.push(u);
+    if (u === RELEASES_API_URL) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => [{ tag_name: 'extension-v0.3.0' }, { tag_name: 'v1.4.0' }],
+      } as Response;
+    }
+    if (u.endsWith('/SHA256SUMS')) {
+      return { ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode(sums).buffer } as Response;
+    }
+    return { ok: true, status: 200, arrayBuffer: async () => payload.buffer } as Response;
+  }) as typeof fetch;
+  try {
+    const result = await installCliBinary({
+      version: 'latest',
+      destDir,
+      platform: 'darwin',
+      arch: 'arm64',
+      fetchImpl,
+    });
+    assert.equal(result.version, 'v1.4.0');
+    assert.equal(result.target, 'darwin-arm64');
+    assert.ok(urls.some((u) => u.includes('/releases/download/v1.4.0/icm-darwin-arm64')));
+    assert.equal(urls.some((u) => u.includes('/releases/latest/')), false);
+    assert.ok(urls.length >= 3);
+    assert.equal(result.path, path.join(destDir, 'icm'));
+    assert.equal(fs.existsSync(result.path), true);
+  } finally {
+    fs.rmSync(destDir, { recursive: true, force: true });
+  }
 });
 
 test('parseChecksums handles standard, CRLF, star prefix, and invalid lines', () => {

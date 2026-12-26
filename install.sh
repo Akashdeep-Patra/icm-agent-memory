@@ -2,7 +2,7 @@
 # Install the icm binary from GitHub Releases.
 # Usage: curl -fsSL https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/install.sh | sh
 # Optional environment variables:
-#   ICM_VERSION      Release tag to install, for example v1.2.0 (default: latest)
+#   ICM_VERSION      Release tag to install, for example v1.4.0 (default: latest CLI release)
 #   ICM_INSTALL_DIR  Install directory (default: $HOME/.local/bin)
 set -eu
 
@@ -35,6 +35,16 @@ case "$arch" in
 esac
 
 asset="icm-${os}-${arch}"
+latest_cli_tag() {
+  # The repository also publishes extension releases with extension-v tags, so
+  # releases/latest can point to an extension release. Pick the newest stable
+  # vX.Y.Z tag from the release list instead.
+  curl -fsSL "https://api.github.com/repos/${REPO}/releases?per_page=50" |
+    tr -d '\r\n' |
+    grep -o '"tag_name"[[:space:]]*:[[:space:]]*"v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"' |
+    head -n 1 |
+    sed -E 's/.*"([^"]+)"$/\1/'
+}
 if [ -n "$VERSION" ]; then
   case "$VERSION" in
     v*) ;;
@@ -42,7 +52,9 @@ if [ -n "$VERSION" ]; then
   esac
   base_url="https://github.com/${REPO}/releases/download/${VERSION}"
 else
-  base_url="https://github.com/${REPO}/releases/latest/download"
+  VERSION="$(latest_cli_tag || true)"
+  [ -n "$VERSION" ] || fail "could not find the latest CLI release; set ICM_VERSION to a vX.Y.Z tag"
+  base_url="https://github.com/${REPO}/releases/download/${VERSION}"
 fi
 
 tmpdir="$(mktemp -d)"

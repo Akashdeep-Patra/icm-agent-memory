@@ -6,11 +6,23 @@ body:
       value: |
         Thanks for reporting a bug. Do not include secrets or personal paths.
         For security issues, use the private report link on the new issue page.
+  - type: dropdown
+    id: product
+    attributes:
+      label: Product
+      description: Which part has the problem?
+      options:
+        - icm CLI
+        - VS Code extension
+        - Both CLI and extension
+        - Documentation
+    validations:
+      required: true
   - type: input
     id: version
     attributes:
       label: icm version
-      description: Output of `icm version`.
+      description: Output of `icm version`. For the extension, include the extension version from the Extensions view.
     validations:
       required: true
   - type: input
@@ -45,6 +57,7 @@ body:
     id: logs
     attributes:
       label: Logs or screenshots
+      description: For extension issues, include the **ICM Agent Memory** output channel and, for MCP issues, the result of **Test MCP server**.
       render: text
     validations:
       required: false

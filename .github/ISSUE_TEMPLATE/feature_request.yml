@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an improvement to icm or its graph engine.
+description: Suggest an improvement to icm, its graph engine, or the VS Code extension.
 body:
   - type: textarea
     id: problem
@@ -30,6 +30,8 @@ body:
         - Live dashboard
         - CLI and install
         - Agent harnesses
+        - VS Code extension
+        - MCP server and MCP setup
         - Documentation
         - Other
     validations:
