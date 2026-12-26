@@ -21,7 +21,7 @@ export const STAGES: StageDef[] = [
 
 export const STAGE_IDS: StageId[] = STAGES.map((s) => s.id);
 
-export const HARNESSES = ['claude', 'cursor', 'codex', 'gemini', 'agents'] as const;
+export const HARNESSES = ['claude', 'cursor', 'codex', 'gemini', 'vscode', 'agents'] as const;
 export type Harness = (typeof HARNESSES)[number];
 
 export function isStageId(value: string): value is StageId {

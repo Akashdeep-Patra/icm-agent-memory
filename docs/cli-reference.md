@@ -50,7 +50,7 @@ Release builds stamp the version from the release tag. `go install ...@version` 
 Set up the current directory as an ICM repository.
 
 - `--harness auto` (default): detect the harness and fall back to `agents`.
-- `--harness claude|cursor|codex|gemini|agents`: connect a specific harness.
+- `--harness claude|cursor|codex|gemini|vscode|agents`: connect a specific harness.
 - `--harness=name` is also accepted.
 
 What it creates if missing:
@@ -59,7 +59,7 @@ What it creates if missing:
 - `icm/auto.json` (automatic memory and cleanup config)
 - `graphify-out/memory/LESSONS.md`
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`
-- `.cursor/rules/icm-agent-memory.mdc`
+- `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md`
 
 Existing files are never overwritten. If a file exists, it is left as-is.
 
@@ -80,6 +80,7 @@ Connect the repository to a harness. Default target is `auto`.
 | `cursor` | Ensure `.cursor/rules/icm-agent-memory.mdc` and `AGENTS.md` exist |
 | `codex` | Ensure `AGENTS.md` exists |
 | `gemini` | Ensure `GEMINI.md` exists |
+| `vscode` | Ensure `AGENTS.md` and `.github/copilot-instructions.md` exist |
 | `agents` | Ensure `AGENTS.md` exists |
 
 Notes:
@@ -96,7 +97,7 @@ icm connect gemini
 
 ### `icm detect`
 
-Print the detected harness: `claude`, `cursor`, `codex`, `gemini`, or `unknown`.
+Print the detected harness: `claude`, `cursor`, `codex`, `gemini`, `vscode`, or `unknown`.
 
 Detection checks environment variables first, then parent process names up to five levels. See [Agent Overview](agents/README.md).
 
@@ -423,6 +424,6 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | `graphify-out/memory/RESULTS.md`, `REFLECTIONS.md` | `graph save-result`, `graph reflect` |
 | `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html` | `graph update`, `cluster-only`; `remember`, `guide`, and `auto run` refresh `graph.json` only |
 | Graph exports (SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON) | `graph export` |
-| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc` | `init`/`connect` (only if missing) |
+| `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md` | `init`/`connect` (only if missing) |
 | `~/.claude/skills/icm-guide/SKILL.md` | `connect claude` |
 | `.git/hooks/post-commit`, `post-merge`, `pre-push` | `hook install`, `init` (managed block only) |

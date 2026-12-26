@@ -33,11 +33,19 @@ func TestDetectFromEnv(t *testing.T) {
 		{"gemini cli", map[string]string{"GEMINI_CLI": "1"}, "gemini"},
 		{"gemini version", map[string]string{"GEMINI_CLI_VERSION": "1"}, "gemini"},
 		{"gemini session", map[string]string{"GCLI_SESSION_ID": "s"}, "gemini"},
+		{"vscode term", map[string]string{"TERM_PROGRAM": "vscode"}, "vscode"},
+		{"vscode term case-insensitive", map[string]string{"TERM_PROGRAM": "VSCode"}, "vscode"},
+		{"vscode pid", map[string]string{"VSCODE_PID": "123"}, "vscode"},
+		{"vscode ipc hook", map[string]string{"VSCODE_IPC_HOOK": "/tmp/x"}, "vscode"},
+		{"vscode ipc hook cli", map[string]string{"VSCODE_IPC_HOOK_CLI": "/tmp/x"}, "vscode"},
+		{"vscode cwd", map[string]string{"VSCODE_CWD": "/tmp"}, "vscode"},
 		{"no hints", map[string]string{}, ""},
 		{"unrelated env", map[string]string{"TERM_PROGRAM": "iTerm.app"}, ""},
 		{"claude wins over cursor", map[string]string{"CLAUDECODE": "1", "CURSOR_TRACE_ID": "x"}, "claude"},
 		{"cursor wins over codex", map[string]string{"CURSOR_TRACE_ID": "x", "CODEX_HOME": "/x"}, "cursor"},
 		{"codex wins over gemini", map[string]string{"CODEX_HOME": "/x", "GEMINI_CLI": "1"}, "codex"},
+		{"cursor wins over vscode", map[string]string{"TERM_PROGRAM": "vscode", "CURSOR_TRACE_ID": "x"}, "cursor"},
+		{"gemini wins over vscode", map[string]string{"TERM_PROGRAM": "vscode", "GEMINI_CLI": "1"}, "gemini"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -139,6 +147,48 @@ func TestDetectProcessHintNoMatchAndStops(t *testing.T) {
 	})
 }
 
+func TestDetectProcessHintVSCode(t *testing.T) {
+	cases := []struct {
+		name    string
+		goos    string
+		process string
+		want    string
+	}{
+		{"macos app", "darwin", "/Applications/Visual Studio Code.app/Contents/MacOS/Code", "vscode"},
+		{"macos helper", "darwin", "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper", "vscode"},
+		{"linux code", "linux", "/usr/share/code/code", "vscode"},
+		{"linux insiders", "linux", "code-insiders", "vscode"},
+		{"windows code", "windows", "Code.exe", "vscode"},
+		{"opencode is not vscode", "linux", "opencode", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			te := newTestEnv(t)
+			te.app.goos = c.goos
+			te.app.getppid = func() int { return 200 }
+			if c.goos == "windows" {
+				te.app.runOutput = func(name string, args ...string) ([]byte, error) {
+					require.Equal(t, "tasklist", name)
+					return []byte("\"" + c.process + "\",\"1234\",\"Console\",\"1\",\"10,000 K\"\n"), nil
+				}
+			} else {
+				te.app.runOutput = func(name string, args ...string) ([]byte, error) {
+					require.Equal(t, "ps", name)
+					joined := strings.Join(args, " ")
+					switch joined {
+					case "-o comm= -p 200":
+						return []byte(c.process + "\n"), nil
+					case "-o ppid= -p 200":
+						return []byte("1\n"), nil
+					}
+					return nil, errors.New("unexpected ps call: " + joined)
+				}
+			}
+			assert.Equal(t, c.want, te.app.detectProcessHint())
+		})
+	}
+}
+
 func TestProcessNameAndParentPID(t *testing.T) {
 	t.Run("posix values", func(t *testing.T) {
 		te := newTestEnv(t)
@@ -231,6 +281,7 @@ func TestRuleFileFor(t *testing.T) {
 		"gemini":  "GEMINI.md",
 		"cursor":  cursorRulePath,
 		"codex":   "AGENTS.md",
+		"vscode":  copilotInstructionsPath,
 		"agents":  "AGENTS.md",
 		"unknown": "AGENTS.md",
 		"":        "AGENTS.md",
@@ -266,7 +317,7 @@ func TestEnsureRuleFiles(t *testing.T) {
 	te := newTestEnv(t)
 	created, err := te.app.ensureRuleFiles(te.root)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"AGENTS.md", "ICM_RULES.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md", cursorRulePath}, created)
+	assert.Equal(t, []string{"AGENTS.md", "ICM_RULES.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md", cursorRulePath, copilotInstructionsPath}, created)
 	for _, rel := range created {
 		assert.True(t, te.exists(rel), rel)
 	}
@@ -285,7 +336,7 @@ func TestCmdInit(t *testing.T) {
 		for _, f := range icmFolders {
 			assert.True(t, te.exists(filepath.ToSlash(filepath.Join("icm", f.name, "CONTEXT.md"))))
 		}
-		for _, rel := range []string{"graphify-out/memory/LESSONS.md", "AGENTS.md", "ICM_RULES.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md", cursorRulePath} {
+		for _, rel := range []string{"graphify-out/memory/LESSONS.md", "AGENTS.md", "ICM_RULES.md", "CLAUDE.md", "GEMINI.md", "SKILL.md", "HARNESSES.md", cursorRulePath, copilotInstructionsPath} {
 			assert.True(t, te.exists(rel), rel)
 		}
 		embedded, err := embeddedAsset("AGENTS.md")
@@ -385,6 +436,18 @@ func TestCmdConnect(t *testing.T) {
 		te := newTestEnv(t)
 		require.Equal(t, 0, te.app.cmdConnect(te.root, []string{"gemini"}, false))
 		assert.True(t, te.exists("GEMINI.md"))
+	})
+
+	t.Run("vscode creates AGENTS and Copilot instructions", func(t *testing.T) {
+		te := newTestEnv(t)
+		require.Equal(t, 0, te.app.cmdConnect(te.root, []string{"vscode"}, false))
+		assert.True(t, te.exists("AGENTS.md"))
+		assert.True(t, te.exists(copilotInstructionsPath))
+		embedded, err := embeddedAsset(copilotInstructionsPath)
+		require.NoError(t, err)
+		assert.Equal(t, string(embedded), te.read(copilotInstructionsPath))
+		assert.Contains(t, te.stdout.String(), "connected: vscode")
+		assert.Contains(t, te.stdout.String(), filepath.FromSlash(copilotInstructionsPath))
 	})
 
 	t.Run("claude copies skill and project rule", func(t *testing.T) {

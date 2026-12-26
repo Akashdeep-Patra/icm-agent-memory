@@ -47,9 +47,10 @@ icm/auto.json
 graphify-out/memory/LESSONS.md
 AGENTS.md, CLAUDE.md, GEMINI.md, SKILL.md, HARNESSES.md
 .cursor/rules/icm-agent-memory.mdc
+.github/copilot-instructions.md
 ```
 
-`--harness auto` detects your agent from environment variables and parent process names, then falls back to `agents`. Pick one explicitly with `--harness claude`, `cursor`, `codex`, `gemini`, or `agents`.
+`--harness auto` detects your agent from environment variables and parent process names, then falls back to `agents`. Pick one explicitly with `--harness claude`, `cursor`, `codex`, `gemini`, `vscode`, or `agents`.
 
 In a git repository, `init` also installs the managed `post-commit` hook. A foreign hook is reported and left untouched.
 

@@ -192,6 +192,17 @@ export function detectAgents(input: DetectAgentsInput): string[] {
     isDirectory(path.join(home, '.gemini'));
   if (gemini) add('gemini');
 
+  const vscode =
+    Boolean(
+      (env.TERM_PROGRAM ?? '').toLowerCase() === 'vscode' ||
+        env.VSCODE_PID ||
+        env.VSCODE_IPC_HOOK ||
+        env.VSCODE_CWD,
+    ) ||
+    hasExt('github.copilot') ||
+    (root !== undefined && isFile(path.join(root, '.github', 'copilot-instructions.md')));
+  if (vscode) add('vscode');
+
   return detected;
 }
 

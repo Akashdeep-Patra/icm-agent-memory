@@ -2,7 +2,7 @@
   "name": "icm-agent-memory",
   "displayName": "ICM Agent Memory",
   "description": "Repo-native memory and a local code graph for every coding agent. Human-side view for the icm CLI.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "AkashdeepPatra",
   "license": "MIT",
   "repository": {
@@ -331,6 +331,8 @@
     "build:tests": "node scripts/build-tests.mjs",
     "test": "node scripts/build-tests.mjs && node scripts/run-tests.mjs",
     "test:vscode": "vscode-test",
+    "test:e2e:ui": "node esbuild.mjs --production && node scripts/e2e-ui.mjs",
+    "test:perf": "node esbuild.mjs --production && node scripts/perf.mjs",
     "stage-binary": "node scripts/stage-binary.mjs",
     "package": "node esbuild.mjs --production && vsce package --no-dependencies",
     "package:all": "node scripts/package-all.mjs",
@@ -349,6 +351,7 @@
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "ovsx": "^1.5.0",
+    "playwright-core": "^1.66.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^5.9.0"

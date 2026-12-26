@@ -23,7 +23,7 @@ icm clean                                           # remove stale artifacts
 icm status                                          # show setup state
 icm doctor                                          # check guardrails
 icm detect                                          # print detected harness
-icm connect [claude|cursor|codex|gemini|agents]     # connect a harness
+icm connect [claude|cursor|codex|gemini|vscode|agents]     # connect a harness
 icm graph update .                                  # build graph.json, GRAPH_REPORT.md, graph.html
 icm graph query "question"                          # search the graph with a token budget
 icm graph path <from> <to>                          # shortest graph path
@@ -70,6 +70,7 @@ These limits are documented truthfully. The implementation addresses them as fol
 - `CLAUDE.md` - Claude Code entry point
 - `GEMINI.md` - Gemini CLI entry point
 - `.cursor/rules/icm-agent-memory.mdc` - Cursor rule
+- `.github/copilot-instructions.md` - VS Code and GitHub Copilot rule
 - `SKILL.md` - skill format and details
 - `HARNESSES.md` - setup steps for each harness
 - `icm/01-problem` ... `icm/05-reflection` - stage context

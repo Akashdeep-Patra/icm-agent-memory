@@ -29,6 +29,7 @@ Follow `ICM_RULES.md` for the canonical commands, guardrails, and design limits.
 | Cursor | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | Commands in terminal |
 | Codex | `AGENTS.md` | Commands in terminal |
 | Gemini CLI | `GEMINI.md` | Commands in terminal |
+| VS Code | `.github/copilot-instructions.md`, `AGENTS.md` | Commands in terminal and the ICM Agent Memory extension |
 | Any other harness | `AGENTS.md` | Commands or pasted instructions |
 
 No database, API key, or network access is needed. `icm mcp` is an optional local stdio MCP server.
@@ -41,7 +42,7 @@ Use the self-contained `icm` Go binary.
 icm init --harness auto                         # set up a repo
 icm session                                     # detect harness, show rules and lessons
 icm detect                                      # print detected harness
-icm connect [harness]                           # connect to claude, cursor, codex, gemini, agents, or auto
+icm connect [harness]                           # connect to claude, cursor, codex, gemini, vscode, agents, or auto
 icm recall                                      # load earlier lessons
 icm guide                                       # full ICM workflow
 icm remember "lesson text" 05-reflection        # save a lesson (add --pin for high retention)

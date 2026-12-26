@@ -71,7 +71,7 @@ No. Agents read rule files and run CLI commands. This works even when MCP is una
 
 ### Which agents are supported?
 
-Claude Code, Cursor, Codex, Gemini CLI, and any agent that reads `AGENTS.md` or runs shell commands. See [Agent Overview](agents/README.md).
+Claude Code, Cursor, Codex, Gemini CLI, VS Code, and any agent that reads `AGENTS.md` or runs shell commands. See [Agent Overview](agents/README.md).
 
 ### How does agent detection work?
 

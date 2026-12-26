@@ -96,6 +96,68 @@ jobs:
         working-directory: editors/vscode
         run: xvfb-run -a npm run test:vscode
 
+  e2e-ui:
+    name: extension UI E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Build icm binary
+        run: |
+          mkdir -p bin
+          go build -trimpath -o bin/icm ./cmd/icm
+      - name: Install VS Code runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0 libnss3 libgbm1 libasound2t64 || \
+            sudo apt-get install -y xvfb libgtk-3-0 libnss3 libgbm1 libasound2
+      - name: Install extension dependencies
+        working-directory: editors/vscode
+        run: npm ci
+      - name: Run UI E2E test
+        working-directory: editors/vscode
+        run: xvfb-run -a npm run test:e2e:ui
+      - name: Upload UI E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-e2e
+          path: editors/vscode/out/e2e/*
+          if-no-files-found: ignore
+
+  perf:
+    name: performance checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: editors/vscode/package-lock.json
+      - name: Build icm binary
+        run: |
+          mkdir -p bin
+          go build -trimpath -o bin/icm ./cmd/icm
+      - name: Install extension dependencies
+        working-directory: editors/vscode
+        run: npm ci
+      - name: Run performance checks
+        working-directory: editors/vscode
+        run: npm run test:perf
+
   package:
     name: package VSIX files
     needs: test

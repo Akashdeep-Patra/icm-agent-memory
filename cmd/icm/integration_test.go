@@ -179,6 +179,10 @@ func TestIntegrationFullWorkflowWithoutExternalTools(t *testing.T) {
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	assert.Equal(t, "unknown\n", res.stdout)
 
+	res = c.run(c.repo, map[string]string{"TERM_PROGRAM": "vscode"}, "detect")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Equal(t, "vscode\n", res.stdout)
+
 	res = c.run(c.repo, nil, "session")
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	assert.Contains(t, res.stdout, "=== icm session ===")
@@ -416,6 +420,12 @@ func TestIntegrationConnectAndNoClobber(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, string(embedded), string(data))
 	_, err = os.Stat(filepath.Join(c.repo, "CLAUDE.md"))
+	require.NoError(t, err)
+
+	res = c.run(c.repo, nil, "connect", "vscode")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "connected: vscode")
+	_, err = os.Stat(filepath.Join(c.repo, filepath.FromSlash(copilotInstructionsPath)))
 	require.NoError(t, err)
 
 	res = c.run(c.repo, nil, "connect", "bogus")

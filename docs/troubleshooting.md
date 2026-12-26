@@ -55,7 +55,7 @@ Check what `HOME` or `USERPROFILE` is set to in your shell.
 
 That is normal when no known agent hints exist. Options:
 
-- Connect explicitly: `icm connect agents` or `icm connect claude`.
+- Connect explicitly: `icm connect agents`, `icm connect claude`, or `icm connect vscode`.
 - Set a supported environment variable if your tool uses one.
 - Use `AGENTS.md`; every rule file contains the same core rules.
 

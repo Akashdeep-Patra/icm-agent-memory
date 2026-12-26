@@ -70,3 +70,20 @@ Integration tests skip automatically under `go test -short`.
 - **build**: cross-compiles the 6 release binaries after tests pass
 
 The release workflow also runs the full test suite before building release binaries.
+
+## Extension tests
+
+`editors/vscode/` has its own checks:
+
+```bash
+cd editors/vscode
+npm run typecheck
+npm test                  # unit + real CLI integration tests
+npm run test:vscode       # extension host tests in a downloaded VS Code
+npm run test:e2e:ui       # real VS Code UI test with Playwright
+npm run test:perf         # bundle size and CLI latency budgets
+```
+
+- `test:e2e:ui` launches VS Code with an isolated profile, clicks the ICM sidebar, saves a pinned lesson, checks `LESSONS.md`, searches lessons, runs a tool from the Tools tab, checks the Connect picker, and opens the graph panel. It writes screenshots to `out/e2e/`. It needs `bin/icm` from `make build` and a VS Code install (or `VSCODE_EXECUTABLE`; CI downloads VS Code).
+- `test:perf` checks production bundle sizes and the latency of `detect`, `status`, `recall`, `remember`, and `graph update`.
+- `.github/workflows/extension.yml` runs typecheck and tests on Linux, macOS, and Windows, extension host tests on Linux, the UI E2E test under `xvfb`, and performance checks.

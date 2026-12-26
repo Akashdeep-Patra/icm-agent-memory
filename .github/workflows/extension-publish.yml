@@ -27,7 +27,7 @@ on:
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
   id-token: write
 
 concurrency:
@@ -135,3 +135,22 @@ jobs:
           name: vsix
           path: editors/vscode/dist-vsix/*.vsix
           if-no-files-found: error
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        working-directory: editors/vscode
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="$(node -p "require('./package.json').version")"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist-vsix/*.vsix --repo "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" dist-vsix/*.vsix \
+              --repo "${{ github.repository }}" \
+              --title "ICM Agent Memory VS Code extension v${VERSION}" \
+              --notes "VS Code extension release v${VERSION}. Includes the universal VSIX and six platform packages with the icm CLI bundled." \
+              --verify-tag
+          fi
