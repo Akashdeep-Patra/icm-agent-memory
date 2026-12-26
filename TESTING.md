@@ -84,6 +84,7 @@ npm run test:e2e:ui       # real VS Code UI test with Playwright
 npm run test:perf         # bundle size and CLI latency budgets
 ```
 
-- `test:e2e:ui` launches VS Code with an isolated profile, clicks the ICM sidebar, saves a pinned lesson, checks `LESSONS.md`, searches lessons, runs a tool from the Tools tab, checks the Connect picker, and opens the graph panel. It writes screenshots to `out/e2e/`. It needs `bin/icm` from `make build` and a VS Code install (or `VSCODE_EXECUTABLE`; CI downloads VS Code).
-- `test:perf` checks production bundle sizes and the latency of `detect`, `status`, `recall`, `remember`, and `graph update`.
+- `test:e2e:ui` launches VS Code with an isolated profile, clicks the ICM sidebar, saves a pinned lesson, checks `LESSONS.md`, searches lessons, runs a tool from the Tools tab, checks the Connect picker, opens the MCP tab, tests the MCP server, connects and disconnects `.vscode/mcp.json`, and opens the graph panel. It writes screenshots to `out/e2e/`. It needs `bin/icm` from `make build` and a VS Code install (or `VSCODE_EXECUTABLE`; CI downloads VS Code).
+- MCP tests: `test/mcp.test.ts` covers config merge and removal for each client plus the stdio MCP client (initialize, tools/list, tool calls, errors, timeouts), `test/integration.test.ts` runs the real `icm mcp` server, and the extension host test checks the MCP commands.
+- `test:perf` checks production bundle sizes, the latency of `detect`, `status`, `recall`, `remember`, and `graph update`, and the `icm mcp` handshake latency.
 - `.github/workflows/extension.yml` runs typecheck and tests on Linux, macOS, and Windows, extension host tests on Linux, the UI E2E test under `xvfb`, and performance checks.

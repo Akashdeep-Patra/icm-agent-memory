@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseDashboardUrl } from '../src/core/parsers';
+import { callMcpTool, probeMcpServer } from '../src/core/mcpClient';
 import { nodeRunner } from '../src/core/runner';
 import { collectState } from '../src/core/state';
 
@@ -112,6 +113,57 @@ test('real icm CLI: setup, lessons, graph, and cleanup in a new repository', { s
       assert.notEqual(res.code, 0);
     });
 
+    await t.test('real MCP server: probe lists tools and recall_lessons returns saved lessons', async () => {
+      const probe = await probeMcpServer({
+        command: binary,
+        args: ['mcp'],
+        cwd: root,
+        env,
+        timeoutMs: 15_000,
+      });
+      assert.equal(probe.ok, true, probe.error);
+      assert.equal(probe.serverName, 'icm');
+      assert.equal(probe.protocolVersion, '2025-06-18');
+      assert.deepEqual(
+        probe.tools.map((t) => t.name).sort(),
+        ['graph_query', 'recall_lessons', 'remember_lesson'],
+      );
+      assert.equal(probe.recallOk, true, probe.recallError);
+      assert.ok((probe.recallChars ?? 0) > 0, 'recall_lessons should return the lessons file');
+    });
+
+    await t.test('real MCP server: remember_lesson writes lessons and rejects empty text', async () => {
+      const saved = await callMcpTool({
+        command: binary,
+        args: ['mcp'],
+        cwd: root,
+        env,
+        timeoutMs: 15_000,
+        name: 'remember_lesson',
+        arguments: { text: 'MCP lesson: verify the protocol handshake', stage: '04-testing' },
+      });
+      assert.equal(saved.ok, true, saved.error ?? saved.text);
+      assert.match(saved.text, /Saved lesson/);
+      const file = path.join(root, 'graphify-out', 'memory', 'LESSONS.md');
+      const content = fs.readFileSync(file, 'utf8');
+      assert.ok(content.includes('MCP lesson: verify the protocol handshake'));
+      const line = content.split('\n').find((l) => l.includes('MCP lesson: verify the protocol handshake')) ?? '';
+      assert.ok(line.includes('[04-testing]'));
+
+      const rejected = await callMcpTool({
+        command: binary,
+        args: ['mcp'],
+        cwd: root,
+        env,
+        timeoutMs: 15_000,
+        name: 'remember_lesson',
+        arguments: { text: '   ' },
+      });
+      assert.equal(rejected.ok, false);
+      assert.equal(rejected.isError, true);
+      assert.match(rejected.text, /text is required/);
+    });
+
     await t.test('connect adds a cursor rule file without touching others', async () => {
       const before = fs.readFileSync(path.join(root, 'AGENTS.md'), 'utf8');
       const res = await run(['connect', 'cursor']);
@@ -138,6 +190,20 @@ test('real icm CLI: setup, lessons, graph, and cleanup in a new repository', { s
       assert.equal(state.graph.exists, true);
       assert.ok(state.graph.nodes > 0, 'graph should contain nodes from lessons and rule files');
       assert.ok(state.graph.edges >= 0);
+    });
+
+    await t.test('real MCP server: graph_query returns a result after graph update', async () => {
+      const query = await callMcpTool({
+        command: binary,
+        args: ['mcp'],
+        cwd: root,
+        env,
+        timeoutMs: 15_000,
+        name: 'graph_query',
+        arguments: { query: 'migrations', budget: 300 },
+      });
+      assert.equal(query.ok, true, query.error ?? query.text);
+      assert.ok(query.text.length > 0, 'graph_query should return text');
     });
 
     await t.test('graph query and explain return stable exit codes', async () => {

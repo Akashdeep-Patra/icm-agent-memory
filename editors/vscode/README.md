@@ -15,6 +15,7 @@ This extension is not related to `rtk-ai/icm`.
 - **Status bar.** Setup health, lesson count, and graph age at a glance. Click to open the sidebar or fix setup.
 - **Lesson from a failure.** When a terminal command fails and shell integration is active, the extension offers to save a lesson. It never saves without your click.
 - **Every ICM command.** A Tools tab lists all commands: session, recall, guide, clean, status, doctor, detect, init, connect, graph update, query, explain, path, affected, top nodes, export, benchmark, cluster, label, auto status/run/enable/disable, hook install/uninstall, MCP info, and version.
+- **MCP control.** The MCP tab tests the local `icm mcp` server, registers ICM with the agent in the current editor (VS Code and compatible forks with the MCP provider API), and connects or removes the `icm` entry in project MCP configs for VS Code/Copilot (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), and Gemini CLI (`.gemini/settings.json`). Other servers and settings stay unchanged.
 - **React UI.** The sidebar uses React with a small accessible component layer: tab keyboard navigation, labelled fields, focus rings, and theme colors from VS Code.
 
 ## Install
@@ -35,12 +36,13 @@ Choose one CLI path:
 4. Save a lesson in the **Lessons** tab, or select code and right-click **ICM: Remember Selection as Lesson**.
 5. Open the **Graph** panel. Use **Build graph**, then open the snapshot or the live view.
 6. Use the **Tools** tab for every other command. Output goes to the **ICM Agent Memory** output channel.
+7. Open the **MCP** tab to test `icm mcp`, check that the agent in this editor can see ICM, and connect or remove project MCP configs for other clients. Codex CLI uses its global `~/.codex/config.toml`; the extension does not edit global config files.
 
 ## Commands
 
 All commands are in the Command Palette under **ICM**:
 
-`icm.open`, `icm.installCli`, `icm.setup`, `icm.init`, `icm.connect`, `icm.remember`, `icm.rememberSelection`, `icm.openStage`, `icm.openLessons`, `icm.searchLessons`, `icm.refresh`, `icm.graphOpen`, `icm.graphLive`, `icm.graphUpdate`, `icm.graphExplain`, `icm.graphAffected`, `icm.graphQuery`, `icm.graphPath`, `icm.graphGodNodes`, `icm.graphStatus`, `icm.graphExport`, `icm.graphBenchmark`, `icm.session`, `icm.recall`, `icm.guide`, `icm.clean`, `icm.status`, `icm.doctor`, `icm.detect`, `icm.autoStatus`, `icm.autoEnable`, `icm.autoDisable`, `icm.autoRunDryRun`, `icm.hookInstall`, `icm.hookUninstall`, `icm.mcpInfo`, `icm.version`.
+`icm.open`, `icm.installCli`, `icm.setup`, `icm.init`, `icm.connect`, `icm.remember`, `icm.rememberSelection`, `icm.openStage`, `icm.openLessons`, `icm.searchLessons`, `icm.refresh`, `icm.graphOpen`, `icm.graphLive`, `icm.graphUpdate`, `icm.graphExplain`, `icm.graphAffected`, `icm.graphQuery`, `icm.graphPath`, `icm.graphGodNodes`, `icm.graphStatus`, `icm.graphExport`, `icm.graphBenchmark`, `icm.session`, `icm.recall`, `icm.guide`, `icm.clean`, `icm.status`, `icm.doctor`, `icm.detect`, `icm.autoStatus`, `icm.autoEnable`, `icm.autoDisable`, `icm.autoRunDryRun`, `icm.hookInstall`, `icm.hookUninstall`, `icm.mcpInfo`, `icm.mcpTest`, `icm.mcpConnect`, `icm.mcpDisconnect`, `icm.mcpRefresh`, `icm.version`.
 
 ## Settings
 
@@ -57,6 +59,8 @@ All commands are in the Command Palette under **ICM**:
 
 - Commands run with argument arrays, never through a shell. The binary is found in this order: `icm.path`, bundled binary, managed download, `PATH`, common install folders.
 - `icm init` never overwrites files. `icm connect claude` also writes `~/.claude/skills/icm-guide/SKILL.md`, so the extension asks first.
+- MCP setup writes only project config files, and only the `icm` server entry. Existing servers, settings, comments, and trailing commas are preserved. A config file that is not valid JSON is left untouched and an error is shown. The extension never edits global agent config files.
+- The editor MCP provider starts `icm mcp` through the editor's own MCP API from the project root. `icm mcp` is a local stdio server with no network calls.
 - `icm clean`, `icm guide`, `icm init`, `icm connect`, and `icm hook install` ask for confirmation.
 - Lessons are plain Markdown and may contain secrets from code or logs. The extension shows the lesson text before save. Review lessons before you commit.
 - The live graph panel starts `icm graph serve` on a free localhost port and stops it when the panel closes or the extension deactivates. In remote workspaces the URL is mapped with `vscode.env.asExternalUri`.

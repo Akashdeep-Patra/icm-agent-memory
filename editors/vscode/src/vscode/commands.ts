@@ -48,6 +48,10 @@ export function registerCommands(controller: IcmController, provider: SidebarPro
   register('icm.graphUpdate', () => controller.runToolWithUi('graph-update'));
   register('icm.graphExplain', () => controller.explainFromSelection());
   register('icm.graphAffected', () => controller.affectedFromSelection());
+  register('icm.mcpTest', () => controller.testMcp());
+  register('icm.mcpConnect', () => controller.promptConnectMcp());
+  register('icm.mcpDisconnect', () => controller.promptDisconnectMcp());
+  register('icm.mcpRefresh', () => controller.refreshMcp());
 
   for (const [command, tool] of Object.entries(TOOL_COMMANDS)) {
     register(command, () => controller.promptRunTool(tool));

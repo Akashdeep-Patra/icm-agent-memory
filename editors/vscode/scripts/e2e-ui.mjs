@@ -221,6 +221,49 @@ async function main() {
     await sidebar.locator('.hint').filter({ hasText: '.github/copilot-instructions.md' }).waitFor({ timeout: 5000 });
     check('connect card explains the VS Code files', true);
 
+    // MCP tab: test the local stdio server, connect a project config, and remove it.
+    await sidebar.locator('#tab-mcp').click();
+    await sidebar.locator('.mcp-panel').waitFor({ timeout: 10000 });
+    const mcpPill = await sidebar.locator('.mcp-panel .card').first().locator('.panel-head .pill').textContent();
+    check('MCP server probe reports ready', mcpPill?.trim() === 'ready', String(mcpPill));
+    const mcpChips = await sidebar.locator('.mcp-panel .tool-chips .chip').allTextContents();
+    check(
+      'MCP tab lists the server tools',
+      mcpChips.some((c) => c.includes('recall_lessons')) && mcpChips.some((c) => c.includes('remember_lesson')),
+      mcpChips.join(','),
+    );
+    const idePill = await sidebar.locator('.mcp-ide .panel-head .pill').textContent();
+    check('editor MCP provider is registered', idePill?.trim() === 'registered', String(idePill));
+    await sidebar.getByRole('button', { name: 'Test MCP server' }).click();
+    const mcpResult = sidebar.locator('.result').filter({ hasText: 'MCP server:' });
+    await mcpResult.filter({ hasText: 'recall_lessons' }).waitFor({ timeout: 15000 });
+    const mcpResultText = (await mcpResult.innerText()).trim();
+    check('Test MCP server runs the handshake and tools', mcpResultText.includes('3 tools') && mcpResultText.includes('recall_lessons ok'), mcpResultText.slice(0, 140));
+
+    const vscodeRow = sidebar.locator('.mcp-target[data-mcp-target="vscode"]');
+    await vscodeRow.locator('.mcp-connect').click();
+    await vscodeRow.locator('.mcp-disconnect').waitFor({ timeout: 10000 });
+    const mcpConfigPath = path.join(workspace, '.vscode', 'mcp.json');
+    const mcpConfig = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+    check(
+      'MCP connect writes .vscode/mcp.json',
+      Boolean(mcpConfig.servers?.icm) && mcpConfig.servers.icm.type === 'stdio' && mcpConfig.servers.icm.args?.[0] === 'mcp',
+      JSON.stringify(mcpConfig.servers?.icm),
+    );
+    const rowPill = await vscodeRow.locator('.mcp-target-head .pill').last().textContent();
+    check('MCP row shows connected after connect', rowPill?.trim() === 'connected', String(rowPill));
+
+    await vscodeRow.locator('.mcp-disconnect').click();
+    await vscodeRow.locator('.mcp-connect').waitFor({ timeout: 10000 });
+    const afterRemove = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+    check('MCP disconnect removes only the icm entry', !afterRemove.servers?.icm, JSON.stringify(afterRemove.servers));
+
+    await vscodeRow.locator('.mcp-connect').click();
+    await vscodeRow.locator('.mcp-disconnect').waitFor({ timeout: 10000 });
+    const reconnected = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+    check('MCP connect can be repeated', Boolean(reconnected.servers?.icm));
+    await win.screenshot({ path: path.join(artifacts, 'mcp-e2e.png') });
+
     // Open the graph snapshot panel.
     await sidebar.locator('#tab-stages').click();
     await sidebar.getByRole('button', { name: 'Open graph', exact: true }).click();

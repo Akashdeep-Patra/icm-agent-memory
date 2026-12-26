@@ -2,7 +2,7 @@
 // extension uses. Budgets are generous to stay stable on shared CI runners.
 //
 // Usage: npm run test:perf
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -76,6 +76,31 @@ try {
   report('icm recall', timed(['recall']), 1500);
   report('icm remember', timed(['remember', 'perf lesson', '05-reflection']), 3000);
   report('icm graph update (20 files)', timed(['graph', 'update', '.'], 1), 15000);
+
+  // MCP handshake: initialize, tools/list, and recall_lessons over stdio.
+  const mcpInput = [
+    { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'perf', version: '1' } } },
+    { jsonrpc: '2.0', method: 'notifications/initialized', params: {} },
+    { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'recall_lessons', arguments: {} } },
+  ]
+    .map((m) => JSON.stringify(m))
+    .join('\n');
+  const samples = [];
+  let mcpOut = '';
+  for (let i = 0; i < 3; i++) {
+    const start = process.hrtime.bigint();
+    const res = spawnSync(icmBin, ['mcp'], { cwd: workspace, env, input: `${mcpInput}\n`, encoding: 'utf8', timeout: 15000 });
+    samples.push(Number(process.hrtime.bigint() - start) / 1e6);
+    mcpOut = res.stdout ?? '';
+  }
+  samples.sort((a, b) => a - b);
+  const mcpMs = Math.round(samples[Math.floor(samples.length / 2)]);
+  report('icm mcp handshake (initialize + tools/list + recall)', mcpMs, 1500);
+  if (!mcpOut.includes('recall_lessons') || !mcpOut.includes('remember_lesson')) {
+    failed = true;
+    console.log('FAIL - icm mcp handshake did not return the expected tools');
+  }
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

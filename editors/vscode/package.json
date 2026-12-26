@@ -2,7 +2,7 @@
   "name": "icm-agent-memory",
   "displayName": "ICM Agent Memory",
   "description": "Repo-native memory and a local code graph for every coding agent. Human-side view for the icm CLI.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "AkashdeepPatra",
   "license": "MIT",
   "repository": {
@@ -70,6 +70,12 @@
         }
       ]
     },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "icm.mcpProvider",
+        "label": "ICM Agent Memory"
+      }
+    ],
     "commands": [
       {
         "command": "icm.open",
@@ -251,6 +257,26 @@
       {
         "command": "icm.mcpInfo",
         "title": "MCP Server Info",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.mcpTest",
+        "title": "Test MCP Server",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.mcpConnect",
+        "title": "Connect MCP Client",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.mcpDisconnect",
+        "title": "Disconnect MCP Client",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.mcpRefresh",
+        "title": "Refresh MCP Connection",
         "category": "ICM"
       },
       {
