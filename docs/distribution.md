@@ -9,6 +9,7 @@ Plan to list ICM on skill and MCP directories, and to launch it. Listing is free
 | [ClawHub](https://docs.openclaw.ai/clawhub/publishing) | Skill registry | Publish a skill folder with the ClawHub CLI | Free | Live (`icm-guide@1.0.0`) |
 | [mcpservers.org](https://mcpservers.org/submit) | MCP directory | Submit the GitHub repo | Free | Live |
 | [LobeHub](https://lobehub.com/mcp) | MCP directory | Publish with the LobeHub CLI | Free | Published (`icm-agent-memory@1.3.3`) |
+| [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory) and [Open VSX](https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory) | VS Code extension | Run the `extension-publish` workflow from `editors/vscode/` | Free | Live (`AkashdeepPatra.icm-agent-memory@0.1.0`) |
 
 ## Phase 1: skill directories
 
