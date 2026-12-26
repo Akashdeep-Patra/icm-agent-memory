@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- Add **ICM: Check for CLI Updates** (`icm.updateCli`). It compares the CLI in use with the newest stable GitHub release, asks before updating, verifies SHA-256, and installs into the extension-managed folder. A bundled CLI points you to an extension update.
+- Harden CLI downloads: cap responses at 64 MiB and install the binary atomically through a temporary file and rename.
+- Write MCP config files atomically (temporary file, then rename) instead of in place.
+- Validate tool picker values (format, harness, stage, trigger, pin) and number fields before building CLI arguments, and pass positional values after `--` so a value that starts with a dash is never read as a flag.
+- Add `--allow-host` support for the live graph panel in remote windows, matching the CLI's new loopback-only `Host` check.
+- Cap the MCP client line buffer at 4 MiB and report client version `0.4.0` in the MCP handshake.
+- Add unit, load, and integration tests for update checks, download limits, atomic writes, argument validation, and MCP buffer limits.
+
 ## 0.3.0
 
 - Add an MCP tab to the sidebar. It shows the local MCP server status, tool list, and editor registration state.

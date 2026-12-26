@@ -104,7 +104,7 @@ The extension is the human-side view of ICM. Agents keep using the CLI or the lo
 - **Every `icm` command**: a Tools tab covers session, recall, guide, clean, status, doctor, detect, init, connect, graph, auto, hooks, MCP info, and version.
 - **MCP control**: test `icm mcp`, register ICM as an MCP server in the current editor, and add or remove the `icm` entry in project MCP configs for VS Code/Copilot (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), and Gemini CLI (`.gemini/settings.json`). Other servers and settings stay unchanged, and the extension never edits global agent config files.
 
-Extension `0.3.0` works with CLI `v1.4.0`. MCP features need CLI `v1.3.3` or newer (`icm mcp`). See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
+Extension `0.4.0` works with CLI `v1.5.0`. MCP features need CLI `v1.3.3` or newer (`icm mcp`). See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
 
 ## Quick start
 
@@ -245,6 +245,7 @@ No plugin or API key is needed. `icm mcp` is optional. The VS Code extension can
 | `icm detect` / `icm connect [harness]` | Detect or connect an agent harness |
 | `icm auto run\|status\|enable\|disable` | Automatic memory and cleanup |
 | `icm hook install\|uninstall` | Manage git hooks |
+| `icm check-update [--json]` | Check GitHub Releases for a newer stable CLI release |
 | `icm graph update [path]` | Build the graph and HTML view |
 | `icm graph query\|explain\|path\|affected\|god-nodes` | Query, inspect, and trace the graph |
 | `icm graph export <format>` | Export html, callflow-html, svg, graphml, neo4j, falkordb, wiki, obsidian, or json |

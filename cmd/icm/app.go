@@ -66,6 +66,7 @@ type app struct {
 	lookPath     func(string) (string, error)
 	runCmd       func(name string, args ...string) error
 	runOutput    func(name string, args ...string) ([]byte, error)
+	httpGet      func(url string) ([]byte, error)
 	processAlive func(pid int) bool
 	homeDir      func() (string, error)
 	now          func() time.Time

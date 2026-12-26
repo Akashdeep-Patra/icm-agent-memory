@@ -21,9 +21,10 @@ Rules:
 
 | Extension | CLI | Notes |
 |-----------|-----|-------|
+| `0.4.0` | `1.5.0` | Adds **Check for CLI Updates** in the extension and `icm check-update` in the CLI. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.3.0` | `1.4.0` | MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 
-Update this table when either product ships a change that affects the other. The extension is `0.3.0` and the CLI is `v1.4.0`.
+Update this table when either product ships a change that affects the other. The extension is `0.4.0` and the CLI is `v1.5.0`.
 
 ## Documentation ownership
 

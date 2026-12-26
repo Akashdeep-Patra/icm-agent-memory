@@ -120,7 +120,7 @@ The production binary uses only the Go standard library. Test-only dependencies 
 - **Go**: run `go install ...@latest` again
 - **Source**: `git pull`, then `make build`
 
-Run `icm doctor` after upgrading. `icm init` never overwrites existing repo files, so lessons and edited rule files stay in place. Regenerate graph files with `icm graph update .`.
+To check for a newer stable CLI release first, run `icm check-update` (add `--json` for machine-readable output). Run `icm doctor` after upgrading. `icm init` never overwrites existing repo files, so lessons and edited rule files stay in place. Regenerate graph files with `icm graph update .`.
 
 ## Uninstall
 

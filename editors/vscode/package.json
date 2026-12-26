@@ -2,7 +2,7 @@
   "name": "icm-agent-memory",
   "displayName": "ICM Agent Memory",
   "description": "Repo-native memory and a local code graph for every coding agent. Human-side view for the icm CLI.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "AkashdeepPatra",
   "license": "MIT",
   "repository": {
@@ -85,6 +85,11 @@
       {
         "command": "icm.installCli",
         "title": "Install CLI",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.updateCli",
+        "title": "Check for CLI Updates",
         "category": "ICM"
       },
       {

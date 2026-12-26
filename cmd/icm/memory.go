@@ -18,9 +18,17 @@ const (
 )
 
 var (
-	reLessonPinned    = regexp.MustCompile(`(?i)\[pinned\]`)
-	reLessonImportant = regexp.MustCompile(`(?i)\b(?:must|never|always|required|security|privacy|secret|password|token|breaking|migration|rollback|backup|production|crash|race|deadlock|corruption|constraint|decision|trade-?off|because|instead|data loss|do not|don't|root cause)\b`)
+	reLessonPinned       = regexp.MustCompile(`(?i)\[pinned\]`)
+	reLessonPinnedPrefix = regexp.MustCompile(`(?i)^\[pinned\]\s*`)
+	reLessonImportant    = regexp.MustCompile(`(?i)\b(?:must|never|always|required|security|privacy|secret|password|token|breaking|migration|rollback|backup|production|crash|race|deadlock|corruption|constraint|decision|trade-?off|because|instead|data loss|do not|don't|root cause)\b`)
 )
+
+// lessonDedupText normalizes lesson text for duplicate checks. The [pinned]
+// marker is stored inside the lesson text, so it is ignored here: an automatic
+// capture must not duplicate a lesson that was saved with --pin.
+func lessonDedupText(text string) string {
+	return strings.TrimSpace(reLessonPinnedPrefix.ReplaceAllString(strings.TrimSpace(text), ""))
+}
 
 func lessonsPath(root string) string {
 	return filepath.Join(root, "graphify-out", "memory", "LESSONS.md")
@@ -195,7 +203,8 @@ func (a *app) appendLesson(root, text, stage string, maxLines int, decayDays int
 			break
 		}
 		if textDedup {
-			if existingText, _, ok := parseLessonLine(line); ok && existingText == text {
+			existingText, _, ok := parseLessonLine(line)
+			if ok && (existingText == text || lessonDedupText(existingText) == lessonDedupText(text)) {
 				duplicate = true
 				break
 			}

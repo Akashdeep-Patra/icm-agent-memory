@@ -11,7 +11,7 @@ The repository ships two products with separate versions and tags:
 | `icm` CLI | `vX.Y.Z` | `release.yml` | 6 binaries + `SHA256SUMS` | [Installation](docs/installation.md) |
 | VS Code extension | `extension-vX.Y.Z` | `extension-publish.yml` | 7 VSIX files | [Extension README](editors/vscode/README.md#install) |
 
-Current versions: CLI `v1.4.0`, extension `0.3.0`. MCP control in the extension needs CLI `v1.3.3` or newer. Update the compatibility table in [Project Management](docs/project-management.md#compatibility) when either product changes.
+Current versions: CLI `v1.5.0`, extension `0.4.0`. MCP control in the extension needs CLI `1.3.3` or newer. Update the compatibility table in [Project Management](docs/project-management.md#compatibility) when either product changes.
 
 **Important:** GitHub `/releases/latest` points to the newest release by date. Because extension releases use the same repository, `/releases/latest` can point to an extension release that has no CLI binaries. Never use `releases/latest` for CLI downloads, install scripts, or the CLI badge. Use a `vX.Y.Z` tag, the filtered shields badge (`filter=v*`), or let `install.sh` and the extension resolve the newest stable CLI tag from the releases list.
 
@@ -86,7 +86,7 @@ The CLI and the extension have separate versions and separate tags:
 
 - CLI releases use `vX.Y.Z` tags and the `release` workflow.
 - Extension releases use `extension-vX.Y.Z` tags, the `version` in `editors/vscode/package.json`, and the `extension-publish` workflow.
-- The version numbers do not need to match. For example, CLI `v1.4.0` ships with extension `0.3.0`.
+- The version numbers do not need to match. For example, CLI `v1.5.0` ships with extension `0.4.0`.
 - A `v*` tag does not start the extension workflow. An `extension-v*` tag does not start the CLI workflow.
 - An extension tag push creates a GitHub Release named `extension-vX.Y.Z` with the seven VSIX files attached. The CLI release keeps its own `vX.Y.Z` GitHub Release.
 
@@ -110,7 +110,7 @@ The CLI and the extension have separate versions and separate tags:
 1. Update the compatibility table in [Project Management](docs/project-management.md#compatibility) and any docs for the new version.
 2. Bump `version` in `editors/vscode/package.json` and `editors/vscode/package-lock.json` to a plain `x.y.z` value, update `editors/vscode/CHANGELOG.md`, and merge it to `main`.
 3. Run the extension checks locally: `npm run typecheck`, `npm test`, `npm run test:vscode`, `npm run test:e2e:ui`, and `npm run test:perf` in `editors/vscode/`.
-4. Push a tag from that commit: `git tag extension-v0.3.0 && git push origin extension-v0.3.0`. The tag push publishes to both registries and creates the GitHub Release with the VSIX files.
+4. Push a tag from that commit: `git tag extension-v0.4.0 && git push origin extension-v0.4.0`. The tag push publishes to both registries and creates the GitHub Release with the VSIX files. The workflow fails when the tag does not match the version in `editors/vscode/package.json`.
 5. Verify the GitHub Release assets (7 VSIX files), the Marketplace listing, and the Open VSX listing for all seven variants.
 6. You can also use **Run workflow** on **extension-publish** with `registry=all`. That path publishes but does not create a tag or a GitHub Release. Set `dry_run` to `true` first to check the commands.
 

@@ -58,15 +58,24 @@ jobs:
         run: |
           set -eu
           VERSION="${INPUT_VERSION:-}"
+          PKG_VERSION="$(node -p "require('./editors/vscode/package.json').version")"
           if [ -z "$VERSION" ] && [ "$EVENT_NAME" = "push" ]; then
             VERSION="${REF_NAME#extension-v}"
+            # A tag push must match the version already committed in package.json.
+            # This stops a release from going out under a version that was never tested.
+            if [ "$PKG_VERSION" != "$VERSION" ]; then
+              echo "error: tag $REF_NAME does not match editors/vscode/package.json version $PKG_VERSION; bump package.json and commit before tagging" >&2
+              exit 1
+            fi
           fi
           if [ -n "$VERSION" ]; then
             if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
               echo "error: version must be plain x.y.z (the Marketplace rejects semver pre-release suffixes)" >&2
               exit 1
             fi
-            (cd editors/vscode && npm version "$VERSION" --no-git-tag-version --allow-same-version)
+            if [ "$VERSION" != "$PKG_VERSION" ]; then
+              (cd editors/vscode && npm version "$VERSION" --no-git-tag-version --allow-same-version)
+            fi
           fi
           echo "extension version: $(node -p "require('./editors/vscode/package.json').version")"
       - name: Build CLI binaries for tests and platform packages

@@ -386,13 +386,23 @@ Build or merge a global graph from multiple repositories.
 
 Print graph file location and counts.
 
-### `icm graph provider` and `icm graph check-update`
+### `icm check-update [--json]`
 
-`provider` prints the local built-in extractor. `check-update` prints the current version and update channel.
+Check GitHub Releases for the newest stable CLI release (a `vX.Y.Z` tag) and compare it with this binary. Extension releases (`extension-vX.Y.Z`), drafts, and prereleases are skipped. The check uses the network only when you run this command, times out after 5 seconds, and reads at most 2 MiB of JSON.
+
+Output shows `current`, `latest`, and either `up to date` or `update available` with the release URL. `--json` prints the same data as JSON (`current`, `latest`, `update_available`, `release_tag`, `release_url`). Set `ICM_UPDATE_API_URL` to read the release list from a mirror or a local test server.
+
+Exit codes: `0` when the check ran (also when an update is available), `1` when the check failed (offline, HTTP error, or no stable release), `2` on usage errors.
+
+`icm graph check-update [--json]` is an alias. `icm graph provider` prints the local built-in extractor.
+
+### `icm graph serve [path] [--port 8765] [--interval 2s] [--watch=false] [--allow-host HOST]`
+
+The dashboard listens on `127.0.0.1` only. Requests with a `Host` header other than `127.0.0.1`, `localhost`, or `[::1]` get `403 Forbidden` (this blocks DNS rebinding). Repeat `--allow-host` to accept a forwarded host name, for example a tunnel or port-forwarding domain. Responses set `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and the page sets a strict Content-Security-Policy.
 
 ### `icm graph clone <url> [dest] [--no-graph]`
 
-Clone a repository with git, then build its graph unless `--no-graph` is set. This is the only command that uses the network, and only when you run it.
+Clone a repository with git, then build its graph unless `--no-graph` is set. Pass `--` before a URL or destination that starts with a dash. Together with `check-update`, this is the only command that uses the network, and only when you run it.
 
 ### `icm graph hook install|uninstall`
 
@@ -405,6 +415,7 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | Variable | Used by | Effect |
 |----------|---------|--------|
 | `ICM_SKIP_GRAPH` | `remember`, `guide`, `auto` | Set to `1` to skip the automatic graph refresh |
+| `ICM_UPDATE_API_URL` | `check-update` | Release list endpoint used by the update check (default: GitHub Releases API). Use it for a mirror or a local test server |
 | `ICM_AUTO` | `auto`, `init`, `hook` | Set to `0`, `false`, `off`, `no`, or `disabled` to disable automatic mode for one process |
 | `ICM_AUTO_DISABLE` | `auto`, `init`, `hook` | Set to `1` (or `true`, `yes`, `on`) to disable automatic mode for one process |
 | `ICM_GIT_DIR` | `hook`, `graph clone`, `graph hook` | Override the `.git` directory path (mainly for tests and custom layouts) |
@@ -421,7 +432,7 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | `graphify-out/memory/LESSONS.lock` | `init` (placeholder creation), `remember`, `guide`, `auto run` (held during a lesson write, removed after) |
 | `graphify-out/auto/audit.log` | `auto run` (non-dry, enabled, after config and lock) |
 | `graphify-out/auto.lock` | `auto run` (held during a non-dry run, removed after) |
-| `graphify-out/memory/RESULTS.md`, `REFLECTIONS.md` | `graph save-result`, `graph reflect` |
+| `graphify-out/memory/RESULTS.md`, `REFLECTIONS.md` | `graph save-result`, `graph reflect` (appends are serialized with the lesson lock) |
 | `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html` | `graph update`, `cluster-only`; `remember`, `guide`, and `auto run` refresh `graph.json` only |
 | Graph exports (SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON) | `graph export` |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md` | `init`/`connect` (only if missing) |

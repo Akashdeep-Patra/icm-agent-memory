@@ -137,10 +137,9 @@ func (a *app) saveGraphFile(path string, g *Graph) error {
 		return err
 	}
 	data = append(data, '\n')
-	if err := a.fs.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return a.fs.WriteFile(path, data, 0o644)
+	// Write atomically so a concurrent query or dashboard never reads a
+	// half-written graph.
+	return a.writeFileAtomic(path, data, 0o644)
 }
 
 func normalizeGraph(g *Graph) {

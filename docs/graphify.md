@@ -131,7 +131,7 @@ icm graph global --out graphify-out/global.json
 
 ```bash
 icm graph provider        # prints: local (built-in Go extractor; no network or API key)
-icm graph check-update    # prints current version and update channel
+icm check-update           # compares your CLI with the newest stable GitHub release
 icm graph clone <url> [dest] [--no-graph]
 icm graph hook install|uninstall
 ```

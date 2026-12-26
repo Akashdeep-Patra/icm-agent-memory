@@ -1,6 +1,10 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
+/** Must match package.json "version"; a test checks this. */
+export const MCP_CLIENT_VERSION = '0.4.0';
+/** Maximum buffered server output without a newline before the line is dropped. */
+export const MCP_MAX_BUFFER_CHARS = 4 * 1024 * 1024;
 
 export interface McpClientOptions {
   command: string;
@@ -79,7 +83,7 @@ export class McpClient {
     const init = await this.request('initialize', {
       protocolVersion: MCP_PROTOCOL_VERSION,
       capabilities: {},
-      clientInfo: { name: 'icm-vscode', version: '0.3.0' },
+      clientInfo: { name: 'icm-vscode', version: MCP_CLIENT_VERSION },
     });
     const result = (init ?? {}) as {
       protocolVersion?: string;
@@ -164,6 +168,11 @@ export class McpClient {
       this.buffer = this.buffer.slice(index + 1);
       if (line) this.onLine(line);
       index = this.buffer.indexOf('\n');
+    }
+    if (this.buffer.length > MCP_MAX_BUFFER_CHARS) {
+      // A server that never sends a newline must not grow our memory without bound.
+      this.buffer = '';
+      this.failAll(new Error(`MCP server output exceeded ${MCP_MAX_BUFFER_CHARS} characters without a complete message`));
     }
   }
 

@@ -1,11 +1,26 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import net from 'node:net';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { parseDashboardUrl } from '../core/parsers';
 import { GRAPH_HTML_REL, isFile } from '../core/workspace';
+import { buildLiveServeArgs, isLoopbackHost } from '../shared/dashboard';
 import type { IcmController } from './controller';
+
+/** Ask the OS for a free loopback port, then release it for `icm graph serve`. */
+function pickLocalPort(): Promise<number> {
+  return new Promise<number>((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      srv.close(() => (port > 0 ? resolve(port) : reject(new Error('cannot pick a local port'))));
+    });
+  });
+}
 
 function escapeAttr(value: string): string {
   return value
@@ -197,9 +212,9 @@ export class GraphPanel implements vscode.Disposable {
     this.liveUrl = undefined;
   }
 
-  private spawnLive(binaryPath: string, root: string): Promise<string> {
+  private spawnLive(binaryPath: string, root: string, port: number, allowHost?: string): Promise<string> {
     return new Promise<string>((resolve, reject) => {
-      const child = spawn(binaryPath, ['graph', 'serve', '.', '--port', '0'], {
+      const child = spawn(binaryPath, buildLiveServeArgs(port, allowHost), {
         cwd: root,
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -256,9 +271,21 @@ export class GraphPanel implements vscode.Disposable {
       return;
     }
     this.stopLive();
+    let port = 0;
+    let allowHost: string | undefined;
+    try {
+      port = await pickLocalPort();
+      // In remote windows the dashboard is reached through a forwarded URL
+      // whose Host header is not a loopback name. Allow exactly that host.
+      const external = await vscode.env.asExternalUri(vscode.Uri.parse(`http://127.0.0.1:${port}/`));
+      const host = external.authority.replace(/:.*$/, '');
+      if (host && !isLoopbackHost(host)) allowHost = host;
+    } catch {
+      // fall back to a loopback-only dashboard or an OS-assigned port
+    }
     let url: string;
     try {
-      url = await this.spawnLive(info.binaryPath, root);
+      url = await this.spawnLive(info.binaryPath, root, port, allowHost);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       panel.webview.html = this.placeholderHtml('Live graph failed to start', message, false);

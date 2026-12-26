@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 )
@@ -94,7 +95,10 @@ func (a *app) uninstallHook(root, event string) (removed, changed bool, err erro
 	hookFile := hookEventPath(gitDir, event)
 	data, err := a.fs.ReadFile(hookFile)
 	if err != nil {
-		return false, false, nil
+		if os.IsNotExist(err) {
+			return false, false, nil
+		}
+		return false, false, err
 	}
 	existing := string(data)
 	if !strings.Contains(existing, hookBegin) && !strings.Contains(existing, hookMarker) {

@@ -72,11 +72,17 @@ test('graph query includes the budget only when set', () => {
   assert.deepEqual(buildToolArgs(tool, { query: 'where is auth', budget: '600' }), [
     'graph',
     'query',
-    'where is auth',
     '--budget',
     '600',
+    '--',
+    'where is auth',
   ]);
-  assert.deepEqual(buildToolArgs(tool, { query: 'where is auth', budget: ' ' }), ['graph', 'query', 'where is auth']);
+  assert.deepEqual(buildToolArgs(tool, { query: 'where is auth', budget: ' ' }), [
+    'graph',
+    'query',
+    '--',
+    'where is auth',
+  ]);
 });
 
 test('graph affected includes depth only when set', () => {
@@ -85,11 +91,12 @@ test('graph affected includes depth only when set', () => {
   assert.deepEqual(buildToolArgs(tool, { symbol: 'Handler', depth: '2' }), [
     'graph',
     'affected',
-    'Handler',
     '--depth',
     '2',
+    '--',
+    'Handler',
   ]);
-  assert.deepEqual(buildToolArgs(tool, { symbol: 'Handler' }), ['graph', 'affected', 'Handler']);
+  assert.deepEqual(buildToolArgs(tool, { symbol: 'Handler' }), ['graph', 'affected', '--', 'Handler']);
 });
 
 test('graph explain, path, and export build correct arguments', () => {
@@ -97,8 +104,14 @@ test('graph explain, path, and export build correct arguments', () => {
   const pathTool = getTool('graph-path');
   const exportTool = getTool('graph-export');
   assert.ok(explain && pathTool && exportTool);
-  assert.deepEqual(buildToolArgs(explain, { symbol: 'Handler' }), ['graph', 'explain', 'Handler']);
-  assert.deepEqual(buildToolArgs(pathTool, { from: 'main', to: 'Handler' }), ['graph', 'path', 'main', 'Handler']);
+  assert.deepEqual(buildToolArgs(explain, { symbol: 'Handler' }), ['graph', 'explain', '--', 'Handler']);
+  assert.deepEqual(buildToolArgs(pathTool, { from: 'main', to: 'Handler' }), [
+    'graph',
+    'path',
+    '--',
+    'main',
+    'Handler',
+  ]);
   assert.deepEqual(buildToolArgs(exportTool, { format: 'svg', out: 'graphify-out/a.svg' }), [
     'graph',
     'export',
@@ -107,6 +120,64 @@ test('graph explain, path, and export build correct arguments', () => {
     'graphify-out/a.svg',
   ]);
   assert.deepEqual(buildToolArgs(exportTool, { format: 'json' }), ['graph', 'export', 'json']);
+});
+
+test('positional values that look like flags stay behind a -- separator', () => {
+  const explain = getTool('graph-explain');
+  const pathTool = getTool('graph-path');
+  const query = getTool('graph-query');
+  const affected = getTool('graph-affected');
+  assert.ok(explain && pathTool && query && affected);
+  for (const tool of [explain, pathTool, query, affected]) {
+    const values: Record<string, string> = {
+      symbol: '--graph=/etc/passwd',
+      from: '--undirected',
+      to: '--graph=/etc/passwd',
+      query: '--seed=anything',
+      budget: '10',
+      depth: '1',
+    };
+    const args = buildToolArgs(tool, values);
+    const sep = args.indexOf('--');
+    assert.notEqual(sep, -1, `${tool.id} has no -- separator`);
+    assert.equal(args[sep + 1]?.startsWith('--'), true, `${tool.id} positional is not after --`);
+    // Only the documented --budget and --depth options appear before the separator.
+    const before = args.slice(0, sep);
+    for (let i = 0; i < before.length; i++) {
+      const arg = before[i] as string;
+      if (arg.startsWith('--')) {
+        assert.ok(['--budget', '--depth'].includes(arg), `unexpected option ${arg}`);
+        i += 1;
+      }
+    }
+  }
+});
+
+test('picker values are checked against their option lists', () => {
+  const exportTool = getTool('graph-export');
+  const init = getTool('init');
+  const connect = getTool('connect');
+  const trigger = getTool('auto-trigger');
+  const remember = getTool('remember');
+  const query = getTool('graph-query');
+  const affected = getTool('graph-affected');
+  const limit = getTool('graph-god-nodes');
+  assert.ok(exportTool && init && connect && trigger && remember && query && affected && limit);
+  assert.throws(() => buildToolArgs(exportTool, { format: 'svg; rm -rf /' }), ToolInputError);
+  assert.throws(() => buildToolArgs(exportTool, { format: '--out=/tmp/x' }), ToolInputError);
+  assert.throws(() => buildToolArgs(init, { harness: 'auto --bad' }), ToolInputError);
+  assert.throws(() => buildToolArgs(connect, { harness: '../../etc' }), ToolInputError);
+  assert.throws(() => buildToolArgs(trigger, { trigger: 'manual --json' }), ToolInputError);
+  assert.throws(() => buildToolArgs(remember, { text: 'x', stage: '99-bogus' }), ToolInputError);
+  assert.throws(() => buildToolArgs(remember, { text: 'x', stage: '05-reflection', pin: 'maybe' }), ToolInputError);
+  assert.throws(() => buildToolArgs(query, { query: 'x', budget: '10 --dfs' }), ToolInputError);
+  assert.throws(() => buildToolArgs(query, { query: 'x', budget: '-1' }), ToolInputError);
+  assert.throws(() => buildToolArgs(query, { query: 'x', budget: '0' }), ToolInputError);
+  assert.throws(() => buildToolArgs(affected, { symbol: 'x', depth: '2; echo' }), ToolInputError);
+  assert.throws(() => buildToolArgs(limit, { limit: '999999999999' }), ToolInputError);
+  // Valid optional fields default cleanly.
+  assert.deepEqual(buildToolArgs(trigger, {}), ['auto', 'run', '--trigger', 'manual', '--json']);
+  assert.deepEqual(buildToolArgs(limit, { limit: ' 15 ' }), ['graph', 'god-nodes', '--limit', '15']);
 });
 
 test('init and connect use the selected harness', () => {

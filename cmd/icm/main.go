@@ -55,6 +55,7 @@ Commands:
   graph <command>             Build, query, cluster, and export the built-in knowledge graph
   auto run|status|enable|disable
                               Automatic lesson capture and safe cleanup from config
+  check-update [--json]       Check GitHub Releases for a newer stable CLI release
   hook install|uninstall      Manage managed git hooks for automatic memory and cleanup
   version                     Print the icm version
   help                        Show this help
@@ -122,6 +123,8 @@ func (a *app) run(args []string) int {
 		return a.cmdHook(root, rest)
 	case "auto":
 		return a.cmdAuto(root, rest)
+	case "check-update":
+		return a.cmdCheckUpdate(rest)
 	default:
 		fmt.Fprintf(a.stderr, "error: unknown command: %s\n", cmd)
 		a.usage()

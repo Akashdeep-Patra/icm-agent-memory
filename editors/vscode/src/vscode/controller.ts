@@ -17,7 +17,7 @@ import {
   type WebviewMessage,
 } from '../shared/protocol';
 import { getTool, buildToolArgs } from '../shared/tools';
-import { installCliBinary } from '../core/install';
+import { checkForCliUpdate, installCliBinary } from '../core/install';
 import { locateIcm, type LocatedCli } from '../core/locator';
 import {
   MCP_TARGETS,
@@ -35,6 +35,7 @@ import type { McpProviderHandle } from './mcpProvider';
 import {
   GRAPH_HTML_REL,
   LESSONS_REL,
+  atomicWriteFileSync,
   isFile,
   resolveWorkspaceRoot,
 } from '../core/workspace';
@@ -385,6 +386,86 @@ export class IcmController implements vscode.Disposable {
       const pick = await vscode.window.showErrorMessage(`ICM CLI install failed: ${message}`, 'Open install docs', 'Set CLI path');
       if (pick === 'Open install docs') await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
       else if (pick === 'Set CLI path') await vscode.commands.executeCommand('workbench.action.openSettings', 'icm.path');
+    }
+  }
+
+  /** Check GitHub Releases for a newer stable CLI and install it into the managed folder. */
+  async updateCli(): Promise<void> {
+    const located = this.locateCli();
+    if (!located.found || !located.path) {
+      await this.installCli();
+      return;
+    }
+    if (located.source === 'bundled') {
+      void vscode.window.showInformationMessage(
+        'The icm CLI in use is bundled with this extension. Update the extension (Extensions view: Update, or Install Another Version) to get a newer icm.',
+      );
+      return;
+    }
+    if (located.source === 'config') {
+      void vscode.window.showInformationMessage(
+        `icm.path points to ${located.path}. Update that file with your own install method, or clear icm.path to use the extension-managed copy.`,
+      );
+      return;
+    }
+    const current = this.baseState.cli.version ?? '';
+    try {
+      const check = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: 'Checking for icm CLI updates',
+          cancellable: false,
+        },
+        async () => checkForCliUpdate(current, globalThis.fetch),
+      );
+      if (!check.updateAvailable) {
+        void vscode.window.showInformationMessage(`icm CLI is up to date (${current || check.latest}).`);
+        this.output.appendLine(`CLI update check: current ${current || 'unknown'}, latest ${check.latestTag}`);
+        return;
+      }
+      const ok = await this.confirm(
+        `Update the icm CLI from ${current || 'the current build'} to ${check.latest}? The download is checked against SHA256SUMS and installed to the extension-managed folder.`,
+        'Update',
+      );
+      if (!ok) return;
+      const destDir = path.join(this.context.globalStorageUri.fsPath, 'bin');
+      const res = await vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: 'Updating icm CLI',
+          cancellable: false,
+        },
+        async (progress) => {
+          progress.report({ message: `Downloading ${check.latestTag} for ${process.platform}/${process.arch}` });
+          return installCliBinary({
+            version: check.latestTag,
+            destDir,
+            platform: process.platform,
+            arch: process.arch,
+          });
+        },
+      );
+      this.output.appendLine(`Updated icm ${res.version} (${res.target}) to ${res.path}`);
+      this.versionCache.clear();
+      this.mcpProbeCache = undefined;
+      await this.refresh();
+      this.setResult({
+        kind: 'success',
+        text: `Updated icm CLI to ${res.version}`,
+        detail: `Installed ${res.target} to ${res.path}.`,
+      });
+      void vscode.window.showInformationMessage(`icm CLI updated to ${res.version}.`);
+    } catch (err) {
+      const message = errorMessage(err);
+      this.output.appendLine(`update check failed: ${message}`);
+      this.setResult({ kind: 'error', text: `CLI update failed: ${message}` });
+      const pick = await vscode.window.showErrorMessage(
+        `ICM CLI update failed: ${message}`,
+        'Open install docs',
+        'Show Output',
+      );
+      if (pick === 'Open install docs') await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
+      else if (pick === 'Show Output') this.showOutput();
     }
   }
 
@@ -964,8 +1045,7 @@ export class IcmController implements vscode.Disposable {
         return;
       }
       try {
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, res.content ?? '', 'utf8');
+        atomicWriteFileSync(file, res.content ?? '');
       } catch (err) {
         this.setResult({ kind: 'error', text: `MCP setup: cannot write ${target.configRel}: ${errorMessage(err)}` });
         return;
@@ -1015,7 +1095,7 @@ export class IcmController implements vscode.Disposable {
         return;
       }
       try {
-        fs.writeFileSync(file, res.content ?? '', 'utf8');
+        atomicWriteFileSync(file, res.content ?? '');
       } catch (err) {
         this.setResult({ kind: 'error', text: `MCP setup: cannot write ${target.configRel}: ${errorMessage(err)}` });
         return;

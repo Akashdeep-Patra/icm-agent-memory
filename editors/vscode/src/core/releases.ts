@@ -74,6 +74,63 @@ export function pickLatestCliTag(releases: GitHubReleaseLike[]): string | null {
   return null;
 }
 
+/**
+ * Split a CLI version into numeric parts and a prerelease flag.
+ * A missing or non-numeric core is treated as 0.0.0.
+ */
+function versionParts(version: string): { parts: [number, number, number]; prerelease: string } {
+  let v = version.trim().replace(/^[vV]/, '');
+  let prerelease = '';
+  const sep = v.search(/[-+]/);
+  if (sep >= 0) {
+    prerelease = v.slice(sep + 1);
+    v = v.slice(0, sep);
+  }
+  const raw = v.split('.');
+  const parts: [number, number, number] = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    const n = Number.parseInt(raw[i] ?? '', 10);
+    parts[i] = Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  return { parts, prerelease };
+}
+
+/**
+ * Compare two CLI versions. Returns -1 when a is older, 0 when equal, and 1
+ * when a is newer. A prerelease (for example 0.0.0-dev) is older than the
+ * matching release.
+ */
+export function compareCliVersions(a: string, b: string): number {
+  const av = versionParts(a);
+  const bv = versionParts(b);
+  for (let i = 0; i < 3; i++) {
+    if (av.parts[i]! < bv.parts[i]!) return -1;
+    if (av.parts[i]! > bv.parts[i]!) return 1;
+  }
+  if (av.prerelease === bv.prerelease) return 0;
+  if (av.prerelease === '') return 1;
+  if (bv.prerelease === '') return -1;
+  return av.prerelease < bv.prerelease ? -1 : 1;
+}
+
+export interface CliUpdateCheck {
+  current: string;
+  latestTag: string;
+  latest: string;
+  updateAvailable: boolean;
+}
+
+/** Compare the running CLI version with the newest stable CLI release tag. */
+export function checkCliUpdate(current: string, latestTag: string): CliUpdateCheck {
+  const latest = latestTag.replace(/^v/, '');
+  return {
+    current,
+    latestTag,
+    latest,
+    updateAvailable: compareCliVersions(current, latest) < 0,
+  };
+}
+
 /** Parse a SHA256SUMS file into a lowercase hash map keyed by file name. */
 export function parseChecksums(text: string): Map<string, string> {
   const map = new Map<string, string>();
@@ -105,6 +162,9 @@ export interface DownloadDeps {
   writeFile(path: string, data: Uint8Array, mode: number): Promise<void>;
   mkdirp(dir: string): Promise<void>;
   join(...parts: string[]): string;
+  /** Optional rename used for an atomic install (write temp file, then rename). */
+  rename?(oldPath: string, newPath: string): Promise<void>;
+  remove?(path: string): Promise<void>;
   version: string;
   platform: string;
   arch: string;
@@ -131,9 +191,28 @@ export async function downloadReleaseBinary(deps: DownloadDeps): Promise<{ path:
   if (actual !== expected) {
     throw new ChecksumError(`Checksum mismatch for ${asset}: expected ${expected}, got ${actual}.`);
   }
-  await deps.mkdirp(deps.destDir);
+    await deps.mkdirp(deps.destDir);
   const dest = deps.join(deps.destDir, binaryFileName(deps.platform));
   const mode = deps.platform === 'win32' || deps.platform === 'windows' ? 0o644 : 0o755;
+  if (deps.rename) {
+    // Write a temporary file next to the binary and rename it into place, so
+    // an interrupted update never leaves a half-written executable.
+    const tmp = `${dest}.download-${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}`;
+    await deps.writeFile(tmp, bytes, mode);
+    try {
+      await deps.rename(tmp, dest);
+    } catch (err) {
+      if (deps.remove) {
+        try {
+          await deps.remove(tmp);
+        } catch {
+          // best effort cleanup
+        }
+      }
+      throw err;
+    }
+    return { path: dest, target, version: deps.version };
+  }
   await deps.writeFile(dest, bytes, mode);
   return { path: dest, target, version: deps.version };
 }

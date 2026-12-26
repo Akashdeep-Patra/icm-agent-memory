@@ -635,7 +635,7 @@ func (a *app) cmdGraphGlobal(root string, args []string) int {
 		return 1
 	}
 	reportPath := filepath.Join(filepath.Dir(outPath), "GLOBAL_GRAPH_REPORT.md")
-	_ = graphWriteFile(a.fs, reportPath, []byte(renderGraphReport(g)))
+	_ = a.writeFileAtomic(reportPath, []byte(renderGraphReport(g)), 0o644)
 	fmt.Fprintf(a.stdout, "Global graph written to %s (%d nodes, %d edges)\n", outPath, len(g.Nodes), len(g.Edges))
 	return 0
 }
@@ -654,6 +654,14 @@ func (a *app) cmdGraphWorkMemory(root, kind string, args []string) int {
 		title = "# Reflections"
 	}
 	p := filepath.Join(graphOutDir(root), "memory", fileName)
+	// Serialize read-modify-write with the lesson lock so parallel saves never
+	// drop an entry, and write atomically so readers never see a partial file.
+	lock, err := a.acquireLessonLock(root)
+	if err != nil {
+		fmt.Fprintln(a.stderr, "error:", err)
+		return 1
+	}
+	defer a.releaseAutoLock(lock)
 	content := ""
 	if data, err := a.fs.ReadFile(p); err == nil {
 		content = string(data)
@@ -664,7 +672,7 @@ func (a *app) cmdGraphWorkMemory(root, kind string, args []string) int {
 		content += "\n"
 	}
 	content += fmt.Sprintf("- [%s] %s\n", a.graphNow().Format("2006-01-02 15:04:05"), text)
-	if err := graphWriteFile(a.fs, p, []byte(content)); err != nil {
+	if err := a.writeFileAtomic(p, []byte(content), 0o644); err != nil {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}

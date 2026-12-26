@@ -396,12 +396,12 @@ func (a *app) writeGraphOutputs(root string, g *Graph, opt graphOptions) ([]stri
 		return nil, err
 	}
 	paths := []string{graphPath}
-	if err := graphWriteFile(a.fs, reportPath, []byte(renderGraphReport(g))); err != nil {
+	if err := a.writeFileAtomic(reportPath, []byte(renderGraphReport(g)), 0o644); err != nil {
 		return nil, err
 	}
 	paths = append(paths, reportPath)
 	if !opt.NoViz {
-		if err := graphWriteFile(a.fs, htmlPath, []byte(renderGraphHTML(g))); err != nil {
+		if err := a.writeFileAtomic(htmlPath, []byte(renderGraphHTML(g)), 0o644); err != nil {
 			return nil, err
 		}
 		paths = append(paths, htmlPath)
@@ -780,11 +780,15 @@ func graphSlug(text string) string {
 
 func truncateLabel(text string, max int) string {
 	text = strings.Join(strings.Fields(text), " ")
-	if len(text) <= max {
+	if max <= 0 {
+		return ""
+	}
+	runes := []rune(text)
+	if len(runes) <= max {
 		return text
 	}
 	if max <= 3 {
-		return text[:max]
+		return string(runes[:max])
 	}
-	return text[:max-3] + "..."
+	return string(runes[:max-3]) + "..."
 }

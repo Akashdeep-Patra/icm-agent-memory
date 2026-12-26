@@ -45,6 +45,24 @@ function optional(values: Record<string, string>, key: string): string {
   return (values[key] ?? '').trim();
 }
 
+/** Reject any option value that is not in the documented list (blocks argument injection). */
+function choice(value: string, options: string[], label: string): string {
+  if (!options.includes(value)) {
+    throw new ToolInputError(`${label} must be one of: ${options.join(', ')}.`);
+  }
+  return value;
+}
+
+/** Accept only a whole number inside a safe range. */
+function wholeNumber(value: string, label: string, min = 0, max = 1_000_000): string {
+  if (!/^\d{1,9}$/.test(value)) throw new ToolInputError(`${label} must be a whole number.`);
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < min || n > max) {
+    throw new ToolInputError(`${label} must be between ${min} and ${max}.`);
+  }
+  return String(n);
+}
+
 const stageInput: ToolInput = { key: 'stage', label: 'Stage', kind: 'stage', options: STAGE_OPTIONS, defaultValue: '05-reflection' };
 const harnessInput: ToolInput = { key: 'harness', label: 'Agent harness', kind: 'harness', options: HARNESS_OPTIONS, defaultValue: 'auto' };
 
@@ -88,10 +106,11 @@ export const TOOLS: ToolDef[] = [
     build: (v) => {
       const text = need(v, 'text', 'Lesson text');
       const stage = optional(v, 'stage');
+      const pin = choice(optional(v, 'pin') || 'no', ['no', 'yes'], 'Keep during trimming');
       const args = ['remember'];
-      if (v.pin === 'yes') args.push('--pin');
+      if (pin === 'yes') args.push('--pin');
       args.push(text);
-      if (stage) args.push(stage);
+      if (stage) args.push(choice(stage, STAGE_OPTIONS, 'Stage'));
       return args;
     },
   },
@@ -116,8 +135,10 @@ export const TOOLS: ToolDef[] = [
     build: (v) => {
       const query = need(v, 'query', 'Question');
       const budget = optional(v, 'budget');
-      const args = ['graph', 'query', query];
-      if (budget) args.push('--budget', budget);
+      const args = ['graph', 'query'];
+      if (budget) args.push('--budget', wholeNumber(budget, 'Token budget', 1));
+      // "--" keeps a question that starts with a dash from being read as a flag.
+      args.push('--', query);
       return args;
     },
   },
@@ -127,7 +148,7 @@ export const TOOLS: ToolDef[] = [
     description: 'Show incoming and outgoing edges for one symbol.',
     group: 'graph',
     inputs: [{ key: 'symbol', label: 'Symbol', placeholder: 'Handler', required: true, kind: 'text' }],
-    build: (v) => ['graph', 'explain', need(v, 'symbol', 'Symbol')],
+    build: (v) => ['graph', 'explain', '--', need(v, 'symbol', 'Symbol')],
   },
   {
     id: 'graph-affected',
@@ -139,9 +160,10 @@ export const TOOLS: ToolDef[] = [
       { key: 'depth', label: 'Depth', placeholder: '2', kind: 'text', defaultValue: '2' },
     ],
     build: (v) => {
-      const args = ['graph', 'affected', need(v, 'symbol', 'Symbol')];
+      const args = ['graph', 'affected'];
       const depth = optional(v, 'depth');
-      if (depth) args.push('--depth', depth);
+      if (depth) args.push('--depth', wholeNumber(depth, 'Depth', 0, 20));
+      args.push('--', need(v, 'symbol', 'Symbol'));
       return args;
     },
   },
@@ -154,7 +176,7 @@ export const TOOLS: ToolDef[] = [
       { key: 'from', label: 'From symbol', placeholder: 'main', required: true, kind: 'text' },
       { key: 'to', label: 'To symbol', placeholder: 'Handler', required: true, kind: 'text' },
     ],
-    build: (v) => ['graph', 'path', need(v, 'from', 'From symbol'), need(v, 'to', 'To symbol')],
+    build: (v) => ['graph', 'path', '--', need(v, 'from', 'From symbol'), need(v, 'to', 'To symbol')],
   },
   {
     id: 'graph-god-nodes',
@@ -165,7 +187,7 @@ export const TOOLS: ToolDef[] = [
     build: (v) => {
       const args = ['graph', 'god-nodes'];
       const limit = optional(v, 'limit');
-      if (limit) args.push('--limit', limit);
+      if (limit) args.push('--limit', wholeNumber(limit, 'Limit', 1, 1000));
       return args;
     },
   },
@@ -195,7 +217,8 @@ export const TOOLS: ToolDef[] = [
       { key: 'out', label: 'Output path (optional)', placeholder: 'graphify-out/export.html', kind: 'text' },
     ],
     build: (v) => {
-      const args = ['graph', 'export', need(v, 'format', 'Format')];
+      const format = choice(need(v, 'format', 'Format'), FORMAT_OPTIONS, 'Format');
+      const args = ['graph', 'export', format];
       const out = optional(v, 'out');
       if (out) args.push('--out', out);
       return args;
@@ -318,7 +341,7 @@ export const TOOLS: ToolDef[] = [
     inputs: [harnessInput],
     confirm: 'Create ICM files in this repository? Existing files are never overwritten.',
     build: (v) => {
-      const harness = optional(v, 'harness') || 'auto';
+      const harness = choice(optional(v, 'harness') || 'auto', HARNESS_OPTIONS, 'Agent harness');
       return ['init', '--harness', harness];
     },
   },
@@ -329,7 +352,7 @@ export const TOOLS: ToolDef[] = [
     group: 'workflow',
     inputs: [harnessInput],
     confirm: 'Add missing rule files for the selected agent? For claude, icm connect also writes ~/.claude/skills/icm-guide/SKILL.md. For vscode, it adds .github/copilot-instructions.md.',
-    build: (v) => ['connect', optional(v, 'harness') || 'auto'],
+    build: (v) => ['connect', choice(optional(v, 'harness') || 'auto', HARNESS_OPTIONS, 'Agent harness')],
   },
   {
     id: 'version',
@@ -353,7 +376,7 @@ export const TOOLS: ToolDef[] = [
     description: 'Run icm auto run for one trigger and show the JSON result.',
     group: 'automation',
     inputs: [{ key: 'trigger', label: 'Trigger', kind: 'trigger', options: TRIGGER_OPTIONS, defaultValue: 'manual' }],
-    build: (v) => ['auto', 'run', '--trigger', optional(v, 'trigger') || 'manual', '--json'],
+    build: (v) => ['auto', 'run', '--trigger', choice(optional(v, 'trigger') || 'manual', TRIGGER_OPTIONS, 'Trigger'), '--json'],
   },
 ];
 

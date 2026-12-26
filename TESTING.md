@@ -26,9 +26,10 @@ go test -fuzz=FuzzSaveLesson -fuzztime=10s ./cmd/icm
 
 | Layer | Files | What it covers |
 |-------|-------|----------------|
-| Unit tests | `cmd/icm/*_test.go` | Command logic, graph engine, guardrails, detection, lesson persistence, cleanup, hooks, doctor |
+| Unit tests | `cmd/icm/*_test.go` | Command logic, graph engine, guardrails, detection, lesson persistence, cleanup, hooks, doctor, update check, MCP protocol negotiation, dashboard host checks |
 | OS adapter | `TestCleanRootWithOSFS`, `TestHookFileIsExecutableOnOSFS` | Real temp directories, symlinks, executable bits |
-| Integration | `cmd/icm/integration_test.go` | Compiled binary run in temp repos with an isolated environment, including graph workflow with empty `PATH` |
+| Load and performance | `cmd/icm/load_integration_test.go`, `editors/vscode/test/load.test.ts` | Concurrent dashboard reads during graph rewrites, 20,000-line lesson files, 12 parallel `save-result` writers, large MCP configs, and tool argument build loops |
+| Integration | `cmd/icm/integration_test.go`, `cmd/icm/load_integration_test.go` | Compiled binary run in temp repos with an isolated environment, including graph workflow with empty `PATH`, `check-update` against a local HTTP test server, and `graph serve` on an OS-assigned port with an unknown-Host 403 check |
 | Fuzz | `FuzzSaveLesson` | Newline/stage injection, line cap, and empty input handling |
 | Embedded assets | `TestEmbeddedAssetsPresent` | Every required template, doc, and rule file is embedded and non-empty |
 | Documentation | `docs_test.go` | Required docs exist, `docs/README.md` links every doc, relative links and anchors resolve, no internal brand names |
@@ -85,6 +86,7 @@ npm run test:perf         # bundle size and CLI latency budgets
 ```
 
 - `test:e2e:ui` launches VS Code with an isolated profile, clicks the ICM sidebar, saves a pinned lesson, checks `LESSONS.md`, searches lessons, runs a tool from the Tools tab, checks the Connect picker, opens the MCP tab, tests the MCP server, connects and disconnects `.vscode/mcp.json`, and opens the graph panel. It writes screenshots to `out/e2e/`. It needs `bin/icm` from `make build` and a VS Code install (or `VSCODE_EXECUTABLE`; CI downloads VS Code).
-- MCP tests: `test/mcp.test.ts` covers config merge and removal for each client plus the stdio MCP client (initialize, tools/list, tool calls, errors, timeouts), `test/integration.test.ts` runs the real `icm mcp` server, and the extension host test checks the MCP commands.
+- Update and hardening tests: `test/releases.test.ts` covers CLI version comparison, update checks, download size caps, checksum checks, and atomic binary install; `test/tools.test.ts` covers option validation and `--` placement; `test/workspace.test.ts` covers atomic config writes.
+- MCP tests: `test/mcp.test.ts` covers config merge and removal for each client plus the stdio MCP client (initialize, tools/list, tool calls, errors, timeouts, buffer cap), `test/integration.test.ts` runs the real `icm mcp` server, and the extension host test checks the MCP commands.
 - `test:perf` checks production bundle sizes, the latency of `detect`, `status`, `recall`, `remember`, and `graph update`, and the `icm mcp` handshake latency.
 - `.github/workflows/extension.yml` runs typecheck and tests on Linux, macOS, and Windows, extension host tests on Linux, the UI E2E test under `xvfb`, and performance checks.
