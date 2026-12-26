@@ -43,3 +43,5 @@ icm clean
 ## Extension
 
 Install **ICM Agent Memory** from the Visual Studio Marketplace or Open VSX. The sidebar shows stages, lessons, and the graph. See [VS Code Extension](../../editors/vscode/README.md).
+
+The extension also controls MCP setup. The **MCP** tab tests `icm mcp`, registers ICM with the agent in the current VS Code window through the MCP provider API, and adds or removes the `icm` server in `.vscode/mcp.json` (VS Code/Copilot) and the project configs for Cursor, Claude Code, and Gemini CLI. The extension does not edit global config files, such as `~/.codex/config.toml`.

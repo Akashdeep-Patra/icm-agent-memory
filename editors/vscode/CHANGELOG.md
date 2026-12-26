@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- Add an MCP tab to the sidebar. It shows the local MCP server status, tool list, and editor registration state.
+- Add **Test MCP server**: starts `icm mcp`, runs initialize, tools/list, and `recall_lessons`, and reports tools and latency.
+- Register ICM as an MCP server in the current editor through the VS Code MCP provider API, so the agent in this window can call ICM tools.
+- Connect or remove the `icm` MCP server in project configs for VS Code/Copilot (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), and Gemini CLI (`.gemini/settings.json`). Other servers and settings stay unchanged.
+- Add commands `icm.mcpTest`, `icm.mcpConnect`, `icm.mcpDisconnect`, and `icm.mcpRefresh`.
+- Add unit tests for MCP config merging and the stdio client, real CLI MCP integration tests, extension host command checks, UI E2E MCP checks, and an MCP handshake performance budget.
+- Polish the sidebar UI with a small internal design kit: spacing and size tokens, inline SVG icons, card sections, segmented tabs, and stat tiles. No runtime dependencies were added.
+
 ## 0.2.0
 
 - Add the `vscode` agent harness: detection in the VS Code terminal, `icm connect vscode`, and `.github/copilot-instructions.md` support.

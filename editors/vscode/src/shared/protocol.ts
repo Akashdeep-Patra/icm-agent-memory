@@ -77,6 +77,32 @@ export interface StageState extends StageDef {
   updatedAt?: string;
 }
 
+export type McpTargetId = 'vscode' | 'cursor' | 'claude' | 'gemini';
+
+export interface McpTargetState {
+  id: McpTargetId;
+  title: string;
+  configPath: string;
+  connected: boolean;
+  currentIde: boolean;
+  detected: boolean;
+}
+
+export interface McpInfo {
+  serverAvailable: boolean;
+  command: string | null;
+  ideProviderSupported: boolean;
+  ideProviderRegistered: boolean;
+  ideName: string;
+  currentTarget: McpTargetId;
+  tools: string[];
+  probeOk: boolean | null;
+  probeError?: string;
+  probeMs?: number;
+  recallOk?: boolean;
+  targets: McpTargetState[];
+}
+
 export interface LastResult {
   kind: 'info' | 'success' | 'error';
   text: string;
@@ -98,6 +124,7 @@ export interface IcmState {
   detectedAgents: string[];
   activeStage: StageId | null;
   platform: { os: string; arch: string };
+  mcp: McpInfo;
 }
 
 export interface ViewModel extends IcmState {
@@ -119,6 +146,11 @@ export type WebviewMessage =
   | { type: 'openGraph' }
   | { type: 'openGraphLive' }
   | { type: 'updateGraph' }
+  | { type: 'mcpTest' }
+  | { type: 'mcpConnect'; target: McpTargetId }
+  | { type: 'mcpDisconnect'; target: McpTargetId }
+  | { type: 'mcpOpenConfig'; target: McpTargetId }
+  | { type: 'mcpRefresh' }
   | { type: 'openSettings' };
 
 export interface StageContentMessage {

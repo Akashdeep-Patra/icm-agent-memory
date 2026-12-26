@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { registerCommands } from './vscode/commands';
 import { IcmController } from './vscode/controller';
 import { GraphPanel } from './vscode/graphPanel';
+import { registerMcpProvider } from './vscode/mcpProvider';
 import { SidebarProvider } from './vscode/sidebar';
 import { StatusBar } from './vscode/statusBar';
 import { registerTerminalWatcher } from './vscode/terminalWatcher';
@@ -11,11 +12,14 @@ export function activate(context: vscode.ExtensionContext): void {
   const provider = new SidebarProvider(context, controller);
   const graphPanel = new GraphPanel(controller, context.extensionUri);
   controller.setGraphPanel(graphPanel);
+  const mcpProvider = registerMcpProvider(controller);
+  controller.setMcpProvider(mcpProvider);
 
   context.subscriptions.push(
     controller,
     provider,
     graphPanel,
+    mcpProvider,
     vscode.window.registerWebviewViewProvider(SidebarProvider.viewType, provider, {
       webviewOptions: { retainContextWhenHidden: true },
     }),
@@ -27,7 +31,7 @@ export function activate(context: vscode.ExtensionContext): void {
   for (const d of registerCommands(controller, provider)) context.subscriptions.push(d);
 
   const watcher = vscode.workspace.createFileSystemWatcher(
-    '**/{graphify-out/memory/LESSONS.md,graphify-out/graph.json,icm/auto.json,icm/0*/CONTEXT.md}',
+    '**/{graphify-out/memory/LESSONS.md,graphify-out/graph.json,icm/auto.json,icm/0*/CONTEXT.md,.vscode/mcp.json,.cursor/mcp.json,.mcp.json,.gemini/settings.json}',
   );
   const onChange = () => {
     if (vscode.workspace.getConfiguration('icm').get<boolean>('autoRefresh', true)) {

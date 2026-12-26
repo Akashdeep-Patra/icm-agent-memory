@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as vscode from 'vscode';
@@ -8,6 +9,9 @@ import {
   type CliInfo,
   type IcmState,
   type LastResult,
+  type McpInfo,
+  type McpTargetId,
+  type McpTargetState,
   type StageId,
   type ViewModel,
   type WebviewMessage,
@@ -15,8 +19,19 @@ import {
 import { getTool, buildToolArgs } from '../shared/tools';
 import { installCliBinary } from '../core/install';
 import { locateIcm, type LocatedCli } from '../core/locator';
+import {
+  MCP_TARGETS,
+  connectMcpConfig,
+  currentMcpTarget,
+  disconnectMcpConfig,
+  getMcpTarget,
+  isMcpConnected,
+  mcpServerCommand,
+} from '../core/mcp';
+import { probeMcpServer, type McpProbe } from '../core/mcpClient';
 import { nodeRunner, type CliResult } from '../core/runner';
 import { collectState } from '../core/state';
+import type { McpProviderHandle } from './mcpProvider';
 import {
   GRAPH_HTML_REL,
   LESSONS_REL,
@@ -47,6 +62,17 @@ function emptyBase(platform: string, arch: string): IcmState {
     detectedAgents: [],
     activeStage: '01-problem',
     platform: { os: platform, arch },
+    mcp: {
+      serverAvailable: false,
+      command: null,
+      ideProviderSupported: false,
+      ideProviderRegistered: false,
+      ideName: '',
+      currentTarget: 'vscode',
+      tools: [],
+      probeOk: null,
+      targets: [],
+    },
   };
 }
 
@@ -70,6 +96,8 @@ export class IcmController implements vscode.Disposable {
   private readonly versionCache = new Map<string, string>();
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private graphPanel: GraphPanelLike | undefined;
+  private mcpProvider: McpProviderHandle | undefined;
+  private mcpProbeCache: { key: string; probe: McpProbe } | undefined;
   private disposed = false;
 
   readonly onDidChange = this.changeEmitter.event;
@@ -92,6 +120,10 @@ export class IcmController implements vscode.Disposable {
 
   setGraphPanel(panel: GraphPanelLike): void {
     this.graphPanel = panel;
+  }
+
+  setMcpProvider(provider: McpProviderHandle): void {
+    this.mcpProvider = provider;
   }
 
   showOutput(): void {
@@ -216,9 +248,11 @@ export class IcmController implements vscode.Disposable {
       });
       const version = this.baseState.cli.version;
       if (version && located.path) this.versionCache.set(located.path, version);
+      await this.applyMcp();
     } catch (err) {
       this.output.appendLine(`state refresh failed: ${errorMessage(err)}`);
     }
+    this.mcpProvider?.refresh();
     this.lastRefreshAt = Date.now();
     this.emit();
   }
@@ -770,6 +804,284 @@ export class IcmController implements vscode.Disposable {
     await vscode.commands.executeCommand('workbench.action.openSettings', 'icm');
   }
 
+  // ---------- MCP ----------
+
+  private mcpTargetStates(root: string | null, currentTarget: McpTargetId): McpTargetState[] {
+    if (!root) return [];
+    return MCP_TARGETS.map((def) => {
+      const file = path.join(root, def.configRel);
+      let connected = false;
+      if (isFile(file)) {
+        try {
+          connected = isMcpConnected(def, fs.readFileSync(file, 'utf8'));
+        } catch {
+          connected = false;
+        }
+      }
+      return {
+        id: def.id,
+        title: def.title,
+        configPath: def.configRel,
+        connected,
+        currentIde: def.id === currentTarget,
+        detected: def.harnesses.some((h) => this.baseState.detectedAgents.includes(h)),
+      };
+    });
+  }
+
+  /** Build MCP status from files, the editor API, and a cached server probe. */
+  private async applyMcp(): Promise<void> {
+    const located = this.locateCli();
+    const root = this.baseState.root;
+    const appName = vscode.env.appName || 'VS Code';
+    const currentTarget = currentMcpTarget(appName);
+    const command = mcpServerCommand(located);
+    const mcp: McpInfo = {
+      serverAvailable: Boolean(located.found && located.path),
+      command,
+      ideProviderSupported: this.mcpProvider?.supported ?? false,
+      ideProviderRegistered: this.mcpProvider?.registered ?? false,
+      ideName: appName,
+      currentTarget,
+      tools: [],
+      probeOk: null,
+      targets: this.mcpTargetStates(root, currentTarget),
+    };
+    if (located.found && located.path && root && this.baseState.trusted) {
+      const key = `${located.path}|${root}|${this.baseState.cli.version ?? ''}`;
+      let probe = this.mcpProbeCache?.key === key ? this.mcpProbeCache.probe : undefined;
+      if (!probe) {
+        probe = await probeMcpServer({
+          command: located.path,
+          args: ['mcp'],
+          cwd: root,
+          env: process.env,
+          timeoutMs: 6000,
+          includeRecall: true,
+        });
+        this.mcpProbeCache = { key, probe };
+      }
+      mcp.probeOk = probe.ok;
+      mcp.probeError = probe.error;
+      mcp.probeMs = probe.latencyMs;
+      mcp.recallOk = probe.recallOk;
+      mcp.tools = probe.tools.map((t) => t.name);
+    } else if (!located.found) {
+      mcp.probeError = 'icm CLI not found.';
+    } else if (!root) {
+      mcp.probeError = 'Open a folder first.';
+    } else if (!this.baseState.trusted) {
+      mcp.probeError = 'Trust this workspace first.';
+    }
+    this.baseState.mcp = mcp;
+  }
+
+  /** Start `icm mcp`, run initialize and tools/list, and call recall_lessons. */
+  async testMcp(): Promise<void> {
+    const located = this.locateCli();
+    if (!located.found || !located.path) {
+      this.setResult({ kind: 'error', text: 'MCP server: icm CLI not found.' });
+      return;
+    }
+    if (!vscode.workspace.isTrusted) {
+      this.setResult({ kind: 'error', text: 'MCP server: trust this workspace first.' });
+      return;
+    }
+    const root = this.getRoot();
+    if (!root) {
+      this.setResult({ kind: 'error', text: 'MCP server: open a folder first.' });
+      return;
+    }
+    await this.withBusy('Testing MCP server', async () => {
+      const probe = await probeMcpServer({
+        command: located.path as string,
+        args: ['mcp'],
+        cwd: root,
+        env: process.env,
+        timeoutMs: 6000,
+        includeRecall: true,
+      });
+      this.mcpProbeCache = { key: `${located.path}|${root}|${this.baseState.cli.version ?? ''}`, probe };
+      this.output.appendLine(
+        `MCP probe: ${probe.ok ? 'ok' : 'failed'} · ${probe.latencyMs} ms · tools: ${probe.tools.map((t) => t.name).join(', ') || 'none'}${probe.error ? ` · ${probe.error}` : ''}`,
+      );
+      if (probe.ok) {
+        const names = probe.tools.map((t) => t.name).join(', ') || 'none';
+        const recall = probe.recallOk
+          ? `recall_lessons ok (${probe.recallChars ?? 0} chars)`
+          : `recall_lessons failed${probe.recallError ? `: ${probe.recallError}` : ''}`;
+        const detail = `protocol ${probe.protocolVersion ?? 'unknown'} · server ${probe.serverName ?? 'icm'}${probe.serverVersion ? ` v${probe.serverVersion}` : ''} · ${probe.latencyMs} ms`;
+        this.setResult({
+          kind: 'success',
+          text: `MCP server: ${probe.tools.length} tools (${names}), ${recall}`,
+          detail,
+        });
+      } else {
+        this.setResult({
+          kind: 'error',
+          text: `MCP server: ${probe.error ?? 'failed to start'}`,
+          detail: `protocol ${probe.protocolVersion ?? 'unknown'} · ${probe.latencyMs} ms`,
+        });
+      }
+    });
+  }
+
+  /** Add or update the icm MCP server in one project config file. */
+  async connectMcp(targetId: string): Promise<void> {
+    const target = getMcpTarget(targetId);
+    if (!target) {
+      this.setResult({ kind: 'error', text: `Unknown MCP target: ${targetId}` });
+      return;
+    }
+    if (!vscode.workspace.isTrusted) {
+      this.setResult({ kind: 'error', text: 'MCP setup: trust this workspace first.' });
+      return;
+    }
+    const root = this.requireRoot();
+    if (!root) return;
+    const located = this.locateCli();
+    const command = mcpServerCommand(located);
+    if (!located.found || !command) {
+      this.setResult({ kind: 'error', text: 'MCP setup: icm CLI not found.' });
+      return;
+    }
+    await this.withBusy(`Connecting ${target.title} MCP`, async () => {
+      const file = path.join(root, target.configRel);
+      let existing: string | undefined;
+      try {
+        if (isFile(file)) existing = fs.readFileSync(file, 'utf8');
+      } catch (err) {
+        this.setResult({ kind: 'error', text: `MCP setup: cannot read ${target.configRel}: ${errorMessage(err)}` });
+        return;
+      }
+      const res = connectMcpConfig(target, existing, command);
+      if (!res.ok) {
+        this.setResult({ kind: 'error', text: `MCP setup: ${target.configRel}: ${res.error ?? 'cannot update config'}` });
+        return;
+      }
+      if (!res.changed) {
+        this.setResult({ kind: 'info', text: `${target.title}: ICM MCP is already connected (${target.configRel}).` });
+        return;
+      }
+      try {
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, res.content ?? '', 'utf8');
+      } catch (err) {
+        this.setResult({ kind: 'error', text: `MCP setup: cannot write ${target.configRel}: ${errorMessage(err)}` });
+        return;
+      }
+      this.output.appendLine(`MCP config updated: ${target.configRel} (icm -> ${command} mcp)`);
+      this.setResult({
+        kind: 'success',
+        text: `Connected ${target.title}: ${target.configRel}`,
+        detail: `Added server "icm" (${command} mcp) to ${target.configRel}. Other servers and settings are unchanged.`,
+      });
+    });
+  }
+
+  /** Remove only the icm entry from one project MCP config file. */
+  async disconnectMcp(targetId: string): Promise<void> {
+    const target = getMcpTarget(targetId);
+    if (!target) {
+      this.setResult({ kind: 'error', text: `Unknown MCP target: ${targetId}` });
+      return;
+    }
+    if (!vscode.workspace.isTrusted) {
+      this.setResult({ kind: 'error', text: 'MCP setup: trust this workspace first.' });
+      return;
+    }
+    const root = this.requireRoot();
+    if (!root) return;
+    await this.withBusy(`Removing ${target.title} MCP`, async () => {
+      const file = path.join(root, target.configRel);
+      if (!isFile(file)) {
+        this.setResult({ kind: 'info', text: `${target.title}: no MCP config file yet (${target.configRel}).` });
+        return;
+      }
+      let existing: string;
+      try {
+        existing = fs.readFileSync(file, 'utf8');
+      } catch (err) {
+        this.setResult({ kind: 'error', text: `MCP setup: cannot read ${target.configRel}: ${errorMessage(err)}` });
+        return;
+      }
+      const res = disconnectMcpConfig(target, existing);
+      if (!res.ok) {
+        this.setResult({ kind: 'error', text: `MCP setup: ${target.configRel}: ${res.error ?? 'cannot update config'}` });
+        return;
+      }
+      if (!res.changed) {
+        this.setResult({ kind: 'info', text: `${target.title}: icm is not in ${target.configRel}.` });
+        return;
+      }
+      try {
+        fs.writeFileSync(file, res.content ?? '', 'utf8');
+      } catch (err) {
+        this.setResult({ kind: 'error', text: `MCP setup: cannot write ${target.configRel}: ${errorMessage(err)}` });
+        return;
+      }
+      this.output.appendLine(`MCP config updated: removed icm from ${target.configRel}`);
+      this.setResult({
+        kind: 'success',
+        text: `Removed ICM from ${target.title}: ${target.configRel}`,
+        detail: `Only the server entry "icm" was removed. Other servers and settings are unchanged.`,
+      });
+    });
+  }
+
+  async openMcpConfig(targetId: string): Promise<void> {
+    const target = getMcpTarget(targetId);
+    if (!target) return;
+    const root = this.requireRoot();
+    if (!root) return;
+    if (!isFile(path.join(root, target.configRel))) {
+      void vscode.window.showWarningMessage(`No MCP config file yet for ${target.title}. Connect it first.`);
+      return;
+    }
+    await this.openFileAtLine(target.configRel, 1);
+  }
+
+  async promptConnectMcp(): Promise<void> {
+    if (!this.baseState.trusted) {
+      void vscode.window.showWarningMessage('Trust this workspace before you use ICM.');
+      return;
+    }
+    const targets = this.baseState.mcp.targets;
+    if (targets.length === 0) {
+      void vscode.window.showWarningMessage('Open a folder before you connect an MCP client.');
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(
+      targets.map((t) => ({
+        label: t.title,
+        description: `${t.configPath}${t.connected ? ' · already connected' : ''}`,
+        detail: t.detected ? 'Detected in this workspace' : undefined,
+        target: t.id,
+      })),
+      { placeHolder: 'Add the ICM MCP server to a project config', ignoreFocusOut: true },
+    );
+    if (picked) await this.connectMcp(picked.target);
+  }
+
+  async promptDisconnectMcp(): Promise<void> {
+    const targets = this.baseState.mcp.targets.filter((t) => t.connected);
+    if (targets.length === 0) {
+      void vscode.window.showInformationMessage('No project MCP config has the ICM server connected.');
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(
+      targets.map((t) => ({ label: t.title, description: t.configPath, target: t.id })),
+      { placeHolder: 'Remove the ICM server entry from one project config', ignoreFocusOut: true },
+    );
+    if (picked) await this.disconnectMcp(picked.target);
+  }
+
+  /** Force a new MCP probe and refresh the editor provider. */
+  async refreshMcp(): Promise<void> {
+    this.mcpProbeCache = undefined;
+    await this.refresh();
+  }
+
   /** Handle one message from the React sidebar. */
   async handleMessage(msg: WebviewMessage): Promise<void> {
     try {
@@ -816,6 +1128,21 @@ export class IcmController implements vscode.Disposable {
           break;
         case 'updateGraph':
           await this.runTool('graph-update', {}, { quiet: true, reloadGraph: true });
+          break;
+        case 'mcpTest':
+          await this.testMcp();
+          break;
+        case 'mcpConnect':
+          await this.connectMcp(msg.target);
+          break;
+        case 'mcpDisconnect':
+          await this.disconnectMcp(msg.target);
+          break;
+        case 'mcpOpenConfig':
+          await this.openMcpConfig(msg.target);
+          break;
+        case 'mcpRefresh':
+          await this.refreshMcp();
           break;
         case 'openSettings':
           await this.openSettings();

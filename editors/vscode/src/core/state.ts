@@ -67,6 +67,17 @@ export async function collectState(input: CollectInput): Promise<IcmState> {
     detectedAgents: [],
     activeStage: '01-problem',
     platform: { os: input.platform, arch: input.arch },
+    mcp: {
+      serverAvailable: false,
+      command: null,
+      ideProviderSupported: false,
+      ideProviderRegistered: false,
+      ideName: '',
+      currentTarget: 'vscode',
+      tools: [],
+      probeOk: null,
+      targets: [],
+    },
   };
 
   if (!root || !isDirectory(root)) {

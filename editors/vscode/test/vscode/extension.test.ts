@@ -43,6 +43,10 @@ const EXPECTED_COMMANDS = [
   'icm.hookInstall',
   'icm.hookUninstall',
   'icm.mcpInfo',
+  'icm.mcpTest',
+  'icm.mcpConnect',
+  'icm.mcpDisconnect',
+  'icm.mcpRefresh',
   'icm.version',
 ];
 
@@ -91,6 +95,29 @@ suite('ICM Agent Memory extension', () => {
 
   test('search and stage commands do not throw in an empty workspace', async () => {
     await vscode.commands.executeCommand('icm.open');
+    await vscode.commands.executeCommand('icm.refresh');
+  });
+
+  test('MCP commands and editor integration are registered', async () => {
+    const ext = vscode.extensions.getExtension(EXTENSION_ID);
+    assert.ok(ext);
+    const pkg = ext.packageJSON as {
+      contributes?: {
+        commands?: { command: string }[];
+        mcpServerDefinitionProviders?: { id: string; label?: string }[];
+      };
+    };
+    const commands = (pkg.contributes?.commands ?? []).map((c) => c.command);
+    for (const id of ['icm.mcpTest', 'icm.mcpConnect', 'icm.mcpDisconnect', 'icm.mcpInfo']) {
+      assert.ok(commands.includes(id), `missing contributed command ${id}`);
+    }
+    const providers = pkg.contributes?.mcpServerDefinitionProviders ?? [];
+    assert.ok(
+      providers.some((p) => p.id === 'icm.mcpProvider'),
+      'icm.mcpProvider must be contributed in mcpServerDefinitionProviders',
+    );
+    // Refreshing MCP status must be safe even when no CLI or workspace root is available.
+    await vscode.commands.executeCommand('icm.mcpRefresh');
     await vscode.commands.executeCommand('icm.refresh');
   });
 });
