@@ -23,3 +23,6 @@ Thumbs.db
 /coverage.out
 # Local MCP client config (machine-specific)
 mcp.json
+
+# Extension host test profile output
+editors/vscode/test/fixture/workspace/.vscode/
