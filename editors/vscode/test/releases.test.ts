@@ -557,3 +557,25 @@ test('latestReleaseTags fetches CLI and extension tags in one request', async ()
   });
   assert.equal(calls, 1);
 });
+
+test('latestReleaseTags uses an optional token for rate-limited release checks', async () => {
+  const previous = process.env.ICM_GITHUB_TOKEN;
+  process.env.ICM_GITHUB_TOKEN = 'test-token';
+  let headers: Record<string, string> | undefined;
+  const fakeFetch = (async (_url: string, init?: RequestInit) => {
+    headers = init?.headers as Record<string, string> | undefined;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => [{ tag_name: 'v1.8.0' }],
+    } as Response;
+  }) as typeof fetch;
+  try {
+    await latestReleaseTags(fakeFetch);
+  } finally {
+    if (previous === undefined) delete process.env.ICM_GITHUB_TOKEN;
+    else process.env.ICM_GITHUB_TOKEN = previous;
+  }
+  assert.equal(headers?.Authorization, 'Bearer test-token');
+  assert.equal(headers?.['User-Agent'], 'icm-vscode-extension');
+});

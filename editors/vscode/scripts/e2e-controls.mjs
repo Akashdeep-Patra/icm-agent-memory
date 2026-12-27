@@ -1091,8 +1091,11 @@ function compareVersions(a, b) {
 }
 
 async function latestStableCliVersion() {
+  const token = (process.env.ICM_GITHUB_TOKEN || process.env.GITHUB_TOKEN || '').trim();
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'icm-e2e' };
+  if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch('https://api.github.com/repos/Akashdeep-Patra/icm-agent-memory/releases?per_page=30', {
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'icm-e2e' },
+    headers,
   });
   if (!res.ok) throw new Error(`release lookup failed: HTTP ${res.status}`);
   const releases = await res.json();
