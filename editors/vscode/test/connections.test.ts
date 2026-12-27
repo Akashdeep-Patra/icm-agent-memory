@@ -13,7 +13,7 @@ import {
   parseMcpConfig,
   readMcpEntry,
 } from '../src/core/mcp';
-import { buildConnectPlan, filesToProtocol } from '../src/core/connectPlan';
+import { buildConnectPlan, filesToProtocol, planToProtocol } from '../src/core/connectPlan';
 import { computeConnectionStates, entrySignature, relativeTime } from '../src/core/connectionState';
 import { acquireFileLock, contentHash, withFileLock, writeFileChecked } from '../src/core/fileLock';
 import { readSharedRuleStatuses, ruleTemplate } from '../src/core/rules';
@@ -179,6 +179,19 @@ test('connection states separate Configured, Verified, Available, Needs attentio
     assert.equal(unpinned?.state, 'needs-attention');
     assert.match(unpinned?.issue ?? '', /not pinned/);
 
+    // A shell or unrelated executable in the config needs attention and is never tested.
+    write(root, '.cursor/mcp.json', JSON.stringify({ mcpServers: { icm: { command: process.execPath, args: ['mcp', '--root', root] } } }));
+    const nonIcm = computeConnectionStates(base).agents.find((a) => a.id === 'cursor');
+    assert.equal(nonIcm?.state, 'needs-attention');
+    assert.match(nonIcm?.issue ?? '', /non-ICM command/);
+    assert.match(nonIcm?.fix ?? '', /Repair/);
+
+    // Missing "mcp" args also needs attention.
+    write(root, '.cursor/mcp.json', JSON.stringify({ mcpServers: { icm: { command: 'icm', args: ['serve', '--root', root] } } }));
+    const badArgs = computeConnectionStates(base).agents.find((a) => a.id === 'cursor');
+    assert.equal(badArgs?.state, 'needs-attention');
+    assert.match(badArgs?.issue ?? '', /must start with "mcp"/);
+
     // Missing rule file needs attention.
     write(root, '.cursor/mcp.json', JSON.stringify({ mcpServers: { icm: entry } }));
     fs.rmSync(path.join(root, '.cursor/rules/icm-agent-memory.mdc'));
@@ -233,7 +246,7 @@ test('connection states separate Configured, Verified, Available, Needs attentio
     write(home, '.codex/config.toml', `[mcp_servers.icm]\ncommand = "icm"\nargs = ["mcp"]\n`);
     const codexStale = computeConnectionStates(base).agents.find((a) => a.id === 'codex');
     assert.equal(codexStale?.state, 'needs-attention');
-    assert.match(codexStale?.issue ?? '', /does not pin the workspace root/);
+    assert.match(codexStale?.issue ?? '', /not pinned with --root/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(home, { recursive: true, force: true });
@@ -360,6 +373,32 @@ test('connect plan lists files and diffs, keeps VS Code provider default, and op
     const paths2 = missingRules.files.map((f) => f.displayPath);
     assert.equal(paths2.includes('CLAUDE.md'), false);
     assert.equal(paths2.includes('.cursor/rules/icm-agent-memory.mdc'), true);
+
+    // Absolute commands (such as a managed or bundled CLI) warn in the plan preview.
+    const homeCommand = path.join(home, '.local', 'bin', 'icm');
+    const absolutePlan = buildConnectPlan({
+      root,
+      home,
+      env: {},
+      extensionIds: [],
+      command: homeCommand,
+      agentIds: ['claude'],
+      includeGlobal: false,
+    });
+    assert.equal(absolutePlan.warnings.length, 1);
+    assert.match(absolutePlan.warnings[0] ?? '', /absolute path/);
+    assert.ok(absolutePlan.warnings[0]?.includes(homeCommand));
+    assert.deepEqual(planToProtocol(absolutePlan).warnings, absolutePlan.warnings);
+    const portablePlan = buildConnectPlan({
+      root,
+      home,
+      env: {},
+      extensionIds: [],
+      command: 'icm',
+      agentIds: ['claude'],
+      includeGlobal: false,
+    });
+    assert.deepEqual(portablePlan.warnings, []);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(home, { recursive: true, force: true });

@@ -45,7 +45,7 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [Extension Changelog](../editors/vscode/CHANGELOG.md) | Extension releases and changes |
 | [Releasing: VS Code extension](../RELEASING.md#vs-code-extension-releases) | Versioning, tags, Marketplace and Open VSX publishing, and checklists |
 
-The extension and the CLI have separate versions and release tags. The extension is `0.6.0`, the CLI is `v1.6.0`, and MCP control needs CLI `v1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer.
+The extension and the CLI have separate versions and release tags. The extension is `0.7.0`, the CLI is `v1.7.0`, and MCP control needs CLI `v1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer.
 
 ## Reference
 
@@ -53,6 +53,8 @@ The extension and the CLI have separate versions and release tags. The extension
 |-------|----------------|
 | [Architecture](architecture.md) | Tech stack, components, data flow, extension points |
 | [Security and Privacy](security-privacy.md) | Local-only design, cleanup safety, sensitive lessons |
+| [Security Review Register](security-review.md) | Review findings, fixes, tests, and real-project validation status |
+| [Security Validation Plan](superpowers/plans/2026-12-27-security-and-real-project-validation.md) | Implementation plan and checklist for the security review fixes |
 | [Comparison](comparison.md) | How this project compares with other memory and graph tools |
 | [FAQ](faq.md) | Scope, data, agents, platforms, limits |
 | [Troubleshooting](troubleshooting.md) | Fix setup, PATH, detection, cleanup, and graph issues |

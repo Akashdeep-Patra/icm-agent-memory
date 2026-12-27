@@ -222,12 +222,32 @@ func TestCmdClean(t *testing.T) {
 		te.write("src/__pycache__/survive.pyc", "x")
 		te.write("src/survive.bak", "x")
 
-		require.Equal(t, 0, te.app.cmdClean(te.root))
+		require.Equal(t, 1, te.app.cmdClean(te.root))
+		assert.Contains(t, te.stderr.String(), "non-default patterns")
+		assert.Contains(t, te.stderr.String(), "icm clean --yes")
+		assert.True(t, te.exists("src/drop.keep"))
+
+		te.clearOutput()
+		require.Equal(t, 0, te.app.cmdClean(te.root, "--yes"))
 		assert.False(t, te.exists("src/drop.keep"))
 		assert.False(t, te.exists("mycache"))
 		assert.True(t, te.exists("src/survive.pyc"))
 		assert.True(t, te.exists("src/__pycache__/survive.pyc"))
 		assert.True(t, te.exists("src/survive.bak"))
+	})
+
+	t.Run("custom patterns including wildcard require --yes", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.write("icm/auto.json", `{"cleanup":{"patterns":["*"]}}`)
+		te.write("src/keep.go", "package src\n")
+		require.Equal(t, 1, te.app.cmdClean(te.root))
+		assert.Contains(t, te.stderr.String(), "non-default patterns")
+		assert.Contains(t, te.stderr.String(), "*")
+		assert.True(t, te.exists("src/keep.go"))
+
+		require.Equal(t, 0, te.app.cmdClean(te.root, "--yes"))
+		assert.False(t, te.exists("src/keep.go"))
+		assert.True(t, te.exists("icm/auto.json"))
 	})
 
 	t.Run("cleanup.enabled false keeps files and prints disabled", func(t *testing.T) {
@@ -303,7 +323,7 @@ func TestCleanupDirectoryPatternsRespectProtectedPaths(t *testing.T) {
 		te.write("graphify-out/auto.lock", "pid=1\n")
 		te.write("graphify-out/tmp.bak", "x")
 
-		require.Equal(t, 0, te.app.cmdClean(te.root))
+		require.Equal(t, 0, te.app.cmdClean(te.root, "--yes"))
 		assert.True(t, te.exists("graphify-out/memory/LESSONS.md"))
 		assert.True(t, te.exists("graphify-out/auto/audit.log"))
 		assert.True(t, te.exists("graphify-out/auto.lock"))
@@ -316,7 +336,7 @@ func TestCleanupDirectoryPatternsRespectProtectedPaths(t *testing.T) {
 		te.write("foo/keep/file.txt", "keep")
 		te.write("foo/other.txt", "x")
 
-		require.Equal(t, 0, te.app.cmdClean(te.root))
+		require.Equal(t, 0, te.app.cmdClean(te.root, "--yes"))
 		assert.True(t, te.exists("foo/keep/file.txt"))
 		assert.True(t, te.exists("foo/other.txt"))
 	})

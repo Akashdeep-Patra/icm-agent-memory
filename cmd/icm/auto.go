@@ -242,13 +242,14 @@ type autoSkipped struct {
 }
 
 type autoRunResult struct {
-	Trigger string        `json:"trigger"`
-	DryRun  bool          `json:"dry_run"`
-	Enabled bool          `json:"enabled"`
-	Saved   []string      `json:"saved"`
-	Skipped []autoSkipped `json:"skipped"`
-	Removed []string      `json:"removed"`
-	Errors  []string      `json:"errors,omitempty"`
+	Trigger  string        `json:"trigger"`
+	DryRun   bool          `json:"dry_run"`
+	Enabled  bool          `json:"enabled"`
+	Saved    []string      `json:"saved"`
+	Skipped  []autoSkipped `json:"skipped"`
+	Removed  []string      `json:"removed"`
+	Warnings []string      `json:"warnings,omitempty"`
+	Errors   []string      `json:"errors,omitempty"`
 }
 
 type autoAuditEntry struct {
@@ -257,6 +258,7 @@ type autoAuditEntry struct {
 	Saved     []string      `json:"saved"`
 	Removed   []string      `json:"removed"`
 	Skipped   []autoSkipped `json:"skipped,omitempty"`
+	Warnings  []string      `json:"warnings,omitempty"`
 	Errors    []string      `json:"errors,omitempty"`
 	Truncated bool          `json:"truncated,omitempty"`
 }
@@ -265,8 +267,9 @@ func autoUsage() string {
 	return `Usage: icm auto <command> [args]
 
 Commands:
-  run [--trigger manual|post-commit|post-merge|pre-push] [--dry-run] [--json]
+  run [--trigger manual|post-commit|post-merge|pre-push] [--dry-run] [--yes] [--json]
                         Extract lessons from the commit message and clean stale files
+                        Custom cleanup.patterns are skipped unless --yes is given
   status [--json]       Show automatic memory and cleanup state
   enable                Enable automatic memory and cleanup in icm/auto.json
   disable               Disable automatic memory and cleanup in icm/auto.json
@@ -314,6 +317,7 @@ func (a *app) cmdAutoRun(root string, args []string) int {
 	trigger := "manual"
 	dryRun := false
 	asJSON := false
+	yes := false
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
@@ -324,6 +328,8 @@ func (a *app) cmdAutoRun(root string, args []string) int {
 			trigger = strings.TrimPrefix(arg, "--trigger=")
 		case arg == "--dry-run":
 			dryRun = true
+		case arg == "--yes":
+			yes = true
 		case arg == "--json":
 			asJSON = true
 		default:
@@ -391,14 +397,19 @@ func (a *app) cmdAutoRun(root string, args []string) int {
 	}
 
 	if cfg.Cleanup.Enabled {
-		opts := a.cleanupOptionsFromConfig(root, cfg, dryRun)
-		removed, cleanupErrs, err := a.cleanRootWithOptions(root, opts)
-		if err != nil {
-			result.Errors = append(result.Errors, err.Error())
+		patterns := resolveCleanupPatterns(cfg.Cleanup.Patterns)
+		if custom := customCleanupPatterns(patterns); len(custom) > 0 && !yes {
+			result.Warnings = append(result.Warnings, cleanupReviewWarning(custom))
 		} else {
-			result.Removed = append(result.Removed, removed...)
+			opts := a.cleanupOptionsFromConfig(root, cfg, dryRun)
+			removed, cleanupErrs, err := a.cleanRootWithOptions(root, opts)
+			if err != nil {
+				result.Errors = append(result.Errors, err.Error())
+			} else {
+				result.Removed = append(result.Removed, removed...)
+			}
+			result.Errors = append(result.Errors, cleanupErrs...)
 		}
-		result.Errors = append(result.Errors, cleanupErrs...)
 	}
 
 	if !dryRun {
@@ -422,6 +433,9 @@ func (a *app) outputAutoRun(result autoRunResult, asJSON bool) int {
 			return 1
 		}
 		fmt.Fprintln(a.stdout, string(data))
+		for _, w := range result.Warnings {
+			fmt.Fprintln(a.stderr, "warning:", w)
+		}
 		for _, e := range result.Errors {
 			fmt.Fprintln(a.stderr, "error:", e)
 		}
@@ -457,6 +471,9 @@ func (a *app) outputAutoRun(result autoRunResult, asJSON bool) int {
 		for _, p := range result.Removed {
 			fmt.Fprintf(a.stdout, "  - %s\n", p)
 		}
+	}
+	for _, w := range result.Warnings {
+		fmt.Fprintln(a.stderr, "warning:", w)
 	}
 	for _, e := range result.Errors {
 		fmt.Fprintln(a.stderr, "error:", e)
@@ -824,7 +841,11 @@ func compactAuditLine(entry autoAuditEntry, maxBytes int) ([]byte, error) {
 	entry.Saved = append([]string(nil), entry.Saved...)
 	entry.Removed = append([]string(nil), entry.Removed...)
 	entry.Skipped = append([]autoSkipped(nil), entry.Skipped...)
+	entry.Warnings = append([]string(nil), entry.Warnings...)
 	entry.Errors = append([]string(nil), entry.Errors...)
+	for i := range entry.Warnings {
+		entry.Warnings[i] = truncateAuditString(entry.Warnings[i], autoAuditFieldMaxBytes)
+	}
 	for i := range entry.Saved {
 		entry.Saved[i] = truncateAuditString(entry.Saved[i], autoAuditFieldMaxBytes)
 	}
@@ -850,6 +871,8 @@ func compactAuditLine(entry autoAuditEntry, maxBytes int) ([]byte, error) {
 			entry.Removed = entry.Removed[:len(entry.Removed)-1]
 		case len(entry.Skipped) > 0:
 			entry.Skipped = entry.Skipped[:len(entry.Skipped)-1]
+		case len(entry.Warnings) > 0:
+			entry.Warnings = entry.Warnings[:len(entry.Warnings)-1]
 		case len(entry.Errors) > 0:
 			entry.Errors = entry.Errors[:len(entry.Errors)-1]
 		case len(entry.Saved) > 0:
@@ -863,12 +886,13 @@ func compactAuditLine(entry autoAuditEntry, maxBytes int) ([]byte, error) {
 func (a *app) appendAutoAudit(root string, cfg autoConfig, result autoRunResult) error {
 	p := filepath.Join(root, filepath.FromSlash(cfg.AuditLog))
 	entry := autoAuditEntry{
-		Time:    a.now().Format(time.RFC3339),
-		Trigger: result.Trigger,
-		Saved:   result.Saved,
-		Removed: result.Removed,
-		Skipped: result.Skipped,
-		Errors:  result.Errors,
+		Time:     a.now().Format(time.RFC3339),
+		Trigger:  result.Trigger,
+		Saved:    result.Saved,
+		Removed:  result.Removed,
+		Skipped:  result.Skipped,
+		Warnings: result.Warnings,
+		Errors:   result.Errors,
 	}
 	line, err := compactAuditLine(entry, autoAuditMaxBytes)
 	if err != nil {

@@ -53,7 +53,7 @@ Commands:
                               Save a lesson to graphify-out/memory/LESSONS.md
   recall                      Show saved lessons
   mcp                         Run an optional local MCP server on stdin/stdout (no network)
-  clean                       Remove artifacts selected by cleanup.patterns (defaults: %s; empty dirs); honors cleanup.enabled
+  clean [--yes]              Remove artifacts selected by cleanup.patterns (defaults: %s; empty dirs); custom patterns need --yes
   status                      Show project, harness, built-in graph, and lesson state
   doctor                      Check guardrails and prerequisites
   detect                      Print the detected agent harness (claude, cursor, codex, gemini, vscode, unknown)
@@ -112,7 +112,7 @@ func (a *app) run(args []string) int {
 	case "mcp":
 		return a.cmdMCP(root, rest)
 	case "clean":
-		return a.cmdClean(root)
+		return a.cmdClean(root, rest...)
 	case "status":
 		return a.cmdStatus(root)
 	case "doctor":

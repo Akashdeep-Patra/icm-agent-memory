@@ -448,13 +448,18 @@ func TestIntegrationAutoMemoryAndCleanup(t *testing.T) {
 		"PATH": filepath.Dir(gitPath) + string(os.PathListSeparator) + os.Getenv("PATH"),
 	}
 
-	// init creates the config and installs the managed post-commit hook.
+	// init creates the config but does not install hooks implicitly.
 	res := c.run(c.repo, nil, "init", "--harness", "agents")
 	require.Equal(t, 0, res.exitCode, res.stderr)
-	assert.Contains(t, res.stdout, "hook installed:")
+	assert.Contains(t, res.stdout, "hooks: not installed")
 	data, err := os.ReadFile(filepath.Join(c.repo, "icm", "auto.json"))
 	require.NoError(t, err)
 	assert.Contains(t, string(data), `"enabled": true`)
+	_, err = os.Stat(filepath.Join(c.repo, ".git", "hooks", "post-commit"))
+	assert.True(t, os.IsNotExist(err), "init must not install hooks")
+
+	res = c.run(c.repo, nil, "hook", "install")
+	require.Equal(t, 0, res.exitCode, res.stderr)
 	hookData, err := os.ReadFile(filepath.Join(c.repo, ".git", "hooks", "post-commit"))
 	require.NoError(t, err)
 	assert.Contains(t, string(hookData), "icm auto run --trigger post-commit")
@@ -572,6 +577,8 @@ func TestIntegrationAutoHookRunsAfterRealCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(wrapped, []byte("#!/bin/sh\nexec \""+testBinary+"\" \"$@\"\n"), 0o755))
 	c.write("hello.txt", "hello\n")
 	res := c.run(c.repo, nil, "init", "--harness", "agents")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	res = c.run(c.repo, nil, "hook", "install")
 	require.Equal(t, 0, res.exitCode, res.stderr)
 
 	c.write("src/a.bak", "x")

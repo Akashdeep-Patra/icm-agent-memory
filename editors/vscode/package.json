@@ -2,7 +2,10 @@
   "name": "icm-agent-memory",
   "displayName": "ICM Agent Memory",
   "description": "Repo-native memory and a local code graph for every coding agent. Human-side view for the icm CLI.",
-  "version": "0.6.0",
+  "version": "0.7.0",
+  "icm": {
+    "cliVersion": "1.7.0"
+  },
   "publisher": "AkashdeepPatra",
   "license": "MIT",
   "repository": {
@@ -89,7 +92,7 @@
       },
       {
         "command": "icm.updateCli",
-        "title": "Check for CLI Updates",
+        "title": "Check for Updates",
         "category": "ICM"
       },
       {
@@ -373,6 +376,22 @@
           "default": true,
           "scope": "window",
           "description": "Ask once per workspace to install the icm CLI and set up the repository when the CLI is missing."
+        },
+        "icm.updatePolicy": {
+          "type": "string",
+          "enum": [
+            "off",
+            "prompt",
+            "auto"
+          ],
+          "enumDescriptions": [
+            "Do not check for updates automatically. The Check for Updates command still works.",
+            "Check once per day on startup and ask before installing a CLI update.",
+            "Check once per day on startup. Install a managed CLI update without asking when possible; ask when the CLI is bundled or set with icm.path."
+          ],
+          "default": "prompt",
+          "scope": "application",
+          "markdownDescription": "Controls automatic update checks. The extension and CLI have separate versions, so the extension compares the selected CLI with the CLI release it expects (`icm.cliVersion`)."
         }
       }
     },

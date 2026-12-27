@@ -808,6 +808,7 @@ code {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: var(--space-2);
 }
 
@@ -826,6 +827,18 @@ code {
   font-size: var(--text-xs);
   color: var(--ink-3);
   white-space: nowrap;
+}
+
+/* Long meta text in a card head must wrap, not spill past the card edge. */
+.panel-head .meta {
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.mcp-summary-meta {
+  margin: 0;
 }
 
 /* ---------- Badges: small native-style labels ---------- */
@@ -1638,4 +1651,49 @@ code {
   .health-stat:nth-last-child(-n + 2) {
     border-bottom: 0;
   }
+}
+
+/* ---------- Version check ---------- */
+
+.version-card {
+  padding: 10px var(--space-4);
+  gap: 8px;
+}
+
+.version-card.version-warn {
+  border-color: var(--err-soft);
+  background: var(--err-soft);
+}
+
+.version-card.version-info {
+  border-color: var(--line-strong);
+  background: var(--surface);
+}
+
+.version-card .card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.version-card .card-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.version-messages {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.version-messages li + li {
+  margin-top: 3px;
+}
+
+.version-card .actions {
+  margin-top: 0;
 }

@@ -19,6 +19,23 @@ export interface LocatedCli {
   source?: CliSource;
 }
 
+export interface CliPathConfigInspection {
+  globalValue?: unknown;
+  workspaceValue?: unknown;
+  workspaceFolderValue?: unknown;
+}
+
+/**
+ * icm.path is a machine-overridable setting. Workspace and folder values are
+ * ignored so a repository config cannot choose an executable to run in the
+ * editor. Only the user/machine value is used, and only in a trusted workspace.
+ */
+export function configuredCliPath(inspect: CliPathConfigInspection | undefined, trusted: boolean): string {
+  if (!trusted) return '';
+  const value = inspect?.globalValue;
+  return typeof value === 'string' ? value.trim() : '';
+}
+
 /** Split a PATH-like string using the separator for the given platform. */
 export function splitSearchPath(value: string | undefined, platform: string): string[] {
   if (!value) return [];

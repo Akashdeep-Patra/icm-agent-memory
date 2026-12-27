@@ -10,11 +10,13 @@ import {
   binaryFileName,
   checkCliUpdate,
   compareCliVersions,
+  extensionVersionFromTag,
   downloadReleaseBinary,
   goArch,
   goOs,
   parseChecksums,
   pickLatestCliTag,
+  pickLatestExtensionTag,
   releaseDownloadUrl,
   sha256Hex,
   targetFor,
@@ -22,8 +24,10 @@ import {
 import {
   MAX_DOWNLOAD_BYTES,
   checkForCliUpdate,
+  isApprovedDownloadUrl,
   installCliBinary,
   latestCliTag,
+  latestReleaseTags,
   resolveCliVersion,
 } from '../src/core/install';
 
@@ -421,4 +425,135 @@ test('installCliBinary installs atomically through a temp file and rename', asyn
   } finally {
     fs.rmSync(destDir, { recursive: true, force: true });
   }
+});
+
+test('approved download hosts only accept HTTPS GitHub release endpoints', () => {
+  assert.equal(isApprovedDownloadUrl('https://github.com/Akashdeep-Patra/icm-agent-memory/releases/download/v1.5.0/SHA256SUMS'), true);
+  assert.equal(isApprovedDownloadUrl('https://api.github.com/repos/Akashdeep-Patra/icm-agent-memory/releases'), true);
+  assert.equal(isApprovedDownloadUrl('https://objects.githubusercontent.com/fake'), true);
+  assert.equal(isApprovedDownloadUrl('https://release-assets.githubusercontent.com/fake'), true);
+  assert.equal(isApprovedDownloadUrl('http://github.com/file'), false);
+  assert.equal(isApprovedDownloadUrl('https://evil.example/file'), false);
+  assert.equal(isApprovedDownloadUrl('not a url'), false);
+});
+
+function streamResponse(chunkSize: number, chunks: number): Response {
+  let sent = 0;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent >= chunks) {
+        controller.close();
+        return;
+      }
+      sent++;
+      controller.enqueue(new Uint8Array(chunkSize));
+    },
+  });
+  return { ok: true, status: 200, headers: new Headers(), body } as unknown as Response;
+}
+
+test('installCliBinary stops a streamed download at the byte cap without Content-Length', async () => {
+  const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'icm-install-stream-'));
+  try {
+    const payload = new TextEncoder().encode('binary');
+    const sums = `${sha256Hex(payload)}  icm-darwin-arm64\n`;
+    const fetchImpl = (async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u === RELEASES_API_URL) return fakeResponse({ json: [{ tag_name: 'v1.5.0' }] });
+      if (u.endsWith('/SHA256SUMS')) return fakeResponse({ body: new TextEncoder().encode(sums) });
+      return streamResponse(4 * 1024 * 1024, 17); // 68 MiB, no content-length header
+    }) as unknown as typeof fetch;
+    await assert.rejects(
+      () => installCliBinary({ version: 'latest', destDir, platform: 'darwin', arch: 'arm64', fetchImpl }),
+      /too large/,
+    );
+    assert.deepEqual(fs.readdirSync(destDir), []);
+  } finally {
+    fs.rmSync(destDir, { recursive: true, force: true });
+  }
+});
+
+test('installCliBinary follows approved GitHub asset redirects and rejects others', async () => {
+  const payload = new TextEncoder().encode('redirected-binary');
+  const sums = `${sha256Hex(payload)}  icm-darwin-arm64\n`;
+  const destDir = fs.mkdtempSync(path.join(os.tmpdir(), 'icm-install-redirect-'));
+  try {
+    const assetUrl = releaseDownloadUrl('v1.5.0', 'icm-darwin-arm64');
+    const goodFetch = (async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u === RELEASES_API_URL) return fakeResponse({ json: [{ tag_name: 'v1.5.0' }] });
+      if (u.endsWith('/SHA256SUMS')) return fakeResponse({ body: new TextEncoder().encode(sums) });
+      if (u === assetUrl) {
+        return {
+          ok: false,
+          status: 302,
+          headers: new Headers({ location: 'https://objects.githubusercontent.com/asset-1' }),
+        } as unknown as Response;
+      }
+      if (u === 'https://objects.githubusercontent.com/asset-1') return fakeResponse({ body: payload });
+      throw new Error(`unexpected URL ${u}`);
+    }) as unknown as typeof fetch;
+    const res = await installCliBinary({ version: 'v1.5.0', destDir, platform: 'darwin', arch: 'arm64', fetchImpl: goodFetch });
+    assert.equal(res.version, 'v1.5.0');
+    assert.deepEqual([...fs.readFileSync(res.path)], [...payload]);
+
+    const badFetch = (async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u === RELEASES_API_URL) return fakeResponse({ json: [{ tag_name: 'v1.5.0' }] });
+      if (u.endsWith('/SHA256SUMS')) return fakeResponse({ body: new TextEncoder().encode(sums) });
+      if (u === assetUrl) {
+        return {
+          ok: false,
+          status: 302,
+          headers: new Headers({ location: 'https://evil.example/icm-darwin-arm64' }),
+        } as unknown as Response;
+      }
+      throw new Error(`unexpected URL ${u}`);
+    }) as unknown as typeof fetch;
+    await assert.rejects(
+      () => installCliBinary({ version: 'v1.5.0', destDir: path.join(destDir, 'bad'), platform: 'darwin', arch: 'arm64', fetchImpl: badFetch }),
+      /Refusing redirect to unapproved host/,
+    );
+  } finally {
+    fs.rmSync(destDir, { recursive: true, force: true });
+  }
+});
+
+
+test('pickLatestExtensionTag skips CLI releases, drafts, and prereleases', () => {
+  const releases = [
+    { tag_name: 'v1.6.0' },
+    { tag_name: 'extension-v0.5.0' },
+    { tag_name: 'extension-v0.7.0', draft: true },
+    { tag_name: 'extension-v0.8.0-rc.1', prerelease: true },
+    { tag_name: 'extension-v0.6.0' },
+    { tag_name: 'extension-v0.4.0' },
+  ];
+  assert.equal(pickLatestExtensionTag(releases), 'extension-v0.6.0');
+  assert.equal(pickLatestExtensionTag([{ tag_name: 'v1.6.0' }]), null);
+  assert.equal(pickLatestExtensionTag([]), null);
+  assert.equal(extensionVersionFromTag('extension-v0.6.0'), '0.6.0');
+  assert.equal(extensionVersionFromTag('v1.6.0'), '1.6.0');
+});
+
+test('latestReleaseTags fetches CLI and extension tags in one request', async () => {
+  let calls = 0;
+  const fakeFetch = (async () => {
+    calls++;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => [
+        { tag_name: 'extension-v0.7.0' },
+        { tag_name: 'v1.7.0' },
+        { tag_name: 'v1.6.0' },
+        { tag_name: 'extension-v0.6.0' },
+      ],
+    } as Response;
+  }) as typeof fetch;
+  assert.deepEqual(await latestReleaseTags(fakeFetch), {
+    cliTag: 'v1.7.0',
+    extensionTag: 'extension-v0.7.0',
+  });
+  assert.equal(calls, 1);
 });

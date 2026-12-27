@@ -1,12 +1,11 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { parseDashboardUrl } from '../core/parsers';
 import { GRAPH_HTML_REL, isFile } from '../core/workspace';
-import { buildLiveServeArgs, isLoopbackHost } from '../shared/dashboard';
+import { buildLiveServeArgs, buildSnapshotPageHtml, isLoopbackHost } from '../shared/dashboard';
 import type { IcmController } from './controller';
 
 /** Ask the OS for a free loopback port, then release it for `icm graph serve`. */
@@ -142,6 +141,7 @@ export class GraphPanel implements vscode.Disposable {
   private liveChild: ChildProcess | undefined;
   private liveUrl: string | undefined;
   private root: string | undefined;
+  private resourceRoot: string | undefined;
   private readonly disposables: vscode.Disposable[] = [];
 
   constructor(
@@ -151,10 +151,24 @@ export class GraphPanel implements vscode.Disposable {
     this.disposables.push(vscode.window.onDidChangeActiveColorTheme(() => this.syncLiveTheme()));
   }
 
-  /** Send the current editor theme to the live dashboard when it changes. */
+  /** Keep the open dashboard in sync when the editor theme changes. */
   private syncLiveTheme(): void {
-    if (!this.panel || !this.liveChild) return;
+    if (!this.panel) return;
+    if (!this.liveChild) {
+      if (this.root) void this.showSnapshot();
+      return;
+    }
     void this.panel.webview.postMessage({ type: 'theme', theme: currentTheme() });
+  }
+
+  private applyResourceRoots(panel: vscode.WebviewPanel, root: string): void {
+    const graphDir = path.join(root, 'graphify-out');
+    if (this.resourceRoot === graphDir) return;
+    this.resourceRoot = graphDir;
+    panel.webview.options = {
+      enableScripts: true,
+      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media'), vscode.Uri.file(graphDir)],
+    };
   }
 
   dispose(): void {
@@ -167,14 +181,21 @@ export class GraphPanel implements vscode.Disposable {
 
   private ensurePanel(): vscode.WebviewPanel {
     if (this.panel) return this.panel;
+    const roots = [vscode.Uri.joinPath(this.extensionUri, 'media')];
+    if (this.root) {
+      const graphDir = path.join(this.root, 'graphify-out');
+      this.resourceRoot = graphDir;
+      roots.push(vscode.Uri.file(graphDir));
+    }
     const panel = vscode.window.createWebviewPanel('icm.graph', 'ICM Graph', vscode.ViewColumn.Active, {
       enableScripts: true,
       retainContextWhenHidden: true,
-      localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media')],
+      localResourceRoots: roots,
     });
     panel.onDidDispose(() => {
       this.stopLive();
       this.panel = undefined;
+      this.resourceRoot = undefined;
     });
     panel.webview.onDidReceiveMessage((msg: { type?: string }) => {
       void this.onMessage(msg?.type ?? '');
@@ -213,6 +234,7 @@ export class GraphPanel implements vscode.Disposable {
   async open(root: string, mode: 'snapshot' | 'live'): Promise<void> {
     this.root = root;
     const panel = this.ensurePanel();
+    this.applyResourceRoots(panel, root);
     panel.reveal(panel.viewColumn, true);
     if (mode === 'live') await this.startLive();
     else await this.showSnapshot();
@@ -271,13 +293,9 @@ export class GraphPanel implements vscode.Disposable {
       return;
     }
     try {
-      let html = await readFile(file, 'utf8');
-      const csp =
-        `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; ` +
-        `script-src 'unsafe-inline'; img-src data:; font-src data:; connect-src http://127.0.0.1:* http://localhost:*;">`;
-      if (/<head>/i.test(html)) html = html.replace(/<head>/i, `<head>${csp}`);
-      else html = `${csp}${html}`;
-      panel.webview.html = html;
+      const theme = currentTheme();
+      const html = Buffer.from(await vscode.workspace.fs.readFile(vscode.Uri.file(file))).toString('utf8');
+      panel.webview.html = buildSnapshotPageHtml({ html, theme });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       panel.webview.html = this.placeholderHtml('Cannot read graph.html', message, true);

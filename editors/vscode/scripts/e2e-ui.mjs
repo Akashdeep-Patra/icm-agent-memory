@@ -229,6 +229,7 @@ async function captureDocs({ executablePath, env, tmp, workspace, icmBin, theme 
       'workbench.colorTheme': theme,
       'workbench.startupEditor': 'none',
       'security.workspace.trust.enabled': false,
+      'icm.updatePolicy': 'off',
     },
   });
   try {
@@ -346,6 +347,7 @@ async function main() {
         'workbench.colorTheme': 'Default Dark Modern',
         'workbench.startupEditor': 'none',
         'security.workspace.trust.enabled': false,
+      'icm.updatePolicy': 'off',
       },
     }));
     await dismissToasts(win);

@@ -390,6 +390,7 @@ async function mainControls({ executablePath, tmp, env, theme = 'Default Dark Mo
       'workbench.colorTheme': theme,
       'workbench.startupEditor': 'none',
       'security.workspace.trust.enabled': false,
+      'icm.updatePolicy': 'off',
     },
   });
   activeWin = win;
@@ -1068,10 +1069,131 @@ async function mcpAndGraphControls({ sidebar, win, workspace }) {
   await dismissToasts(win);
 }
 
+function writeVersionWrapper(dir, version) {
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'icm');
+  const quoted = `'${icmBin.replace(/'/g, `'\\''`)}'`;
+  fs.writeFileSync(
+    file,
+    `#!/bin/sh\nif [ "$1" = "version" ] || [ "$1" = "--version" ]; then\n  echo "icm ${version}"\n  exit 0\nfi\nexec ${quoted} "$@"\n`,
+    { mode: 0o755 },
+  );
+  return file;
+}
+
+async function versionCheckFlow({ executablePath, tmp, env }) {
+  const workspace = path.join(tmp, 'version-workspace');
+  fs.mkdirSync(workspace);
+  fs.writeFileSync(path.join(workspace, 'main.go'), 'package main\n\nfunc main() {}\n');
+  execFileSync(icmBin, ['init', '--harness', 'auto'], { cwd: workspace, env, encoding: 'utf8' });
+
+  // Older CLI: the card points to a CLI update and shows both CLI update buttons.
+  {
+    const wrapper = writeVersionWrapper(path.join(tmp, 'version-older'), '1.5.2');
+    const { app, win } = await launchVSCode({
+      executablePath,
+      env,
+      userDataDir: path.join(tmp, 'ud-version-older'),
+      extensionsDir: path.join(tmp, 'ext-version-older'),
+      workspace,
+      settings: {
+        'icm.path': wrapper,
+        'icm.autoRefresh': false,
+        'window.dialogStyle': 'custom',
+        'workbench.colorTheme': 'Default Dark Modern',
+        'workbench.startupEditor': 'none',
+        'security.workspace.trust.enabled': false,
+        'icm.updatePolicy': 'off',
+      },
+    });
+    activeWin = win;
+    try {
+      await resizeWindow(app, 1440, 1060);
+      const sidebar = await openSidebar(win);
+      await dismissToasts(win);
+      const card = sidebar.locator('.version-card');
+      await card.waitFor({ state: 'visible', timeout: 15000 });
+      const cardText = (await card.innerText()).replace(/\s+/g, ' ').trim();
+      check('older CLI shows a Version check card with both versions', cardText.includes('Extension v0.7.0 expects CLI v1.7.0') && cardText.includes('Selected CLI: v1.5.2'), cardText);
+      check('older CLI card labels the CLI update', (await card.locator('.pill').innerText()).includes('Update available'));
+      check('older CLI card shows Update CLI and Check updates, not Show Extension', (await card.getByRole('button', { name: 'Update CLI' }).count()) === 1 && (await card.getByRole('button', { name: 'Check updates' }).count()) === 1 && (await card.getByRole('button', { name: 'Show Extension' }).count()) === 0);
+      const stats = (await sidebar.locator('.health-grid').innerText()).replace(/\s+/g, ' ');
+      check('health strip shows CLI and extension versions together', stats.includes('1.5.2 / 0.7.0'), stats);
+      const footer = (await sidebar.locator('.footer').innerText()).replace(/\s+/g, ' ');
+      check('footer flags the older CLI', footer.includes('CLI update needed'), footer);
+
+      let previous = await resultText(sidebar);
+      await card.getByRole('button', { name: 'Update CLI', exact: true }).click();
+      const updateToast = win.locator('.notifications-toasts .notification-list-item').filter({ hasText: 'CLI v1.5.2 is at' }).first();
+      await updateToast.waitFor({ state: 'visible', timeout: 20000 });
+      check('Update CLI checks releases and explains the icm.path copy', (await updateToast.innerText()).includes('Open Install Docs'));
+      await dismissToasts(win);
+      await waitForResult(sidebar, { label: 'Update check', kind: 'info', contains: 'CLI v1.5.2 -> v1.7.0', previous });
+
+      await card.getByRole('button', { name: 'Check updates', exact: true }).click();
+      const checkToast = win.locator('.notifications-toasts .notification-list-item').filter({ hasText: 'CLI v1.5.2 is at' }).first();
+      await checkToast.waitFor({ state: 'visible', timeout: 20000 });
+      check('Check updates runs a manual update check', true);
+      await dismissToasts(win);
+    } finally {
+      await app.close().catch(() => {});
+    }
+  }
+
+  // Newer CLI: the card points to an extension update and the status bar warns.
+  {
+    const wrapper = writeVersionWrapper(path.join(tmp, 'version-newer'), '1.9.0');
+    const { app, win } = await launchVSCode({
+      executablePath,
+      env,
+      userDataDir: path.join(tmp, 'ud-version-newer'),
+      extensionsDir: path.join(tmp, 'ext-version-newer'),
+      workspace,
+      settings: {
+        'icm.path': wrapper,
+        'icm.autoRefresh': false,
+        'window.dialogStyle': 'custom',
+        'workbench.colorTheme': 'Default Dark Modern',
+        'workbench.startupEditor': 'none',
+        'security.workspace.trust.enabled': false,
+        'icm.updatePolicy': 'off',
+      },
+    });
+    activeWin = win;
+    try {
+      await resizeWindow(app, 1440, 1060);
+      const sidebar = await openSidebar(win);
+      await dismissToasts(win);
+      const card = sidebar.locator('.version-card');
+      await card.waitFor({ state: 'visible', timeout: 15000 });
+      const cardText = (await card.innerText()).replace(/\s+/g, ' ').trim();
+      check('newer CLI card says to update the extension', cardText.includes('Selected CLI: v1.9.0') && cardText.includes('Update the extension.'), cardText);
+      check('newer CLI card labels the extension update', (await card.locator('.pill').innerText()).includes('Update extension'));
+      check('newer CLI card shows Show Extension, not Update CLI', (await card.getByRole('button', { name: 'Show Extension' }).count()) === 1 && (await card.getByRole('button', { name: 'Update CLI' }).count()) === 0);
+      const statusItem = win.locator('.statusbar-item').filter({ hasText: 'ICM: update extension' }).first();
+      await statusItem.waitFor({ state: 'visible', timeout: 10000 });
+      check('status bar warns when the CLI is newer than expected', true);
+      const footer = (await sidebar.locator('.footer').innerText()).replace(/\s+/g, ' ');
+      check('footer flags the newer CLI', footer.includes('update extension'), footer);
+
+      await card.getByRole('button', { name: 'Show Extension', exact: true }).click();
+      const tab = await waitFor(async () => {
+        const label = await activeTabLabel(win);
+        return label.includes('ICM Agent Memory') || label.toLowerCase().includes('extension') ? label : null;
+      }, 10000, 150);
+      check('Show Extension opens the extension page', Boolean(tab), String(tab));
+      await closeActiveEditor(win);
+    } finally {
+      await app.close().catch(() => {});
+    }
+  }
+}
+
 async function setupFlow({ executablePath, tmp, env }) {
   const workspace = path.join(tmp, 'setup-workspace');
   fs.mkdirSync(workspace);
   fs.writeFileSync(path.join(workspace, 'main.go'), 'package main\n\nfunc main() {}\n');
+  execFileSync('git', ['init', '-q'], { cwd: workspace });
   const { app, win } = await launchVSCode({
     executablePath,
     env,
@@ -1084,6 +1206,7 @@ async function setupFlow({ executablePath, tmp, env }) {
       'workbench.colorTheme': 'Default Dark Modern',
       'workbench.startupEditor': 'none',
       'security.workspace.trust.enabled': false,
+      'icm.updatePolicy': 'off',
     },
   });
   activeWin = win;
@@ -1104,6 +1227,7 @@ async function setupFlow({ executablePath, tmp, env }) {
     await sidebar.locator('.tabs').waitFor({ timeout: 20000 });
     const setupResult = await waitForResult(sidebar, { label: 'Setup check', kind: 'success' });
     check('Set Up Repository initializes, connects, and runs doctor', setupResult.text.includes('Setup check') && fs.existsSync(path.join(workspace, 'AGENTS.md')));
+    check('Set Up Repository does not install git hooks automatically', !fs.existsSync(path.join(workspace, '.git', 'hooks', 'post-commit')));
     await dismissToasts(win);
   } finally {
     await app.close().catch(() => {});
@@ -1125,6 +1249,7 @@ async function invalidCliFlow({ executablePath, tmp, env }) {
       'workbench.colorTheme': 'Default Dark Modern',
       'workbench.startupEditor': 'none',
       'security.workspace.trust.enabled': false,
+      'icm.updatePolicy': 'off',
     },
   });
   activeWin = win;
@@ -1158,6 +1283,7 @@ async function main() {
   try {
     await setupFlow({ executablePath, tmp, env });
     await invalidCliFlow({ executablePath, tmp, env });
+    await versionCheckFlow({ executablePath, tmp, env });
     await mainControls({ executablePath, tmp, env });
   } finally {
     await activeApp?.close().catch(() => {});

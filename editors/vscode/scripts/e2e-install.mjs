@@ -350,6 +350,7 @@ function baseSettings(extra = {}) {
     'workbench.colorTheme': 'Default Dark Modern',
     'workbench.startupEditor': 'none',
     'security.workspace.trust.enabled': false,
+    'icm.updatePolicy': 'off',
     ...extra,
   };
 }
@@ -481,7 +482,17 @@ async function fullSetupFlow({ executablePath, tmp, env }) {
     const doctor = spawnSync(bin, ['doctor'], { cwd: workspace, env, encoding: 'utf8' });
     check('downloaded CLI passes icm doctor', doctor.status === 0, `${doctor.stdout}\n${doctor.stderr}`);
     check('existing SKILL.md is preserved', fs.readFileSync(path.join(workspace, 'SKILL.md'), 'utf8') === customSkill);
-    check('git post-commit hook is installed', fs.existsSync(path.join(workspace, '.git', 'hooks', 'post-commit')));
+    const hookFile = path.join(workspace, '.git', 'hooks', 'post-commit');
+    const hookInstalled = fs.existsSync(hookFile);
+    const versionMatch = /^v?(\d+)\.(\d+)\.(\d+)/.exec(releaseTag);
+    const removesAutoHooks = versionMatch
+      ? Number(versionMatch[1]) > 1 || (Number(versionMatch[1]) === 1 && Number(versionMatch[2]) >= 7)
+      : true;
+    check(
+      'full setup hook behavior matches the pinned CLI release',
+      removesAutoHooks ? !hookInstalled : hookInstalled,
+      `release ${releaseTag}, hook installed ${hookInstalled}`,
+    );
 
     const sidebar = await openSidebar(win);
     await dismissToasts(win);

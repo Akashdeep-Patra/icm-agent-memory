@@ -4,6 +4,7 @@ export const RELEASE_BASE = 'https://github.com/Akashdeep-Patra/icm-agent-memory
 export const RELEASES_API_URL = 'https://api.github.com/repos/Akashdeep-Patra/icm-agent-memory/releases?per_page=50';
 /** CLI release tags are vX.Y.Z. Extension tags start with extension-v. */
 export const CLI_TAG_PATTERN = /^v\d+\.\d+\.\d+$/;
+export const EXTENSION_TAG_PATTERN = /^extension-v(\d+\.\d+\.\d+)$/;
 export const SUPPORTED_TARGETS = [
   'darwin-amd64',
   'darwin-arm64',
@@ -72,6 +73,24 @@ export function pickLatestCliTag(releases: GitHubReleaseLike[]): string | null {
     if (CLI_TAG_PATTERN.test(tag)) return tag;
   }
   return null;
+}
+
+/** Pick the newest stable extension release tag from a GitHub releases list. */
+export function pickLatestExtensionTag(releases: GitHubReleaseLike[]): string | null {
+  let best: string | null = null;
+  for (const release of releases) {
+    const tag = release.tag_name ?? '';
+    if (release.draft || release.prerelease) continue;
+    const match = EXTENSION_TAG_PATTERN.exec(tag);
+    if (!match) continue;
+    if (!best || compareCliVersions(match[1] ?? '0.0.0', best.replace(/^extension-v/, '')) > 0) best = tag;
+  }
+  return best;
+}
+
+/** Convert an extension release tag to its version. */
+export function extensionVersionFromTag(tag: string): string {
+  return tag.replace(/^extension-v/i, '').replace(/^[vV]/, '');
 }
 
 /**
