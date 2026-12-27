@@ -582,7 +582,7 @@ func (a *app) cmdDoctor(root string, args ...string) int {
 		return 1
 	}
 	if report.Warnings > 0 {
-		fmt.Fprintln(a.stdout, "doctor: core checks passed")
+		fmt.Fprintf(a.stdout, "doctor: all checks passed (%d health warning(s))\n", report.Warnings)
 		return 0
 	}
 	fmt.Fprintln(a.stdout, "doctor: all checks passed")
