@@ -47,8 +47,12 @@ export function activate(context: vscode.ExtensionContext): void {
   if (terminalWatcher) context.subscriptions.push(terminalWatcher);
 
   context.subscriptions.push(
-    vscode.workspace.onDidChangeWorkspaceFolders(() => void controller.refresh()),
-    vscode.workspace.onDidGrantWorkspaceTrust(() => void controller.refresh()),
+    vscode.workspace.onDidChangeWorkspaceFolders(() => {
+      void controller.refresh().then(() => controller.maybePromptFullSetup());
+    }),
+    vscode.workspace.onDidGrantWorkspaceTrust(() => {
+      void controller.refresh().then(() => controller.maybePromptFullSetup());
+    }),
     vscode.window.onDidChangeActiveTextEditor(() => {
       if (vscode.workspace.getConfiguration('icm').get<boolean>('autoRefresh', true)) {
         controller.refreshIfRootChanged();
@@ -62,7 +66,7 @@ export function activate(context: vscode.ExtensionContext): void {
     }),
   );
 
-  void controller.refresh();
+  void controller.refresh().then(() => controller.maybePromptFullSetup());
 }
 
 export function deactivate(): void {

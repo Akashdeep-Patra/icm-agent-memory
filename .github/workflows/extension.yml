@@ -54,9 +54,9 @@ jobs:
         run: |
           mkdir -p bin
           if [ "$RUNNER_OS" = "Windows" ]; then
-            go build -trimpath -o bin/icm.exe ./cmd/icm
+            go build -trimpath -ldflags "-s -w -X main.version=0.0.0-dev-ci" -o bin/icm.exe ./cmd/icm
           else
-            go build -trimpath -o bin/icm ./cmd/icm
+            go build -trimpath -ldflags "-s -w -X main.version=0.0.0-dev-ci" -o bin/icm ./cmd/icm
           fi
       - name: Install extension dependencies
         working-directory: editors/vscode
@@ -113,7 +113,7 @@ jobs:
       - name: Build icm binary
         run: |
           mkdir -p bin
-          go build -trimpath -o bin/icm ./cmd/icm
+          go build -trimpath -ldflags "-s -w -X main.version=0.0.0-dev-ci" -o bin/icm ./cmd/icm
       - name: Install VS Code runtime libraries
         run: |
           sudo apt-get update
@@ -128,6 +128,9 @@ jobs:
       - name: Run full UI controls E2E test
         working-directory: editors/vscode
         run: xvfb-run -a npm run test:e2e:controls
+      - name: Run fresh-install E2E test
+        working-directory: editors/vscode
+        run: xvfb-run -a npm run test:e2e:install
       - name: Upload UI E2E artifacts
         if: always()
         uses: actions/upload-artifact@v7
@@ -153,7 +156,7 @@ jobs:
       - name: Build icm binary
         run: |
           mkdir -p bin
-          go build -trimpath -o bin/icm ./cmd/icm
+          go build -trimpath -ldflags "-s -w -X main.version=0.0.0-dev-ci" -o bin/icm ./cmd/icm
       - name: Install extension dependencies
         working-directory: editors/vscode
         run: npm ci
@@ -197,7 +200,7 @@ jobs:
             goarch="${target##*-}"
             file="icm-${target}"
             if [ "$goos" = "windows" ]; then file="${file}.exe"; fi
-            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "-s -w" -o "../../dist/${file}" ../../cmd/icm
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "-s -w -X main.version=0.0.0-dev-ci" -o "../../dist/${file}" ../../cmd/icm
             node scripts/stage-binary.mjs "../../dist/${file}" "$target"
             npx vsce package --no-dependencies --target "$vsce_target" --out "../../dist-vsix/icm-agent-memory-${vsce_target}.vsix"
           done

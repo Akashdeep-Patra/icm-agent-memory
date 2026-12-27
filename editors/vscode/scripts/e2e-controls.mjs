@@ -751,7 +751,7 @@ async function mainControls({ executablePath, tmp, env, theme = 'Default Dark Mo
 async function mcpAndGraphControls({ sidebar, win, workspace }) {
   // MCP help button (in MCP tab).
   await sidebar.locator('#tab-mcp').click();
-  previous = await resultText(sidebar);
+  let previous = await resultText(sidebar);
   await sidebar.getByRole('button', { name: 'CLI help' }).click();
   await waitForResult(sidebar, { label: 'MCP server info', kind: 'success', previous });
   check('MCP CLI help button shows the MCP usage', true);
@@ -761,26 +761,107 @@ async function mcpAndGraphControls({ sidebar, win, workspace }) {
   const refreshed = await waitForResult(sidebar, { label: 'MCP connection refreshed:', kind: 'success', previous });
   check('MCP Refresh connection shows a confirmation', refreshed.text.includes('server ready') && refreshed.text.includes('editor provider registered'), refreshed.text);
 
-  const vscodeRow = sidebar.locator('.mcp-target[data-mcp-target="vscode"]');
+  const summary = await sidebar.locator('.mcp-summary').innerText();
+  check('MCP summary uses configured/verified/needs attention, not a single connected count', /configured, .*verified, .*needs attention/.test(summary.replace(/\s+/g, ' ')), summary);
+  const agentsCreated = await sidebar.locator('.mcp-rules-section .mcp-rule[data-rule="AGENTS.md"]').innerText();
+  check('Shared rule files show Created by ICM only for template matches', agentsCreated.includes('Created by ICM'), agentsCreated);
+
+  const vscodeRow = sidebar.locator('.mcp-agent[data-mcp-agent="vscode"]');
+  await vscodeRow.locator('.mcp-test').click();
+  await waitForResult(sidebar, { label: 'VS Code / Copilot: MCP server verified', kind: 'success' });
+  await sidebar.locator('.mcp-agent[data-mcp-agent="vscode"].mcp-state-verified').waitFor({ timeout: 15000 });
+  check('MCP per-agent Test verifies the VS Code provider and marks it Verified', true);
+
+  // Shared project config is an explicit opt-in, never the provider default.
+  await sidebar.getByRole('button', { name: 'Write .vscode/mcp.json (shared)' }).click();
+  await sidebar.locator('.mcp-plan').waitFor({ timeout: 10000 });
+  const planText = await sidebar.locator('.mcp-plan').innerText();
+  check('MCP plan preview lists files and diff before writing', planText.includes('.vscode/mcp.json') && planText.includes('--root'), planText.slice(0, 240));
   previous = await resultText(sidebar);
-  await vscodeRow.locator('.mcp-connect').click();
-  await vscodeRow.locator('.mcp-disconnect').waitFor({ timeout: 10000 });
-  const connected = await waitForResult(sidebar, { label: 'Connected', kind: 'success', previous });
-  check('MCP Connect shows a success result', connected.text.includes('.vscode/mcp.json'), connected.text);
+  await sidebar.locator('.mcp-apply-plan').click();
+  const connected = await waitForResult(sidebar, { label: 'Connected vscode', kind: 'success', previous });
+  check('MCP Apply plan reports a success result', connected.text.includes('written'), connected.text);
+  const mcpConfigPath = path.join(workspace, '.vscode', 'mcp.json');
+  const mcpConfig = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+  check(
+    'MCP apply writes .vscode/mcp.json with pinned workspace root',
+    Boolean(mcpConfig.servers?.icm) &&
+      mcpConfig.servers.icm.type === 'stdio' &&
+      mcpConfig.servers.icm.args?.[0] === 'mcp' &&
+      mcpConfig.servers.icm.args?.includes('--root') &&
+      mcpConfig.servers.icm.args?.includes(workspace),
+    JSON.stringify(mcpConfig.servers?.icm),
+  );
+  await sidebar.locator('.mcp-agent[data-mcp-agent="vscode"].mcp-state-needs-attention').waitFor({ timeout: 15000 });
+  const duplicateIssue = await vscodeRow.locator('.mcp-issue').innerText();
+  check('MCP duplicate provider + project config needs attention', duplicateIssue.includes('registered twice'), duplicateIssue);
   await vscodeRow.locator('.mcp-open').click();
   await win.locator('.tabs-container .tab.active .label-name').filter({ hasText: 'mcp.json' }).waitFor({ timeout: 8000 });
   check('MCP Open file opens the project config', (await activeTabLabel(win)).includes('mcp.json'));
   await closeActiveEditor(win);
+
   previous = await resultText(sidebar);
   await vscodeRow.locator('.mcp-disconnect').click();
-  await vscodeRow.locator('.mcp-connect').waitFor({ timeout: 10000 });
-  await waitForResult(sidebar, { label: 'Removed ICM from', kind: 'success', previous });
-  check('MCP Remove shows a success result', true);
+  await waitForResult(sidebar, { label: 'Removed ICM from VS Code / Copilot', kind: 'success', previous });
+  const afterRemove = await waitFor(async () => {
+    const data = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+    return data.servers?.icm ? null : data;
+  }, 5000);
+  check('MCP Remove deletes only the icm entry', Boolean(afterRemove) && !afterRemove.servers?.icm, JSON.stringify(afterRemove?.servers));
+
   previous = await resultText(sidebar);
-  await vscodeRow.locator('.mcp-connect').click();
-  await vscodeRow.locator('.mcp-disconnect').waitFor({ timeout: 10000 });
-  await waitForResult(sidebar, { label: 'Connected', kind: 'success', previous });
-  check('MCP Connect can reconnect after removal', true);
+  await sidebar.locator('.mcp-undo').click();
+  await waitForResult(sidebar, { label: 'Undid: Remove VS Code / Copilot', kind: 'success', previous });
+  const restored = await waitFor(async () => {
+    const data = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+    return data.servers?.icm ? data : null;
+  }, 5000);
+  check('MCP Undo restores the previous file contents', Boolean(restored?.servers?.icm));
+  previous = await resultText(sidebar);
+  await vscodeRow.locator('.mcp-disconnect').click();
+  await waitForResult(sidebar, { label: 'Removed ICM from', kind: 'success', previous });
+
+  // Plan, preview, connect, test, repair, and remove one other agent.
+  const cursorRow = sidebar.locator('.mcp-agent[data-mcp-agent="cursor"]');
+  await cursorRow.locator('.mcp-connect').click();
+  await sidebar.locator('.mcp-plan').waitFor({ timeout: 10000 });
+  const cursorPlan = await sidebar.locator('.mcp-plan').innerText();
+  check('MCP Connect opens a plan with a checkbox and diff for the agent', cursorPlan.includes('.cursor/mcp.json') && cursorPlan.includes('Connect plan'), cursorPlan.slice(0, 220));
+  previous = await resultText(sidebar);
+  await sidebar.locator('.mcp-apply-plan').click();
+  await waitForResult(sidebar, { label: 'Connected cursor', kind: 'success', previous });
+  const cursorConfigPath = path.join(workspace, '.cursor', 'mcp.json');
+  const cursorConfig = JSON.parse(fs.readFileSync(cursorConfigPath, 'utf8'));
+  check(
+    'MCP Cursor entry points to the current CLI and pinned workspace',
+    (cursorConfig.mcpServers?.icm?.command === 'icm' || /(?:^|[\\/])icm(?:\.exe)?$/.test(cursorConfig.mcpServers?.icm?.command ?? '')) && cursorConfig.mcpServers?.icm?.args?.includes('--root') && cursorConfig.mcpServers?.icm?.args?.includes(workspace),
+    JSON.stringify(cursorConfig.mcpServers?.icm),
+  );
+  await cursorRow.locator('.mcp-test').waitFor({ timeout: 10000 });
+  previous = await resultText(sidebar);
+  await cursorRow.locator('.mcp-test').click();
+  await waitForResult(sidebar, { label: 'Cursor: MCP server verified', kind: 'success', previous });
+  await sidebar.locator('.mcp-agent[data-mcp-agent="cursor"].mcp-state-verified').waitFor({ timeout: 15000 });
+  check('MCP Cursor Test runs its real config command and marks Verified', true);
+
+  const originalCursorCommand = cursorConfig.mcpServers?.icm?.command ?? 'icm';
+  fs.writeFileSync(cursorConfigPath, JSON.stringify({ mcpServers: { icm: { command: originalCursorCommand, args: ['mcp'] } } }, null, 2));
+  previous = await resultText(sidebar);
+  await sidebar.getByRole('button', { name: 'Refresh connection' }).click();
+  await waitForResult(sidebar, { label: 'MCP connection refreshed:', kind: 'success', previous });
+  await sidebar.locator('.mcp-agent[data-mcp-agent="cursor"].mcp-state-needs-attention').waitFor({ timeout: 15000 });
+  const cursorIssue = await cursorRow.locator('.mcp-issue').innerText();
+  check('MCP stale config without --root shows Needs attention with a reason', cursorIssue.includes('not pinned'), cursorIssue);
+  previous = await resultText(sidebar);
+  await cursorRow.locator('.mcp-repair').click();
+  await waitForResult(sidebar, { label: 'Repaired Cursor', kind: 'success', previous });
+  const repaired = JSON.parse(fs.readFileSync(cursorConfigPath, 'utf8'));
+  check('MCP Repair restores pinned workspace root', repaired.mcpServers?.icm?.args?.includes('--root') && repaired.mcpServers?.icm?.args?.includes(workspace), JSON.stringify(repaired.mcpServers?.icm));
+  previous = await resultText(sidebar);
+  await cursorRow.locator('.mcp-disconnect').click();
+  await waitForResult(sidebar, { label: 'Removed ICM from Cursor', kind: 'success', previous });
+  const afterCursor = JSON.parse(fs.readFileSync(cursorConfigPath, 'utf8'));
+  check('MCP Cursor Remove deletes only the icm entry', !afterCursor.mcpServers?.icm, JSON.stringify(afterCursor));
 
   // Footer Settings link.
   await sidebar.locator('.footer .link').click();
@@ -930,9 +1011,14 @@ async function mcpAndGraphControls({ sidebar, win, workspace }) {
   await runCommandPalette(win, 'ICM: Open a Stage');
   await pickQuick(win, '02-planning');
   await win.locator('.tabs-container .tab.active .label-name').filter({ hasText: 'CONTEXT.md' }).waitFor({ timeout: 8000 });
+  const planningView = await waitFor(async () => {
+    const text = (await win.locator('.editor-group-container.active .view-lines').first().innerText().catch(() => ''))
+      .replace(/\s+/g, ' ')
+      .trim();
+    return text.includes('Planning') ? text : null;
+  }, 10000, 150);
   const stageTab = await activeTabLabel(win);
-  const planningView = (await win.locator('.editor-group-container.active .view-lines').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
-  check('command palette ICM: Open a Stage opens the picked stage', stageTab.includes('CONTEXT.md') && planningView.includes('Planning'), `${stageTab} :: ${planningView.slice(0, 80)}`);
+  check('command palette ICM: Open a Stage opens the picked stage', stageTab.includes('CONTEXT.md') && Boolean(planningView), `${stageTab} :: ${(planningView ?? '').slice(0, 80)}`);
   await closeActiveEditor(win);
 
   await runCommandPalette(win, 'ICM: Search Lessons');

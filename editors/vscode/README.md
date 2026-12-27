@@ -13,7 +13,7 @@ All memory logic stays in the `icm` Go binary. The extension calls the CLI and s
 |---|---|
 | ![ICM sidebar with setup health and five stages](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-stages.png) | ![Lessons tab with lesson form, search, and pinned lessons](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-lessons.png) |
 | **Tools** | **MCP control** |
-| ![Tools tab with grouped ICM commands and run buttons](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-tools.png) | ![MCP tab with server test, editor connection, and project configs](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-mcp.png) |
+| ![Tools tab with grouped ICM commands and run buttons](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-tools.png) | ![MCP tab with connection summary, agents, plan preview, and shared rule files](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-mcp.png) |
 
 ![ICM Graph panel with the local graph open next to the sidebar](https://raw.githubusercontent.com/Akashdeep-Patra/icm-agent-memory/main/docs/assets/extension-graph.png)
 
@@ -36,14 +36,14 @@ The sidebar uses its own theme system, called **Paper & Clay**. It does not use 
 
 ## What you get
 
-- **Guided setup.** Install the CLI, initialize the repository, connect an agent, and run `icm doctor` from one path.
+- **Full setup from the sidebar.** When the `icm` CLI is missing, a one-time prompt asks before downloading it. It can install the CLI, initialize the repository, connect an agent, and run `icm doctor` in one path. You can also install only the CLI.
 - **Sidebar with stages and lessons.** Five stages with the active one marked. Search lessons, filter by stage, save a lesson with a stage and pin. Every lesson opens its line in `LESSONS.md`.
 - **Remember from the editor.** Select code, right-click, and choose **ICM: Remember Selection as Lesson**.
 - **Graph inside the editor.** Open `graphify-out/graph.html` as a snapshot, or start a live view with `icm graph serve --port 0`. Right-click a symbol for **Explain** and **Show impact**.
 - **Status bar.** Setup health, lesson count, and graph age at a glance. Click to open the sidebar or fix setup.
 - **Lesson from a failure.** When a terminal command fails and shell integration is active, the extension offers to save a lesson. It never saves without your click.
 - **Every ICM command.** A Tools tab lists all commands: session, recall, guide, clean, status, doctor, detect, init, connect, graph update, query, explain, path, affected, top nodes, export, benchmark, cluster, label, auto status/run/enable/disable, hook install/uninstall, MCP info, and version.
-- **MCP control.** The MCP tab tests the local `icm mcp` server, registers ICM with the agent in the current editor (VS Code and compatible forks with the MCP provider API), and connects or removes the `icm` entry in project MCP configs for VS Code/Copilot (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), and Gemini CLI (`.gemini/settings.json`). Other servers and settings stay unchanged.
+- **MCP control.** The MCP tab has three sections: **This editor**, **Agents**, and **Shared rule files**, with a top summary such as "2 configured, 1 verified, 1 needs attention". It never uses one "Connected" label. **Configured — not tested** means the entry is valid; **Verified** means the real command passed an MCP handshake, tool list, `recall_lessons`, version, workspace root, and latency check; **Needs attention** shows the reason and a Fix/Repair action. **Connect agents** opens a plan with one checkbox per agent, the files it will change, and a diff. Writes preserve JSONC comments and key order, use a shared workspace lock and conflict check, and support Undo. VS Code uses the provider by default; **Write .vscode/mcp.json (shared)** is explicit opt-in and duplicates show Needs attention. Codex gets **Copy Codex snippet**; the extension does not edit `~/.codex/config.toml`.
 - **Custom UI.** The sidebar uses React with a small accessible component layer and the Paper & Clay theme: tab keyboard navigation, labelled fields, focus rings, and light, dark, and high-contrast support.
 
 ## Install
@@ -57,19 +57,19 @@ cursor --install-extension AkashdeepPatra.icm-agent-memory    # Cursor
 
 The same package works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. It runs as a workspace extension, so it works over SSH, WSL, Dev Containers, and Codespaces.
 
-Extension `0.5.1` works with CLI `v1.5.2`. MCP features need CLI `1.3.3` or newer (`icm mcp`). The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
+Extension `0.6.0` works with CLI `v1.6.0`. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
 
 Choose one CLI path:
 
 1. **Bundled.** Platform packages such as `icm-agent-memory-darwin-arm64.vsix` include the `icm` binary. Nothing else to install.
-2. **Extension-managed download.** In the general package, click **Install CLI**. The extension downloads the release binary for your platform and checks its SHA-256 against the release `SHA256SUMS` file. The binary is stored in the extension storage folder.
+2. **Extension-managed download.** In the general package, open a trusted folder. The extension asks once per workspace to install the CLI and set up the repository. It downloads the release binary for your platform, checks its SHA-256 against the release `SHA256SUMS` file (64 MiB limit), and stores the binary in the extension storage folder. You can also choose **Install CLI Only** or click **Install CLI & Set Up** in the sidebar.
 3. **Your own install.** Install `icm` with Homebrew, Scoop, winget, or Go, or set `icm.path`. See [Installation](https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/docs/installation.md).
 
 ## Use it
 
 1. Open a project folder. Trust the workspace when VS Code asks; the extension runs the CLI on repository files and requires Workspace Trust.
 2. Open the ICM icon in the activity bar.
-3. Click **Set Up Repository** (or **Install CLI** first when the general package asks).
+3. Click **Install CLI & Set Up** when the general package asks, or **Set Up Repository** when the CLI is already available.
 4. Save a lesson in the **Lessons** tab, or select code and right-click **ICM: Remember Selection as Lesson**.
 5. Open the **Graph** panel. Use **Build graph**, then open the snapshot or the live view.
 6. Use the **Tools** tab for every other command. Output goes to the **ICM Agent Memory** output channel.
@@ -85,18 +85,18 @@ Choose one CLI path:
 
 `icm mcp` is an optional local stdio MCP server. It exposes `recall_lessons`, `remember_lesson`, and `graph_query`. The extension's **MCP** tab controls it:
 
-- **Test MCP server** starts `icm mcp`, runs `initialize`, `tools/list`, and `recall_lessons`, and shows the tools and latency.
-- **Agent in this editor** registers ICM with the current editor through the VS Code MCP provider API, so the agent in this window can use ICM tools.
-- **Project MCP configs** adds or removes the `icm` entry in `.vscode/mcp.json` (VS Code/Copilot), `.cursor/mcp.json` (Cursor), `.mcp.json` (Claude Code), and `.gemini/settings.json` (Gemini CLI). Other servers, settings, comments, and trailing commas are kept. Broken JSON is never overwritten.
-- Commands: `icm.mcpTest`, `icm.mcpConnect`, `icm.mcpDisconnect`, `icm.mcpRefresh`, and `icm.mcpInfo`.
+- **This editor** shows the VS Code MCP provider status separately from project config files. The provider starts the CLI with `mcp --root <workspace>`. **Test MCP server** starts the CLI, runs `initialize`, `tools/list`, and `recall_lessons`, and shows tools and latency.
+- **Agents** shows one row per adapter (VS Code/Copilot, Cursor, Claude Code, Gemini CLI, Codex, and generic AGENTS.md) with external evidence, an honest state label, and Test, Open file, Repair, Remove, and Connect/Copy Codex snippet actions. Detection evidence is env vars, installed extensions, and user config folders; files ICM writes are never evidence. Global paths such as `~/.claude/skills/icm-guide/SKILL.md` need the explicit opt-in checkbox in the plan. Remove deletes only ICM entries and deletes a copied skill only when its content still matches the ICM template.
+- **Shared rule files** shows each shared rule file as Created by ICM, Custom, or Missing. Created by ICM appears only when the file still matches the template.
+- Commands: `icm.mcpTest`, `icm.mcpConnect`, `icm.mcpDisconnect`, `icm.mcpRefresh`, `icm.mcpPlan`, `icm.mcpUndo`, `icm.mcpRepair`, `icm.mcpCopyCodex`, and `icm.mcpInfo`.
 
-MCP control needs CLI `1.3.3` or newer. The extension does not edit global config files. Codex CLI reads its MCP config from `~/.codex/config.toml`; add the `icm` server there yourself.
+MCP control needs CLI `1.3.3` or newer for `icm mcp`. Per-agent verification and `--root` need the CLI that includes those options. The extension does not edit global config files automatically. Codex CLI reads `~/.codex/config.toml`; use **Copy Codex snippet** and add the section yourself.
 
 ## Commands
 
 All commands are in the Command Palette under **ICM**:
 
-`icm.open`, `icm.installCli`, `icm.updateCli`, `icm.setup`, `icm.init`, `icm.connect`, `icm.remember`, `icm.rememberSelection`, `icm.openStage`, `icm.openLessons`, `icm.searchLessons`, `icm.refresh`, `icm.graphOpen`, `icm.graphLive`, `icm.graphUpdate`, `icm.graphExplain`, `icm.graphAffected`, `icm.graphQuery`, `icm.graphPath`, `icm.graphGodNodes`, `icm.graphStatus`, `icm.graphExport`, `icm.graphBenchmark`, `icm.session`, `icm.recall`, `icm.guide`, `icm.clean`, `icm.status`, `icm.doctor`, `icm.detect`, `icm.autoStatus`, `icm.autoEnable`, `icm.autoDisable`, `icm.autoRunDryRun`, `icm.hookInstall`, `icm.hookUninstall`, `icm.mcpInfo`, `icm.mcpTest`, `icm.mcpConnect`, `icm.mcpDisconnect`, `icm.mcpRefresh`, `icm.version`.
+`icm.open`, `icm.installCli`, `icm.updateCli`, `icm.setup`, `icm.init`, `icm.connect`, `icm.remember`, `icm.rememberSelection`, `icm.openStage`, `icm.openLessons`, `icm.searchLessons`, `icm.refresh`, `icm.graphOpen`, `icm.graphLive`, `icm.graphUpdate`, `icm.graphExplain`, `icm.graphAffected`, `icm.graphQuery`, `icm.graphPath`, `icm.graphGodNodes`, `icm.graphStatus`, `icm.graphExport`, `icm.graphBenchmark`, `icm.session`, `icm.recall`, `icm.guide`, `icm.clean`, `icm.status`, `icm.doctor`, `icm.detect`, `icm.autoStatus`, `icm.autoEnable`, `icm.autoDisable`, `icm.autoRunDryRun`, `icm.hookInstall`, `icm.hookUninstall`, `icm.mcpInfo`, `icm.mcpTest`, `icm.mcpConnect`, `icm.mcpDisconnect`, `icm.mcpRefresh`, `icm.mcpPlan`, `icm.mcpUndo`, `icm.mcpRepair`, `icm.mcpCopyCodex`, `icm.version`.
 
 ## Settings
 
@@ -105,21 +105,24 @@ All commands are in the Command Palette under **ICM**:
 | `icm.path` | empty | Path to the `icm` executable. Empty uses the bundled binary, then the managed download, then `PATH` and common install folders. |
 | `icm.showStatusBar` | `true` | Show setup health, lesson count, and graph age in the status bar. |
 | `icm.autoRefresh` | `true` | Refresh the sidebar when ICM files change. |
-| `icm.releaseVersion` | `latest` | Release tag or `latest` used by **Install CLI**. |
+| `icm.releaseVersion` | `latest` | Release tag or `latest` used by **Install CLI** and full setup. |
+| `icm.promptFullSetup` | `true` | Ask once per workspace to install the `icm` CLI and set up the repository when the CLI is missing. |
 
 `icm.path` is a restricted configuration. Workspace values are ignored until the workspace is trusted.
 
 ## Safety and limits
 
 - Commands run with argument arrays, never through a shell. The binary is found in this order: `icm.path`, bundled binary, managed download, `PATH`, common install folders.
-- `icm init` never overwrites files. `icm connect claude` also writes `~/.claude/skills/icm-guide/SKILL.md`, so the extension asks first.
-- MCP setup writes only project config files, and only the `icm` server entry. Existing servers, settings, comments, and trailing commas are preserved. A config file that is not valid JSON is left untouched and an error is shown. The extension never edits global agent config files.
-- The editor MCP provider starts `icm mcp` through the editor's own MCP API from the project root. `icm mcp` is a local stdio server with no network calls.
+- `icm init` never overwrites files. `icm connect claude --with-global` writes `~/.claude/skills/icm-guide/SKILL.md`; the CLI and extension ask or opt in first.
+- MCP setup uses a visible plan and diff. It writes only the `icm` server entry and preserves comments, key order, unrelated settings, and trailing commas. If a file changed since the plan was made, the write is skipped and reported. Broken JSON is never overwritten. A global path needs an explicit opt-in checkbox; a custom file is never overwritten.
+- Each agent Test reads that agent's actual config entry, runs its exact command, args, and workspace path, and checks initialize, expected tools, `recall_lessons`, version, workspace root, and latency. The test proves the MCP server, not that an agent session is active.
+- The editor MCP provider starts `icm mcp --root <workspace>` through the editor's own MCP API. `icm mcp` is a local stdio server with no network calls.
 - `icm clean`, `icm guide`, `icm init`, `icm connect`, and `icm hook install` ask for confirmation.
 - Lessons are plain Markdown and may contain secrets from code or logs. The extension shows the lesson text before save. Review lessons before you commit.
 - The live graph panel starts `icm graph serve` on a free localhost port and stops it when the panel closes or the extension deactivates. In remote workspaces the URL is mapped with `vscode.env.asExternalUri`, and only that forwarded host is allowed with `--allow-host`. The server listens on `127.0.0.1` only and rejects other `Host` headers.
 - **Check for CLI Updates** compares the CLI in use with the newest stable GitHub release, asks before installing, verifies SHA-256, caps downloads at 64 MiB, and writes the binary through a temporary file. For a bundled CLI, update the extension instead. For an `icm.path` binary, update that file with your own install method.
-- MCP config files are written atomically (temporary file, then rename), so an interrupted write never leaves a half-written config. Tool arguments are validated against the documented options and passed after `--` where the CLI supports it.
+- Full setup asks for consent before any download or file write. It refuses untrusted workspaces, missing folders, and an invalid `icm.path`. It downloads only from GitHub Releases, checks `SHA256SUMS`, caps downloads at 64 MiB, and writes the binary atomically. It runs `icm init --harness auto` (existing files are not overwritten), connects one agent, and runs `icm doctor`. The prompt appears once per workspace; set `icm.promptFullSetup` to `false` to turn it off. A second setup or install cannot start while one is running.
+- MCP config files use a shared workspace lock with PID/time/token and stale-lock recovery, a conflict check, and atomic replace via a temporary file, so an interrupted write never leaves a half-written config. Tool arguments are validated against the documented options and passed after `--` where the CLI supports it.
 - The graph panel reuses the dashboard built into the `icm` binary (`graph.html` and `icm graph serve`). The sidebar is a React webview.
 - The extension requires VS Code 1.96 or newer for the best proxy support. Remote windows install the extension on the remote host, so the CLI also runs there.
 - The extension does not support Restricted Mode.
@@ -149,6 +152,7 @@ UI end-to-end and performance tests:
 make build             # from the repository root: builds bin/icm
 npm run test:e2e:ui       # real VS Code window, Playwright, screenshots in out/e2e/
 npm run test:e2e:controls # full controls test: setup, every button, tools, MCP, graph, commands
+npm run test:e2e:install  # fresh VSIX install with no CLI: prompt, cancel, full setup, guardrails
 # out/e2e/docs-*.png are the dark and light sidebar shots shown in this README
 npm run test:perf      # bundle size and CLI latency budgets
 ```

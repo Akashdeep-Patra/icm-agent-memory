@@ -122,7 +122,7 @@ Run `icm graph update .` directly for clustering, the report, and HTML visualiza
 - `HARNESSES.md` for per-harness commands
 - `SKILL.md` for the skill definition and triggers
 
-For Claude Code, `connect claude` copies `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md`.
+For Claude Code, `connect claude --with-global` explicitly opts in to copy `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md` when `~/.claude` exists. Normal `init` and `connect claude` leave global files untouched.
 
 ## Limits
 

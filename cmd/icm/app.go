@@ -61,21 +61,23 @@ func (osFS) WalkDir(root string, fn fs.WalkDirFunc) error { return filepath.Walk
 // app holds the OS dependencies used by the CLI. Production code uses newApp;
 // tests replace fields with fakes or an in-memory filesystem.
 type app struct {
-	fs           fileSystem
-	getenv       func(string) string
-	lookPath     func(string) (string, error)
-	runCmd       func(name string, args ...string) error
-	runOutput    func(name string, args ...string) ([]byte, error)
-	httpGet      func(url string) ([]byte, error)
-	processAlive func(pid int) bool
-	homeDir      func() (string, error)
-	now          func() time.Time
-	getwd        func() (string, error)
-	getppid      func() int
-	goos         string
-	stdin        io.Reader
-	stdout       io.Writer
-	stderr       io.Writer
+	fs               fileSystem
+	getenv           func(string) string
+	lookPath         func(string) (string, error)
+	runCmd           func(name string, args ...string) error
+	runOutput        func(name string, args ...string) ([]byte, error)
+	httpGet          func(url string) ([]byte, error)
+	processAlive     func(pid int) bool
+	homeDir          func() (string, error)
+	now              func() time.Time
+	getwd            func() (string, error)
+	getppid          func() int
+	goos             string
+	stdin            io.Reader
+	stdout           io.Writer
+	stderr           io.Writer
+	mcpClientName    string
+	mcpClientVersion string
 }
 
 // writeFileAtomic writes data to a temporary file next to path and renames it

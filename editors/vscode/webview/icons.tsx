@@ -180,12 +180,12 @@ export function Icon({
   return (
     <svg
       className={`icon${className ? ` ${className}` : ''}`}
-      width={isLogo ? size : size}
-      height={isLogo ? size : size}
-      viewBox={isLogo ? '0 0 24 24' : '0 0 16 16'}
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth={isLogo ? 1.6 : 1.4}
+      strokeWidth={isLogo ? 1.35 : 1.4}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

@@ -253,6 +253,14 @@ func (a *app) saveLessonWithDedup(root, text, stage string, textDedup bool) (str
 	if err != nil {
 		return "", err
 	}
+	// Serialize the lesson append and best-effort graph refresh with graph
+	// updates, rule/config writes, and other lesson writers. The inner lesson
+	// lock keeps append and trimming atomic against direct writers.
+	lock, err := a.acquireRepoMutationLock(root)
+	if err != nil {
+		return "", err
+	}
+	defer a.releaseAutoLock(lock)
 	var p string
 	if textDedup {
 		p, _, err = a.appendAutoLessonMax(root, text, stage, cfg.Memory.MaxLines, cfg.Memory.DecayDays)

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.0
+
+- Add one shared agent adapter registry (`agents.json`) for the CLI and extension. Evidence comes only from external sources (env vars, installed extensions, user config folders), never from files ICM writes.
+- Replace the single Connected MCP state with Available, Configured — not tested, Verified, Needs attention, Removed, and Not present. Add a top summary and separate **This editor**, **Agents**, and **Shared rule files** sections.
+- Add format-preserving JSONC edits: comments, key order, unrelated settings, and trailing commas stay intact. Add a shared workspace lock with PID/time/token, stale recovery, conflict checks, and atomic writes.
+- Add **Connect agents** plan preview with checkboxes, file list, and diff; explicit opt-in for global paths; partial failure reporting; and Undo for connect/remove actions.
+- Add per-agent **Test** that runs the exact config command with `icm mcp --root <workspace>`, checks handshake, expected tools, read-only recall, version, workspace root, and latency, and stores the last result. Add **Repair** and **Repair all** for stale command paths, missing `--root`, duplicate VS Code provider/project entries, and missing rule files.
+- Use the VS Code provider by default; writing shared `.vscode/mcp.json` is explicit opt-in and duplicates show Needs attention. Add **Copy Codex snippet** instead of editing global TOML.
+- Remove deletes only ICM entries; a copied Claude skill is deleted only when it still matches the ICM template. Add `icm.mcpPlan`, `icm.mcpUndo`, `icm.mcpRepair`, and `icm.mcpCopyCodex` commands.
+
+- Add one-time full setup prompt for trusted workspaces when the `icm` CLI is missing. It asks before any download or write, then verifies and installs the CLI, initializes the repository, connects an agent, and runs `icm doctor`. Users can choose **Install CLI Only** or set `icm.promptFullSetup` to `false`.
+- Add **Install CLI & Set Up** and **Install CLI only** actions to the missing-CLI setup card.
+- Block the setup prompt and download when `icm.path` is invalid, when the workspace is untrusted, when no folder is open, or when another setup or install is running. Existing files stay untouched.
+- Add `npm run test:e2e:install`, a fresh VS Code profile test that installs the general VSIX with no local CLI and checks the prompt, cancel path, no repeat prompt, invalid path guard, full setup, and install-only path.
+- Fix the sidebar brand logo: use the 16×16 view box and a larger 18 px size so the icon fills its badge without clipping or distortion. Refresh the docs screenshots.
+- Report client version `0.6.0` in the MCP handshake.
+
 ## 0.5.1
 
 - Add a full UI controls E2E test (`npm run test:e2e:controls`) with 110 checks. It covers setup flows, every sidebar button, all 31 Tools rows, MCP actions, graph panel and dashboard controls, cancel dialogs, validation errors, and command palette prompts.

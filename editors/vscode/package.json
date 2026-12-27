@@ -2,7 +2,7 @@
   "name": "icm-agent-memory",
   "displayName": "ICM Agent Memory",
   "description": "Repo-native memory and a local code graph for every coding agent. Human-side view for the icm CLI.",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "publisher": "AkashdeepPatra",
   "license": "MIT",
   "repository": {
@@ -288,6 +288,26 @@
         "command": "icm.version",
         "title": "Show CLI Version",
         "category": "ICM"
+      },
+      {
+        "command": "icm.mcpPlan",
+        "title": "Plan MCP Connections",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.mcpUndo",
+        "title": "Undo Last MCP Change",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.mcpRepair",
+        "title": "Repair MCP Connections",
+        "category": "ICM"
+      },
+      {
+        "command": "icm.mcpCopyCodex",
+        "title": "Copy Codex MCP Snippet",
+        "category": "ICM"
       }
     ],
     "menus": {
@@ -347,6 +367,12 @@
           "default": "latest",
           "scope": "application",
           "markdownDescription": "Release tag or `latest` used by the **ICM: Install CLI** command. The download is checked against the release `SHA256SUMS` file."
+        },
+        "icm.promptFullSetup": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "description": "Ask once per workspace to install the icm CLI and set up the repository when the CLI is missing."
         }
       }
     },
@@ -364,6 +390,7 @@
     "test:vscode": "vscode-test",
     "test:e2e:ui": "node esbuild.mjs --production && node scripts/e2e-ui.mjs",
     "test:e2e:controls": "node esbuild.mjs --production && node scripts/e2e-controls.mjs",
+    "test:e2e:install": "node esbuild.mjs --production && node scripts/e2e-install.mjs",
     "test:perf": "node esbuild.mjs --production && node scripts/perf.mjs",
     "stage-binary": "node scripts/stage-binary.mjs",
     "package": "node esbuild.mjs --production && vsce package --no-dependencies",

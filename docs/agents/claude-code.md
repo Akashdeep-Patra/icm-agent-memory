@@ -15,12 +15,12 @@ What this does:
 
 - Creates `CLAUDE.md` with project rules if it is missing.
 - Creates the five ICM folders, `LESSONS.md`, `AGENTS.md`, `GEMINI.md`, `SKILL.md`, `HARNESSES.md`, and the Cursor rule.
-- Copies `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md` when `~/.claude` exists.
+- Does not touch global files by default.
 
-To copy the skill explicitly (even when `~/.claude` does not exist yet):
+To copy the skill explicitly, opt in with `--with-global` (writes `~/.claude/skills/icm-guide/SKILL.md` when `~/.claude` exists):
 
 ```bash
-icm connect claude
+icm connect claude --with-global
 ```
 
 ## Start of session
@@ -76,4 +76,4 @@ Use `icm` in PowerShell. The skill path is `%USERPROFILE%\.claude\skills\icm-gui
 | `graphify-out/memory/LESSONS.md` | Shared lessons |
 | `graphify-out/graph.json` | Shared graph data |
 
-Do not edit global Claude configuration by hand for this tool. Only the skill file above is written outside the project, and only when you run `connect claude`.
+Do not edit global Claude configuration by hand for this tool. Only the skill file above is written outside the project, and only when you run `connect claude --with-global` or opt in in the extension.

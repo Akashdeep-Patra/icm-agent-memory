@@ -48,10 +48,11 @@ export function registerMcpProvider(controller: IcmController): McpProviderHandl
       const info = controller.getSpawnInfo();
       if (!info) return [];
       lastKey = definitionKey(info.binaryPath, info.root, state.cli.version);
+      // Pin the workspace root so the server does not depend on the client cwd.
       const def = new StdioDef(
         'ICM Agent Memory',
         info.binaryPath,
-        ['mcp'],
+        ['mcp', '--root', info.root],
         undefined,
         state.cli.version,
       );

@@ -40,6 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -83,10 +85,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p bin dist
+          CLI_VERSION="$(git describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null | sed 's/^v//' || true)"
+          if [ -z "$CLI_VERSION" ]; then
+            CLI_VERSION="0.0.0-dev-ci"
+          fi
+          echo "Bundled CLI version: ${CLI_VERSION}"
           if [ "$RUNNER_OS" = "Windows" ]; then
-            go build -trimpath -o bin/icm.exe ./cmd/icm
+            go build -trimpath -ldflags "-s -w -X main.version=${CLI_VERSION}" -o bin/icm.exe ./cmd/icm
           else
-            go build -trimpath -o bin/icm ./cmd/icm
+            go build -trimpath -ldflags "-s -w -X main.version=${CLI_VERSION}" -o bin/icm ./cmd/icm
           fi
           for pair in darwin-amd64:darwin-x64 darwin-arm64:darwin-arm64 linux-amd64:linux-x64 linux-arm64:linux-arm64 windows-amd64:win32-x64 windows-arm64:win32-arm64; do
             target="${pair%%:*}"
@@ -94,7 +101,7 @@ jobs:
             goarch="${target##*-}"
             file="icm-${target}"
             if [ "$goos" = "windows" ]; then file="${file}.exe"; fi
-            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "-s -w" -o "dist/${file}" ./cmd/icm
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "-s -w -X main.version=${CLI_VERSION}" -o "dist/${file}" ./cmd/icm
           done
       - name: Install extension dependencies
         working-directory: editors/vscode

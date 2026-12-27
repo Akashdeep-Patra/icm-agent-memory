@@ -36,5 +36,6 @@ await build({
   sourcemap: 'inline',
   logLevel: 'info',
   external: ['vscode'],
+  loader: { '.md': 'text', '.mdc': 'text' },
 });
 console.log(`Built ${tests.length} test files into ${outdir}`);

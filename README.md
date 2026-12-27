@@ -52,7 +52,7 @@ There are two products in this repository. They have separate versions and relea
 | **`icm` CLI** | `icm` binary, agent rule files, graph engine | `vX.Y.Z` | `release.yml` |
 | **ICM Agent Memory extension** | Sidebar, graph panel, MCP controls, editor commands | `extension-vX.Y.Z` | `extension-publish.yml` |
 
-The extension calls the CLI. Platform VSIX files bundle the CLI; the general VSIX finds an installed `icm` or offers to download it.
+The extension calls the CLI. Platform VSIX files bundle the CLI; the general VSIX finds an installed `icm`, or asks once per trusted workspace to download the CLI and set up the repository.
 
 ### CLI
 
@@ -111,9 +111,9 @@ The extension is the human-side view of ICM. Agents keep using the CLI or the lo
 - **Custom theme and components**: a warm paper and ink palette with a clay accent, system fonts, and flat hairline surfaces. It follows VS Code light, dark, and high-contrast themes and uses no gradients.
 - **Status bar and terminal help**: see setup health, lesson count, and graph age. When a terminal command fails and shell integration is active, the extension offers to save a lesson; it never saves without your click.
 - **Every `icm` command**: a Tools tab covers session, recall, guide, clean, status, doctor, detect, init, connect, graph, auto, hooks, MCP info, and version.
-- **MCP control**: test `icm mcp`, register ICM as an MCP server in the current editor, and add or remove the `icm` entry in project MCP configs for VS Code/Copilot (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), and Gemini CLI (`.gemini/settings.json`). Other servers and settings stay unchanged, and the extension never edits global agent config files.
+- **MCP control**: one connection registry for VS Code/Copilot, Cursor, Claude Code, Gemini CLI, Codex, and shared rule files. States are honest: Available, Configured — not tested, Verified, Needs attention, Removed, and Not present. Evidence comes from env vars, installed extensions, and user config folders, never from files ICM writes. **Connect agents** shows a plan with checkboxes, files, and diffs; writes preserve JSONC comments and key order, use a workspace lock with conflict checks, and can be undone. Each agent row has Test (runs its real config command with `icm mcp --root <workspace>`, initialize, tools, recall, version, root, latency), Open file, Repair, and Remove. VS Code uses the editor provider by default; `.vscode/mcp.json` is an explicit opt-in and duplicates show Needs attention. Claude's global skill is opt-in, and a custom file is never overwritten. Codex gets a copyable snippet; the extension does not edit `~/.codex/config.toml`.
 
-Extension `0.5.1` works with CLI `v1.5.2`. MCP features need CLI `v1.3.3` or newer (`icm mcp`). See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
+Extension `0.6.0` works with CLI `v1.6.0`. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
 
 ## Quick start
 
@@ -232,14 +232,14 @@ See [Automatic Memory and Cleanup](docs/auto.md).
 
 | Agent | Rule file it reads | Connect command |
 |-------|--------------------|-----------------|
-| [Claude Code](docs/agents/claude-code.md) | `CLAUDE.md`, `~/.claude/skills/icm-guide/SKILL.md` | `icm connect claude` |
+| [Claude Code](docs/agents/claude-code.md) | `CLAUDE.md`, optional `~/.claude/skills/icm-guide/SKILL.md` | `icm connect claude` (add `--with-global` for the skill) |
 | [Cursor](docs/agents/cursor.md) | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | `icm connect cursor` |
 | [Codex](docs/agents/codex.md) | `AGENTS.md` | `icm connect codex` |
 | [Gemini CLI](docs/agents/gemini-cli.md) | `GEMINI.md` | `icm connect gemini` |
 | [VS Code](docs/agents/vscode.md) | `.github/copilot-instructions.md`, `AGENTS.md` | `icm connect vscode` |
 | [Any other agent](docs/agents/generic-agents.md) | `AGENTS.md` or pasted instructions | `icm connect agents` |
 
-No plugin or API key is needed. `icm mcp` is optional. The VS Code extension can register `icm mcp` in the editor and write the project MCP configs for VS Code/Copilot, Cursor, Claude Code, and Gemini CLI.
+No plugin or API key is needed. `icm mcp` is optional. The VS Code extension registers `icm mcp` in the editor, plans and previews project MCP configs for VS Code/Copilot, Cursor, Claude Code, and Gemini CLI, and tests each agent's real config entry. Both the CLI and the extension read the same adapter registry in `agents.json`.
 
 ## CLI quick reference
 
@@ -249,11 +249,11 @@ No plugin or API key is needed. `icm mcp` is optional. The VS Code extension can
 | `icm session` | Start of session: harness, rule file, lessons, stages |
 | `icm remember [--pin] "<text>" [stage]` | Save a lesson |
 | `icm recall` | Print all saved lessons |
-| `icm mcp` | Optional local MCP server (stdio; no network) |
+| `icm mcp [--root <workspace>]` | Optional local MCP server (stdio; no network); `--root` pins the workspace |
 | `icm guide` | Run the guided workflow |
 | `icm clean` | Remove artifacts selected by config safely |
 | `icm status` / `icm doctor` | Show state / check setup and guardrails |
-| `icm detect` / `icm connect [harness]` | Detect or connect an agent harness |
+| `icm detect` / `icm connect [harness] [--with-global]` | Detect or connect an agent harness; global paths are explicit opt-in |
 | `icm auto run\|status\|enable\|disable` | Automatic memory and cleanup |
 | `icm hook install\|uninstall` | Manage git hooks |
 | `icm check-update [--json]` | Check GitHub Releases for a newer stable CLI release |

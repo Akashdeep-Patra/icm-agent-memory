@@ -91,6 +91,7 @@ function SetupPanel({ state }: { state: ViewModel }) {
   }
   if (!state.cli.found) {
     const configuredMissing = state.cli.source === 'config';
+    const hasFolder = Boolean(state.root);
     return (
       <section className="card setup" aria-labelledby="setup-title">
         <div className="card-head">
@@ -102,13 +103,25 @@ function SetupPanel({ state }: { state: ViewModel }) {
         <p className="card-copy">
           {configuredMissing
             ? 'The icm.path setting points to a file that does not exist. Clear it or fix the path.'
-            : 'The extension needs the icm CLI. It can download the release binary for this platform and verify its SHA-256 checksum.'}
+            : hasFolder
+              ? 'One guided path: download and verify the icm CLI, initialize this repository, connect an agent, and run the setup check. The extension asks before it downloads or writes anything.'
+              : 'The extension needs the icm CLI. It can download the release binary for this platform and verify its SHA-256 checksum.'}
         </p>
         <div className="actions">
           {!configuredMissing ? (
-            <button type="button" className="primary" onClick={() => post({ type: 'installCli' })}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => post(hasFolder ? { type: 'fullSetup' } : { type: 'installCli' })}
+            >
+              <Icon name={hasFolder ? 'play' : 'terminal'} size={13} />
+              {hasFolder ? 'Install CLI & Set Up' : 'Install CLI'}
+            </button>
+          ) : null}
+          {!configuredMissing && hasFolder ? (
+            <button type="button" className="secondary" onClick={() => post({ type: 'installCli' })}>
               <Icon name="terminal" size={13} />
-              Install CLI
+              Install CLI only
             </button>
           ) : null}
           <button type="button" className="secondary" onClick={() => post({ type: 'openSettings' })}>
@@ -652,23 +665,83 @@ function ToolsTab({ state }: { state: ViewModel }) {
 function McpTab({ state }: { state: ViewModel }) {
   const mcp = state.mcp;
   const enabled = state.cli.found && Boolean(state.root) && state.trusted;
-  const connectedCount = mcp.targets.filter((t) => t.connected).length;
+  const plan = mcp.plan;
+  const [selected, setSelected] = useState<string[]>([]);
+  const [includeGlobal, setIncludeGlobal] = useState(false);
+  useEffect(() => {
+    if (!plan) return;
+    setSelected(plan.selectedAgents);
+    setIncludeGlobal(plan.includeGlobal);
+  }, [plan?.selectedAgents.join(','), plan?.includeGlobal]);
+
+  const moveSelection = (next: string[], global: boolean) => {
+    setSelected(next);
+    setIncludeGlobal(global);
+    post({ type: 'mcpPlan', agents: next, includeGlobal: global });
+  };
+  const toggleAgent = (id: string, checked: boolean) => {
+    const idToSend = id;
+    const next = checked ? Array.from(new Set([...selected, idToSend])) : selected.filter((x) => x !== idToSend);
+    moveSelection(next, includeGlobal);
+  };
+  const hasGlobalOption = Boolean(plan?.agents.some((a) => a.requiresGlobalOptIn));
+  const providerAgent = mcp.agents.find((a) => a.providerActive);
+  const duplicateProject = providerAgent && mcp.agents.some((a) => a.id === 'vscode' && a.canRemove);
+
   return (
     <div role="tabpanel" id="panel-mcp" aria-labelledby="tab-mcp" className="panel mcp-panel">
-      <section className="card section-card" aria-labelledby="mcp-server-title">
+      <section className="card mcp-summary" aria-label="MCP summary">
         <div className="panel-head">
-          <h2 id="mcp-server-title">
+          <h2>
             <Icon name="server" size={14} />
-            Local MCP server
+            Connections
           </h2>
-          <span className={`pill ${mcp.probeOk === true ? 'pill-ok' : mcp.probeOk === false ? 'pill-error' : 'pill-muted'}`}>
-            {mcp.probeOk === true ? 'Ready' : mcp.probeOk === false ? 'Failed' : 'Not tested'}
+          <span className="meta">
+            {mcp.summary.configured} configured, {mcp.summary.verified} verified, {mcp.summary.needsAttention} needs attention
           </span>
         </div>
         <p className="hint">
-          <code>icm mcp</code> runs a local stdio MCP server with no network calls. It exposes the same plain files as the CLI:
-          lessons and the local code graph.
+          A connection is a promise. Configured means the file entry is valid. Verified means the real command passed an MCP
+          handshake, tool list, recall, version, and workspace check. MCP server verified does not prove an agent session is active.
         </p>
+        {mcp.undo ? (
+          <div className="actions">
+            <button type="button" className="ghost small mcp-undo" onClick={() => post({ type: 'mcpUndo' })} disabled={!enabled}>
+              Undo last change ({mcp.undo.files} file{mcp.undo.files === 1 ? '' : 's'})
+            </button>
+          </div>
+        ) : null}
+      </section>
+
+      <section className="card section-card mcp-ide" aria-labelledby="mcp-editor-title">
+        <div className="panel-head">
+          <h2 id="mcp-editor-title">
+            <Icon name="live" size={14} />
+            This editor
+          </h2>
+          <span className={`pill ${mcp.ideProviderRegistered ? 'pill-ok' : 'pill-muted'}`}>
+            {mcp.ideProviderRegistered ? 'Provider registered' : mcp.ideProviderSupported ? 'Provider idle' : 'Provider not supported'}
+          </span>
+        </div>
+        <p className="hint">
+          {mcp.ideProviderRegistered
+            ? `Active path: editor provider in ${mcp.ideName || 'this editor'}. No .vscode/mcp.json entry is needed, because the provider starts icm mcp with --root.`
+            : mcp.ideProviderSupported
+              ? `The editor provider registers when the CLI is found and the workspace is trusted. Project config files are separate.`
+              : 'This editor version has no MCP provider API. Use a project config file, or let another agent connect.'}
+        </p>
+        {duplicateProject ? (
+          <p className="hint hint-error">
+            ICM is in both the editor provider and .vscode/mcp.json. Remove the project entry or use the shared config only.
+          </p>
+        ) : null}
+        {mcp.probeError ? <p className="hint hint-error">{mcp.probeError}</p> : null}
+        {mcp.probeOk === true && mcp.probeMs !== undefined ? (
+          <p className="hint">
+            Server responds in {mcp.probeMs} ms{mcp.serverVersion ? ` · v${mcp.serverVersion}` : ''}
+            {mcp.recallOk ? ' · recall_lessons works' : ''}.
+          </p>
+        ) : null}
         {mcp.tools.length > 0 ? (
           <div className="tool-chips" aria-label="MCP tools">
             {mcp.tools.map((name) => (
@@ -678,23 +751,26 @@ function McpTab({ state }: { state: ViewModel }) {
             ))}
           </div>
         ) : null}
-        {mcp.probeError ? <p className="hint hint-error">{mcp.probeError}</p> : null}
-        {mcp.probeOk === true && mcp.probeMs !== undefined ? (
-          <p className="hint">
-            Responded in {mcp.probeMs} ms
-            {mcp.recallOk ? ' · recall_lessons works' : ''}.
-          </p>
-        ) : null}
         <div className="actions">
           <button type="button" className="primary" onClick={() => post({ type: 'mcpTest' })} disabled={!enabled}>
             <Icon name="play" size={13} />
             Test MCP server
           </button>
-          <button
-            type="button"
-            className="ghost"
-            onClick={() => post({ type: 'runTool', tool: 'mcp-info', args: {} })}
-          >
+          <button type="button" className="secondary" onClick={() => post({ type: 'mcpRefresh' })}>
+            <Icon name="refresh" size={13} />
+            Refresh connection
+          </button>
+          {mcp.ideProviderRegistered ? (
+            <button
+              type="button"
+              className="ghost"
+              onClick={() => post({ type: 'mcpPlan', agents: ['vscode-project'], includeGlobal: false })}
+              disabled={!enabled}
+            >
+              Write .vscode/mcp.json (shared)
+            </button>
+          ) : null}
+          <button type="button" className="ghost" onClick={() => post({ type: 'runTool', tool: 'mcp-info', args: {} })}>
             <Icon name="terminal" size={13} />
             CLI help
           </button>
@@ -702,108 +778,249 @@ function McpTab({ state }: { state: ViewModel }) {
         {!enabled ? <p className="hint">Install the CLI, open a folder, and trust the workspace to test the server.</p> : null}
       </section>
 
-      <section className="card section-card mcp-ide" aria-labelledby="mcp-ide-title">
+      <section className="card section-card mcp-agents-section" aria-labelledby="mcp-agents-title">
         <div className="panel-head">
-          <h2 id="mcp-ide-title">
-            <Icon name="live" size={14} />
-            Agent in this editor
+          <h2 id="mcp-agents-title">
+            <Icon name="plug" size={14} />
+            Agents
           </h2>
-          <span className={`pill ${mcp.ideProviderRegistered ? 'pill-ok' : 'pill-muted'}`}>
-            {mcp.ideProviderRegistered ? 'Registered' : mcp.ideProviderSupported ? 'Idle' : 'Not supported'}
-          </span>
-        </div>
-        <p className="hint">
-          {mcp.ideProviderRegistered
-            ? `ICM is registered as an MCP server in ${mcp.ideName || 'this editor'}. The agent in this window can call recall_lessons, remember_lesson, and graph_query.`
-            : mcp.ideProviderSupported
-              ? `Connect the CLI and open a folder to register ICM in ${mcp.ideName || 'this editor'}.`
-              : 'This editor version has no MCP provider API. Use a project config below.'}
-        </p>
-        <div className="actions">
-          <button type="button" className="secondary" onClick={() => post({ type: 'mcpRefresh' })}>
-            <Icon name="refresh" size={13} />
-            Refresh connection
+          <button
+            type="button"
+            className="secondary small mcp-connect-agents"
+            onClick={() => post({ type: 'mcpPlan', agents: selected, includeGlobal })}
+            disabled={!enabled}
+          >
+            <Icon name="plug" size={12} />
+            Connect agents
           </button>
         </div>
-      </section>
-
-      <section className="card section-card" aria-labelledby="mcp-targets-title">
-        <div className="panel-head">
-          <h2 id="mcp-targets-title">
-            <Icon name="plug" size={14} />
-            Project MCP configs
-          </h2>
-          <span className="meta">
-            {connectedCount}/{mcp.targets.length} connected
-          </span>
-        </div>
         <p className="hint">
-          Add an <code>icm</code> entry to the selected client's project config. Other servers and settings stay as they are.
+          Evidence comes from environment variables, installed extensions, and user config folders, not from files ICM writes.
+          Every Test runs the exact command in that agent's config for this workspace.
         </p>
-        {mcp.targets.length === 0 ? (
+        {mcp.agents.some((a) => a.state === 'needs-attention') ? (
+          <div className="actions">
+            <button type="button" className="secondary small mcp-repair-all" onClick={() => post({ type: 'mcpRepairAll' })} disabled={!enabled}>
+              <Icon name="wrench" size={12} />
+              Repair all
+            </button>
+          </div>
+        ) : null}
+        {plan ? (
+          <div className="mcp-plan" aria-label="Connect plan">
+            <div className="panel-head">
+              <h3>Connect plan</h3>
+              {plan.errors.length > 0 ? <span className="pill pill-error">{plan.errors.length} problem(s)</span> : <span className="pill pill-muted">{plan.files.length} change(s)</span>}
+            </div>
+            <p className="hint">Choose agents. Global paths need the opt-in checkbox. Files are locked and checked again before each write.</p>
+            <ul className="mcp-plan-agents">
+              {plan.agents.map((agent) => {
+                const checked = selected.includes(agent.id);
+                return (
+                  <li key={agent.id}>
+                    <label className="mcp-plan-agent">
+                      <input type="checkbox" checked={checked} onChange={(e) => toggleAgent(agent.id, e.target.checked)} disabled={!enabled} />
+                      <span>{agent.title}</span>
+                      <span className="meta">{agent.evidence.length > 0 ? agent.evidence.join(' · ') : 'No external evidence'}</span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+            {hasGlobalOption ? (
+              <label className="mcp-plan-agent">
+                <input type="checkbox" checked={includeGlobal} onChange={(e) => moveSelection(selected, e.target.checked)} disabled={!enabled} />
+                <span>Also write global files (~/.claude skill) — explicit opt-in</span>
+              </label>
+            ) : null}
+            {plan.errors.length > 0 ? (
+              <ul className="mcp-plan-errors">
+                {plan.errors.map((err) => (
+                  <li key={err} className="hint hint-error">{err}</li>
+                ))}
+              </ul>
+            ) : null}
+            {plan.files.length === 0 ? (
+              <p className="hint">No files will change for this selection.</p>
+            ) : (
+              <ul className="mcp-plan-files">
+                {plan.files.map((file) => (
+                  <li key={`${file.agentId}:${file.path}`} className="mcp-plan-file" data-plan-file={file.displayPath}>
+                    <div className="mcp-target-head">
+                      <span className="mcp-target-title"><code>{file.displayPath}</code></span>
+                      <span className="pill pill-muted">{file.action}{file.global ? ' · global opt-in' : ''}</span>
+                    </div>
+                    <pre className="mcp-diff">{file.diff}</pre>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="actions">
+              <button
+                type="button"
+                className="primary small mcp-apply-plan"
+                onClick={() => post({ type: 'mcpApplyPlan', agents: selected, includeGlobal })}
+                disabled={!enabled || (plan.files.length === 0 && plan.errors.length === 0)}
+              >
+                Apply plan
+              </button>
+              <button type="button" className="ghost small mcp-cancel-plan" onClick={() => post({ type: 'mcpCancelPlan' })}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {mcp.agents.length === 0 ? (
           <div className="empty">
             <span className="empty-icon">
               <Icon name="plug" size={20} />
             </span>
-            <span>Open a folder to manage MCP configs.</span>
+            <span>Open a folder to inspect agent connections.</span>
           </div>
         ) : (
           <ul className="mcp-list">
-            {mcp.targets.map((target) => (
-              <li key={target.id} className={`mcp-target ${target.connected ? 'is-connected' : ''}`} data-mcp-target={target.id}>
+            {mcp.agents.map((agent) => (
+              <li
+                key={agent.id}
+                className={`mcp-target mcp-agent mcp-state-${agent.state}`}
+                data-mcp-agent={agent.id}
+                data-mcp-target={agent.id}
+              >
                 <div className="mcp-target-head">
                   <span className="mcp-target-title">
-                    {target.title}
-                    {target.currentIde ? <span className="pill pill-accent">This IDE</span> : null}
-                    {target.detected ? <span className="pill">Detected</span> : null}
+                    {agent.title}
+                    {agent.providerActive ? <span className="pill pill-accent">This editor provider</span> : null}
                   </span>
-                  <span className={`pill ${target.connected ? 'pill-ok' : 'pill-muted'}`}>
-                    {target.connected ? 'Connected' : 'Not connected'}
+                  <span
+                    className={`pill ${
+                      agent.state === 'verified'
+                        ? 'pill-ok'
+                        : agent.state === 'needs-attention'
+                          ? 'pill-error'
+                          : agent.state === 'configured'
+                            ? 'pill-accent'
+                            : 'pill-muted'
+                    }`}
+                  >
+                    {agent.stateLabel}
                   </span>
                 </div>
                 <div className="mcp-target-path">
-                  <code>{target.configPath}</code>
+                  {agent.configPath ? <code>{agent.configPath}</code> : <span>Shared rule files only</span>}
                 </div>
+                <p className="hint mcp-evidence">
+                  Evidence: {agent.evidence.length > 0 ? agent.evidence.join('; ') : 'no external evidence'}
+                </p>
+                {agent.command ? (
+                  <p className="hint mcp-command"><code>{agent.command} {agent.args?.join(' ')}</code></p>
+                ) : null}
+                {agent.issue ? <p className="hint hint-error mcp-issue">{agent.issue}</p> : null}
+                {agent.fix ? <p className="hint mcp-fix">Fix: {agent.fix}</p> : null}
+                {agent.artifacts.some((a) => a.createdByIcm) ? (
+                  <p className="hint mcp-created">
+                    Created by ICM: {agent.artifacts.filter((a) => a.createdByIcm).map((a) => a.path).join(', ')}
+                  </p>
+                ) : null}
+                {agent.lastTest ? (
+                  <p className={`hint ${agent.lastTest.ok ? '' : 'hint-error'}`}>
+                    {agent.lastTest.ok ? 'Last test passed' : `Last test failed: ${agent.lastTest.error ?? 'unknown'}`}
+                    {agent.lastTest.ms !== undefined ? ` · ${agent.lastTest.ms} ms` : ''}
+                    {agent.lastTest.serverVersion ? ` · server v${agent.lastTest.serverVersion}` : ''}
+                  </p>
+                ) : null}
                 <div className="actions">
-                  {target.connected ? (
-                    <>
-                      <button
-                        type="button"
-                        className="ghost small mcp-open"
-                        onClick={() => post({ type: 'mcpOpenConfig', target: target.id })}
-                      >
-                        <Icon name="open" size={12} />
-                        Open file
-                      </button>
-                      <button
-                        type="button"
-                        className="ghost small mcp-disconnect"
-                        onClick={() => post({ type: 'mcpDisconnect', target: target.id })}
-                        disabled={!state.trusted}
-                      >
-                        Remove
-                      </button>
-                    </>
-                  ) : (
+                  {agent.state !== 'not-present' && agent.state !== 'available' && agent.state !== 'removed' ? (
+                    <button
+                      type="button"
+                      className="secondary small mcp-test"
+                      onClick={() => post({ type: 'mcpTestAgent', agent: agent.id })}
+                      disabled={!enabled}
+                    >
+                      <Icon name="play" size={12} />
+                      Test
+                    </button>
+                  ) : null}
+                  {agent.configPath && (agent.configured || agent.state === 'needs-attention') ? (
+                    <button
+                      type="button"
+                      className="ghost small mcp-open"
+                      onClick={() => post({ type: 'mcpOpenConfig', target: agent.id })}
+                    >
+                      <Icon name="open" size={12} />
+                      Open file
+                    </button>
+                  ) : null}
+                  {agent.state === 'needs-attention' && !agent.manual ? (
+                    <button
+                      type="button"
+                      className="ghost small mcp-repair"
+                      onClick={() => post({ type: 'mcpRepairAgent', agent: agent.id })}
+                      disabled={!enabled}
+                    >
+                      Repair
+                    </button>
+                  ) : null}
+                  {agent.canConnect && !agent.manual ? (
                     <button
                       type="button"
                       className="secondary small mcp-connect"
-                      onClick={() => post({ type: 'mcpConnect', target: target.id })}
+                      onClick={() => post({ type: 'mcpPlan', agents: [agent.id], includeGlobal: false })}
                       disabled={!enabled}
                     >
                       <Icon name="plug" size={12} />
                       Connect
                     </button>
-                  )}
+                  ) : null}
+                  {agent.manual ? (
+                    <button
+                      type="button"
+                      className="secondary small mcp-copy-codex"
+                      onClick={() => post({ type: 'mcpCopyCodexSnippet' })}
+                      disabled={!enabled}
+                    >
+                      Copy Codex snippet
+                    </button>
+                  ) : null}
+                  {agent.canRemove ? (
+                    <button
+                      type="button"
+                      className="ghost small mcp-disconnect"
+                      onClick={() => post({ type: 'mcpDisconnect', target: agent.id })}
+                      disabled={!state.trusted}
+                    >
+                      Remove
+                    </button>
+                  ) : null}
                 </div>
               </li>
             ))}
           </ul>
         )}
-        <p className="hint">
-          Codex CLI reads its MCP config from the global <code>~/.codex/config.toml</code>. The extension does not edit global
-          config files. Add the icm server there yourself.
-        </p>
+      </section>
+
+      <section className="card section-card mcp-rules-section" aria-labelledby="mcp-rules-title">
+        <div className="panel-head">
+          <h2 id="mcp-rules-title">
+            <Icon name="book" size={14} />
+            Shared rule files
+          </h2>
+          <span className="meta">{mcp.rules.filter((r) => r.exists).length}/{mcp.rules.length} present</span>
+        </div>
+        <p className="hint">These files are read by agents. "Created by ICM" shows only when a file still matches the ICM template.</p>
+        {mcp.rules.length === 0 ? (
+          <p className="hint">Open a folder to inspect shared rule files.</p>
+        ) : (
+          <ul className="mcp-rule-list">
+            {mcp.rules.map((rule) => (
+              <li key={rule.path} className="mcp-rule" data-rule={rule.path}>
+                <code>{rule.path}</code>
+                <span className={`pill ${rule.createdByIcm ? 'pill-ok' : rule.custom ? 'pill-accent' : 'pill-muted'}`}>
+                  {rule.createdByIcm ? 'Created by ICM' : rule.custom ? 'Custom' : 'Missing'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );
@@ -959,7 +1176,7 @@ export function App() {
         <header className="topbar">
           <div className="brand">
             <span className="brand-mark">
-              <Icon name="logo" size={16} />
+              <Icon name="logo" size={18} />
             </span>
             <span className="brand-title">ICM Agent Memory</span>
           </div>
@@ -979,7 +1196,7 @@ export function App() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-mark">
-            <Icon name="logo" size={16} />
+            <Icon name="logo" size={18} />
           </span>
           <div className="brand-copy">
             <div className="brand-title">ICM Agent Memory</div>
