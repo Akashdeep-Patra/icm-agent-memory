@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { redactSensitiveText } from '../core/redaction';
 import type { IcmController } from './controller';
 
 /**
@@ -23,7 +24,8 @@ export function registerTerminalWatcher(controller: IcmController): vscode.Dispo
     if (!controller.hasWorkspaceRoot()) return;
     const command = event.execution?.commandLine?.value ?? '';
     if (!command) return;
-    const key = `${command}|${exitCode}`;
+    const safeCommand = redactSensitiveText(command);
+    const key = `${safeCommand}|${exitCode}`;
     const now = Date.now();
     const last = recent.get(key);
     if (last !== undefined && now - last < 30_000) return;
@@ -34,10 +36,10 @@ export function registerTerminalWatcher(controller: IcmController): vscode.Dispo
       }
     }
     void vscode.window
-      .showInformationMessage(`Command failed (exit ${exitCode}): ${command}`, 'Save lesson', 'Dismiss')
+      .showInformationMessage(`Command failed (exit ${exitCode}): ${safeCommand}`, 'Save lesson', 'Dismiss')
       .then((choice) => {
         if (choice === 'Save lesson') {
-          void controller.promptRemember(`Command "${command}" failed (exit ${exitCode}): `);
+          void controller.promptRemember(`Command "${safeCommand}" failed (exit ${exitCode}): `);
         }
       });
   });

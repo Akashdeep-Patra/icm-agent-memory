@@ -48,10 +48,16 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
-      void controller.refresh().then(() => controller.maybePromptFullSetup());
+      void controller.refresh().then(async () => {
+        await controller.maybePromptFullSetup();
+        await controller.maybeCheckForUpdates();
+      });
     }),
     vscode.workspace.onDidGrantWorkspaceTrust(() => {
-      void controller.refresh().then(() => controller.maybePromptFullSetup());
+      void controller.refresh().then(async () => {
+        await controller.maybePromptFullSetup();
+        await controller.maybeCheckForUpdates();
+      });
     }),
     vscode.window.onDidChangeActiveTextEditor(() => {
       if (vscode.workspace.getConfiguration('icm').get<boolean>('autoRefresh', true)) {
@@ -62,11 +68,16 @@ export function activate(context: vscode.ExtensionContext): void {
       if (!e.affectsConfiguration('icm')) return;
       controller.invalidateCliCache();
       statusBar.update(controller.viewModel);
-      void controller.refresh();
+      void controller.refresh().then(() => {
+        if (e.affectsConfiguration('icm.updatePolicy')) return controller.maybeCheckForUpdates();
+      });
     }),
   );
 
-  void controller.refresh().then(() => controller.maybePromptFullSetup());
+  void controller.refresh().then(async () => {
+    await controller.maybePromptFullSetup();
+    await controller.maybeCheckForUpdates();
+  });
 }
 
 export function deactivate(): void {

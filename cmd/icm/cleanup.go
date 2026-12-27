@@ -23,6 +23,32 @@ func resolveCleanupPatterns(patterns []string) []string {
 	return append([]string{}, patterns...)
 }
 
+// customCleanupPatterns returns configured patterns that are not in the
+// built-in default list. Custom patterns need explicit review before cleanup.
+func customCleanupPatterns(patterns []string) []string {
+	if len(patterns) == 0 {
+		return nil
+	}
+	defaults := map[string]bool{}
+	for _, p := range defaultCleanupPatterns {
+		defaults[p] = true
+	}
+	var custom []string
+	seen := map[string]bool{}
+	for _, p := range patterns {
+		if defaults[p] || seen[p] {
+			continue
+		}
+		seen[p] = true
+		custom = append(custom, p)
+	}
+	return custom
+}
+
+func cleanupReviewWarning(custom []string) string {
+	return fmt.Sprintf("cleanup skipped: custom cleanup.patterns need review (%s). Review icm/auto.json, then run 'icm clean --yes' (or 'icm auto run --yes').", strings.Join(custom, ", "))
+}
+
 func matchesCleanupPattern(name string, patterns []string) bool {
 	for _, pat := range patterns {
 		if ok, _ := filepath.Match(pat, name); ok {
@@ -443,7 +469,21 @@ func (a *app) cleanRootWithOptions(base string, opts cleanupOptions) ([]string, 
 	return removed, cleanupErrs, nil
 }
 
-func (a *app) cmdClean(root string) int {
+func (a *app) cmdClean(root string, args ...string) int {
+	confirmed := false
+	for _, arg := range args {
+		switch arg {
+		case "--yes":
+			confirmed = true
+		case "--help", "-h":
+			fmt.Fprintln(a.stdout, "usage: icm clean [--yes]")
+			return 0
+		default:
+			fmt.Fprintf(a.stderr, "error: unknown argument: %s\n", arg)
+			fmt.Fprintln(a.stderr, "usage: icm clean [--yes]")
+			return 2
+		}
+	}
 	cfg, err := a.loadAutoConfig(root)
 	if err != nil {
 		fmt.Fprintln(a.stderr, "error:", err)
@@ -452,6 +492,12 @@ func (a *app) cmdClean(root string) int {
 	if !cfg.Cleanup.Enabled {
 		fmt.Fprintln(a.stdout, "cleanup: disabled (cleanup.enabled=false)")
 		return 0
+	}
+	patterns := resolveCleanupPatterns(cfg.Cleanup.Patterns)
+	if custom := customCleanupPatterns(patterns); len(custom) > 0 && !confirmed {
+		fmt.Fprintf(a.stderr, "warning: cleanup.patterns contains non-default patterns: %s\n", strings.Join(custom, ", "))
+		fmt.Fprintln(a.stderr, "cleanup did not run. Review icm/auto.json, then re-run with: icm clean --yes")
+		return 1
 	}
 	removed, cleanupErrs, err := a.cleanRootWithOptions(root, a.cleanupOptionsFromConfig(root, cfg, false))
 	if err != nil {

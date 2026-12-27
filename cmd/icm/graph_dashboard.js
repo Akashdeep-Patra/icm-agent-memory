@@ -619,8 +619,10 @@
     if (stored === 'light' || stored === 'dark' || stored === 'auto') savedMode = stored;
   } catch (e) {}
   var hostTheme = null;
+  var snapshotMode = false;
   try {
     var params = new URLSearchParams(location.search);
+    snapshotMode = params.get('snapshot') === '1';
     if (params.get('host') === 'vscode') {
       var qt = params.get('theme');
       if (qt === 'light' || qt === 'dark') hostTheme = qt;
@@ -744,7 +746,7 @@
   resize();
   applyGraph(payload, false);
   applyTheme();
-  if (location.protocol === 'http:' || location.protocol === 'https:') {
+  if (!snapshotMode && (location.protocol === 'http:' || location.protocol === 'https:')) {
     setLive('Live', 'is-live', 'Connected to the local graph server');
     setInterval(pollGraph, 2000);
   } else {

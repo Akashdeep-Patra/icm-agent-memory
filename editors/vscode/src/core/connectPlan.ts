@@ -18,6 +18,7 @@ export interface ConnectPlan {
   selectedAgents: string[];
   includeGlobal: boolean;
   files: PlannedFile[];
+  warnings: string[];
   errors: string[];
 }
 
@@ -74,6 +75,10 @@ function targetFor(agent: AgentDef): McpTargetDef | undefined {
   return MCP_TARGETS.find((t) => t.id === agent.mcp?.id);
 }
 
+function isAbsoluteCommand(command: string): boolean {
+  return nodePath.isAbsolute(command) || /^[A-Za-z]:[\\/]/.test(command);
+}
+
 function displayPath(file: string, root: string): string {
   const rel = nodePath.relative(root, file);
   if (rel && !rel.startsWith('..') && !nodePath.isAbsolute(rel)) return rel.split(nodePath.sep).join('/');
@@ -105,7 +110,9 @@ export function buildConnectPlan(input: BuildPlanInput): ConnectPlan {
     selected: selectedIds.includes(agent.id),
   }));
   const files: PlannedFile[] = [];
+  const warnings: string[] = [];
   const errors: string[] = [];
+  let projectConfigWithCommand = false;
   const pushFile = (file: PlannedFile) => {
     if (file.action === 'unchanged') return;
     files.push(file);
@@ -137,6 +144,7 @@ export function buildConnectPlan(input: BuildPlanInput): ConnectPlan {
         errors.push(`${target.configRel}: ${result.error ?? 'cannot update config'}`);
       } else {
         const after = result.content ?? '';
+        if (after.includes(JSON.stringify(command))) projectConfigWithCommand = true;
         pushFile({
           path: file,
           displayPath: target.configRel.split(nodePath.sep).join('/'),
@@ -197,11 +205,18 @@ export function buildConnectPlan(input: BuildPlanInput): ConnectPlan {
     }
   }
 
+  if (projectConfigWithCommand && isAbsoluteCommand(command)) {
+    warnings.push(
+      `The icm command uses an absolute path (${command}). A committed MCP config shares that local path; use icm on PATH for a portable config.`,
+    );
+  }
+
   return {
     agents,
     selectedAgents: selectedIds,
     includeGlobal,
     files,
+    warnings,
     errors,
   };
 }
@@ -216,6 +231,7 @@ export function planToProtocol(plan: ConnectPlan): import('../shared/protocol').
     selectedAgents: plan.selectedAgents,
     includeGlobal: plan.includeGlobal,
     files: filesToProtocol(plan.files),
+    warnings: plan.warnings,
     errors: plan.errors,
   };
 }

@@ -10,6 +10,7 @@ import {
   parseStatus,
   parseVersion,
   safeJsonParse,
+  summarizeCliFailure,
 } from '../src/core/parsers';
 
 test('parseLessonLine parses a normal lesson', () => {
@@ -166,4 +167,12 @@ test('formatAge handles missing, recent, and old timestamps', () => {
   assert.equal(formatAge('2026-12-25T09:00:00Z', now), '3h old');
   assert.equal(formatAge('2026-12-22T12:00:00Z', now), '3d old');
   assert.equal(formatAge('2026-12-26T12:00:00Z', now), 'just now');
+});
+
+test('summarizeCliFailure picks the FAIL or error line instead of setup notes', () => {
+  const raw = 'note: setup is incomplete\nFAIL - harness rule files exist\ndoctor: some checks failed';
+  assert.equal(summarizeCliFailure(raw), 'FAIL - harness rule files exist');
+  assert.equal(summarizeCliFailure('noise\nerror: permission denied\nmore'), 'error: permission denied');
+  assert.equal(summarizeCliFailure('first line\nsecond line'), 'first line');
+  assert.equal(summarizeCliFailure('   '), '');
 });

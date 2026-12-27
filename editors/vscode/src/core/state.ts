@@ -149,8 +149,12 @@ export async function collectState(input: CollectInput): Promise<IcmState> {
   if (doctorRes.code === 0 || doctorRes.code === 1) {
     const doctor: DoctorResult = parseDoctor(doctorRes.stdout);
     base.doctor = doctor;
-    // doctor is authoritative when it ran successfully.
-    if (typeof doctorRes.code === 'number' && doctorRes.code === 1) {
+    // A doctor failure for rule files or other checks does not mean the repo
+    // is uninitialized. Only missing ICM stage folders clear initialized.
+    if (
+      !doctor.ok &&
+      doctor.checks.some((check) => check.status === 'fail' && check.label.startsWith('ICM folders exist'))
+    ) {
       base.initialized = false;
     }
   }

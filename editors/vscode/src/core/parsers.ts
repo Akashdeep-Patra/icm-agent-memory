@@ -149,3 +149,10 @@ export function formatAge(updatedAt: string | undefined, now: Date = new Date())
   const days = Math.floor(hours / 24);
   return `${days}d old`;
 }
+
+/** Short summary of a failed CLI run: prefer FAIL/error lines over noise. */
+export function summarizeCliFailure(raw: string): string {
+  const lines = raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const match = lines.find((line) => /^FAIL\b/i.test(line) || /^error:/i.test(line));
+  return match ?? lines[0] ?? '';
+}

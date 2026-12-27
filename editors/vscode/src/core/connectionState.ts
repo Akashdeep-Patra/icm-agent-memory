@@ -11,6 +11,7 @@ import type {
   McpArtifactState,
 } from '../shared/protocol';
 import { getMcpTarget, parseCodexConfig, readMcpEntry, MCP_TARGETS, type McpTargetDef } from './mcp';
+import { entryTrust } from './mcpTrust';
 import { expandHomePath } from './paths';
 import { globalArtifactState, readRuleStatus } from './rules';
 import { compareSemver, isComparableVersion } from './verify';
@@ -71,25 +72,6 @@ export function relativeTime(iso: string, now = new Date()): string {
   if (hours < 24) return `${hours} hour${hours === 1 ? '' : 's'} ago`;
   const days = Math.floor(hours / 24);
   return `${days} day${days === 1 ? '' : 's'} ago`;
-}
-
-function hasPinnedRoot(args: string[], root: string): boolean {
-  if (args[0] !== 'mcp') return false;
-  const idx = args.indexOf('--root');
-  if (idx < 0 || idx + 1 >= args.length) return false;
-  return nodePath.resolve(args[idx + 1] as string) === nodePath.resolve(root);
-}
-
-function commandIsValid(command: string, cliFound: boolean): boolean {
-  if (command === 'icm' || command === 'icm.exe') return cliFound;
-  if (nodePath.isAbsolute(command) || /^[A-Za-z]:[\\/]/.test(command)) {
-    try {
-      return fs.statSync(command).isFile();
-    } catch {
-      return false;
-    }
-  }
-  return true;
 }
 
 function versionTooOld(cliVersion: string | undefined, minVersion: string): boolean {
@@ -173,22 +155,25 @@ export function computeConnectionStates(input: ConnectionStateInput): Connection
       const parsed = content !== undefined ? parseCodexConfig(content) : { ok: false, missing: true, error: 'no config file' };
       const ruleArtifacts = root ? artifactsForAgent(agent, root, home) : [];
       if (parsed.ok && parsed.entry) {
-        const pinned = hasPinnedRoot(parsed.entry.args, root ?? '');
-        const commandOk = parsed.entry.command === configCommand || commandIsValid(parsed.entry.command, cliFound);
+        const trust = entryTrust({
+          command: parsed.entry.command,
+          args: parsed.entry.args,
+          root: root ?? '',
+          configCommand,
+          cliFound,
+        });
         const signature = entrySignature(parsed.entry.command, parsed.entry.args, root ?? '', cliVersion);
         const stored = lastTests[`${root ?? ''}|${agent.id}`];
         const lastTest = stored?.signature === signature ? stored.test : undefined;
-        if (!pinned || !commandOk) {
+        if (!trust.ok) {
           agents.push(
             setState(agent, 'needs-attention', 'Needs attention', {
               evidence,
               artifacts: ruleArtifacts,
               configPath: agent.mcp.configRel,
               configActive: true,
-              issue: !commandOk
-                ? 'Codex config points to a missing or different CLI.'
-                : 'Codex config does not pin the workspace root with --root.',
-              fix: 'Copy the Codex snippet again and replace [mcp_servers.icm].',
+              issue: trust.issue ?? 'Codex config does not use this icm CLI.',
+              fix: trust.fix ?? 'Copy the Codex snippet again and replace [mcp_servers.icm].',
               manual: true,
               lastTest,
               command: parsed.entry.command,
@@ -336,9 +321,13 @@ export function computeConnectionStates(input: ConnectionStateInput): Connection
 
     if (hasEntry && entryResult.entry) {
       const entry = entryResult.entry;
-      const commandOk = commandIsValid(entry.command, cliFound);
-      const expectedOk = !configCommand || entry.command === configCommand;
-      const pinned = hasPinnedRoot(entry.args, root);
+      const trust = entryTrust({
+        command: entry.command,
+        args: entry.args,
+        root,
+        configCommand,
+        cliFound,
+      });
       const oldVersion = versionTooOld(cliVersion, MIN_MCP_CLI_VERSION);
       const signature = entrySignature(entry.command, entry.args, root, cliVersion);
       const stored = lastTests[`${root}|${agent.id}`];
@@ -355,17 +344,9 @@ export function computeConnectionStates(input: ConnectionStateInput): Connection
       };
       let issue: string | undefined;
       let fix: string | undefined;
-      if (!commandOk) {
-        issue = entry.command === 'icm' || entry.command === 'icm.exe'
-          ? 'icm CLI was not found.'
-          : `Command path is missing: ${entry.command}`;
-        fix = 'Repair rewrites the entry to the current CLI.';
-      } else if (!expectedOk) {
-        issue = `Entry points to a different or stale CLI: ${entry.command}`;
-        fix = 'Repair rewrites the entry to the current CLI.';
-      } else if (!pinned) {
-        issue = 'Workspace root is not pinned with --root.';
-        fix = 'Repair adds --root <workspace>.';
+      if (!trust.ok) {
+        issue = trust.issue;
+        fix = trust.fix;
       } else if (oldVersion) {
         issue = `CLI version ${cliVersion} is older than ${MIN_MCP_CLI_VERSION}.`;
         fix = 'Update the icm CLI, then run Repair.';

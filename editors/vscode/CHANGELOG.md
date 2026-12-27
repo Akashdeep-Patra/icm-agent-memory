@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- Add extension/CLI version-discrepancy detection. The extension declares the CLI it expects (`icm.cliVersion`, `1.7.0`) and compares it with the selected CLI and the newest CLI and extension releases (`extension-vX.Y.Z` and `vX.Y.Z` tags). The sidebar health strip, footer, status bar, and **Version check** card distinguish missing, older, newer, unknown, below-minimum (`1.3.3`), and matching CLIs.
+- Add `icm.updatePolicy` (`off`, `prompt`, `auto`; default `prompt`). Startup checks run at most once per day. **Check for Updates** (`icm.updateCli`) checks both CLI and extension releases in one request. `auto` installs managed, `PATH`, and common-folder CLI updates into the extension-managed folder without asking; bundled, `icm.path`, and prompt-mode updates ask or point to the right action. Extension updates open the extension page.
+- Add UI controls E2E coverage for version discrepancies: an older CLI shows the **Version check** card, **Update CLI** and **Check updates** run a manual check and explain the `icm.path` copy, a newer CLI points to the extension, the status bar warns, and **Show Extension** opens the extension page.
+- Security hardening: validate MCP test commands and args before spawning, ignore workspace `icm.path` values, sandbox snapshot graph HTML and tighten dashboard CSP, redact secrets before terminal capture prompts, stream downloads with a 64 MiB cap and HTTPS host allowlist, and warn before writing project MCP configs with absolute paths.
+- Update the extension version to `0.7.0` and expect CLI `1.7.0`. Core MCP still needs CLI `1.3.3` or newer.
+
 ## 0.6.0
 
 - Add one shared agent adapter registry (`agents.json`) for the CLI and extension. Evidence comes only from external sources (env vars, installed extensions, user config folders), never from files ICM writes.

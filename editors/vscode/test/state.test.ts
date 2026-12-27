@@ -102,9 +102,37 @@ test('collectState reports a failing doctor as not ok without hiding files', asy
     });
     assert.equal(state.doctor?.ok, false);
     assert.equal(state.doctor?.checks[0]?.status, 'fail');
+    // A rule-file failure does not mark an initialized repository as uninitialized.
+    assert.equal(state.initialized, true);
     assert.equal(state.harness, 'unknown');
     assert.equal(state.graph.exists, true);
     assert.equal(state.graph.nodes, 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('collectState clears initialized only when doctor reports missing ICM folders', async () => {
+  const root = tempRepo();
+  try {
+    const runner = fakeRunner({
+      version: { code: 0, stdout: 'icm 1.3.2' },
+      status: { code: 0, stdout: 'harness: claude\n' },
+      doctor: { code: 1, stdout: "FAIL - ICM folders exist (run 'icm init' if missing)\nFAIL - harness rule files exist\ndoctor: some checks failed\n" },
+      detect: { code: 0, stdout: 'claude\n' },
+    });
+    const state = await collectState({
+      root,
+      cli: { found: true, path: '/bin/icm', source: 'path' },
+      runner,
+      trusted: true,
+      platform: 'linux',
+      arch: 'x64',
+      home: path.join(root, 'fakehome'),
+      env: {},
+    });
+    assert.equal(state.doctor?.ok, false);
+    assert.equal(state.initialized, false);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

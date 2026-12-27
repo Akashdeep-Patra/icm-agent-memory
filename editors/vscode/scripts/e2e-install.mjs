@@ -350,6 +350,7 @@ function baseSettings(extra = {}) {
     'workbench.colorTheme': 'Default Dark Modern',
     'workbench.startupEditor': 'none',
     'security.workspace.trust.enabled': false,
+      'icm.updatePolicy': 'off',
     ...extra,
   };
 }
@@ -481,7 +482,7 @@ async function fullSetupFlow({ executablePath, tmp, env }) {
     const doctor = spawnSync(bin, ['doctor'], { cwd: workspace, env, encoding: 'utf8' });
     check('downloaded CLI passes icm doctor', doctor.status === 0, `${doctor.stdout}\n${doctor.stderr}`);
     check('existing SKILL.md is preserved', fs.readFileSync(path.join(workspace, 'SKILL.md'), 'utf8') === customSkill);
-    check('git post-commit hook is installed', fs.existsSync(path.join(workspace, '.git', 'hooks', 'post-commit')));
+    check('full setup does not install git hooks automatically', !fs.existsSync(path.join(workspace, '.git', 'hooks', 'post-commit')));
 
     const sidebar = await openSidebar(win);
     await dismissToasts(win);

@@ -74,12 +74,36 @@ func TestAutoRunUsesConfiguredPatterns(t *testing.T) {
 	te.write("src/__pycache__/survive.pyc", "x")
 	te.write("src/survive.bak", "x")
 
+	// Custom patterns are skipped until the user reviews them explicitly.
 	require.Equal(t, 0, te.app.cmdAuto(te.root, []string{"run"}))
+	assert.Contains(t, te.stderr.String(), "cleanup skipped")
+	assert.True(t, te.exists("src/drop.keep"))
+	assert.True(t, te.exists("mycache"))
+
+	te.clearOutput()
+	require.Equal(t, 0, te.app.cmdAuto(te.root, []string{"run", "--yes"}))
 	assert.False(t, te.exists("src/drop.keep"))
 	assert.False(t, te.exists("mycache"))
 	assert.True(t, te.exists("src/survive.pyc"))
 	assert.True(t, te.exists("src/__pycache__/survive.pyc"))
 	assert.True(t, te.exists("src/survive.bak"))
+}
+
+func TestAutoRunSkipsWildcardCleanupWithoutYes(t *testing.T) {
+	te := newTestEnv(t)
+	te.write("icm/auto.json", `{"cleanup":{"patterns":["*"]}}`)
+	te.write("src/keep.go", "package src\n")
+	require.Equal(t, 0, te.app.cmdAuto(te.root, []string{"run", "--json"}))
+	var res autoRunResult
+	require.NoError(t, json.Unmarshal(te.stdout.Bytes(), &res))
+	assert.NotEmpty(t, res.Warnings)
+	assert.Empty(t, res.Removed)
+	assert.True(t, te.exists("src/keep.go"))
+	assert.Contains(t, te.stderr.String(), "warning:")
+
+	te.clearOutput()
+	require.Equal(t, 0, te.app.cmdAuto(te.root, []string{"run", "--yes", "--json"}))
+	assert.False(t, te.exists("src/keep.go"))
 }
 
 func TestAutoConfigValidation(t *testing.T) {
@@ -323,7 +347,7 @@ func TestAutoRunCleanupConfigAgeExclusionsAndProtection(t *testing.T) {
 		return nil, os.ErrNotExist
 	}
 
-	require.Equal(t, 0, te.app.cmdAuto(te.root, []string{"run"}))
+	require.Equal(t, 0, te.app.cmdAuto(te.root, []string{"run", "--yes"}))
 	out := te.stdout.String()
 	assert.Contains(t, out, "cleanup removed: 1")
 	assert.Contains(t, out, te.path("src/old.bak"))
@@ -573,7 +597,7 @@ func TestAutoRunAuditRotationAndProtection(t *testing.T) {
 		te.write("graphify-out/auto/extra.bak", "x")
 		te.write("src/real.bak", "x")
 
-		require.Equal(t, 0, te.app.cmdAuto(te.root, []string{"run"}))
+		require.Equal(t, 0, te.app.cmdAuto(te.root, []string{"run", "--yes"}))
 		for _, rel := range []string{
 			"graphify-out/auto/audit.log",
 			"graphify-out/auto/audit.log.1",

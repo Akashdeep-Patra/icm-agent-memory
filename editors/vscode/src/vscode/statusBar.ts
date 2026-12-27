@@ -46,6 +46,17 @@ export class StatusBar implements vscode.Disposable {
       return;
     }
 
+    tooltip.appendMarkdown(
+      `- CLI: \`${state.cli.path ?? 'PATH'}\`${state.cli.version ? ` (v${state.cli.version})` : ''} · ${state.cli.source ?? 'auto'}\n`,
+    );
+    const version = state.versionStatus;
+    tooltip.appendMarkdown(
+      `- Extension: v${version.extensionVersion} · expected CLI v${version.expectedCliVersion}\n`,
+    );
+    for (const message of version.messages) {
+      tooltip.appendMarkdown(`- ${message}\n`);
+    }
+
     if (!state.root) {
       this.item.text = '$(circle-outline) ICM: no folder';
       this.item.command = 'icm.open';
@@ -70,11 +81,17 @@ export class StatusBar implements vscode.Disposable {
       return;
     }
 
+    if (version.relation === 'newer' || version.incompatible) {
+      this.item.text = version.incompatible ? '$(warning) ICM: CLI too old' : '$(warning) ICM: update extension';
+      this.item.command = 'icm.updateCli';
+      this.item.tooltip = tooltip;
+      return;
+    }
+
     const lessonLabel = `${state.lessons.length} lesson${state.lessons.length === 1 ? '' : 's'}`;
     const graphLabel = state.graph.exists ? formatAge(state.graph.updatedAt) : 'not built';
     this.item.text = `$(check) ICM: ${lessonLabel} · graph ${graphLabel}`;
     this.item.command = 'icm.open';
-    tooltip.appendMarkdown(`- CLI: \`${state.cli.path ?? 'PATH'}\`${state.cli.version ? ` (v${state.cli.version})` : ''}\n`);
     tooltip.appendMarkdown(`- Lessons: ${state.lessons.length}\n`);
     tooltip.appendMarkdown(
       state.graph.exists

@@ -138,34 +138,6 @@ func (a *app) uninstallHook(root, event string) (removed, changed bool, err erro
 	return true, true, nil
 }
 
-func (a *app) installHooksForInit(root string) (installed, skipped []string, err error) {
-	gitDir := a.hookGitDir(root)
-	if st, statErr := a.fs.Stat(gitDir); statErr != nil || !st.IsDir() {
-		return nil, nil, nil
-	}
-	cfg, err := a.loadAutoConfig(root)
-	if err != nil {
-		return nil, nil, err
-	}
-	if !autoEnabled(a, cfg) {
-		return nil, nil, nil
-	}
-	for _, event := range configuredHookEvents(cfg) {
-		changed, err := a.installHook(root, event)
-		if err != nil {
-			if errors.Is(err, errForeignHook) {
-				skipped = append(skipped, hookEventPath(gitDir, event))
-				continue
-			}
-			return installed, skipped, err
-		}
-		if changed {
-			installed = append(installed, hookEventPath(gitDir, event))
-		}
-	}
-	return installed, skipped, nil
-}
-
 func (a *app) cmdHook(root string, args []string) int {
 	gitDir := a.hookGitDir(root)
 	sub := ""
@@ -233,6 +205,24 @@ func (a *app) cmdHook(root string, args []string) int {
 	}
 }
 
+// hasCursorRule accepts the generated Cursor rule file or any custom .mdc rule
+// in .cursor/rules. Projects often keep their own rule file name.
+func (a *app) hasCursorRule(root string) bool {
+	if _, err := a.fs.Stat(filepath.Join(root, filepath.FromSlash(cursorRulePath))); err == nil {
+		return true
+	}
+	entries, err := a.fs.ReadDir(filepath.Join(root, ".cursor", "rules"))
+	if err != nil {
+		return false
+	}
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(strings.ToLower(e.Name()), ".mdc") {
+			return true
+		}
+	}
+	return false
+}
+
 func (a *app) cmdDoctor(root string) int {
 	failed := false
 	ok := func(label string, pass bool) {
@@ -253,10 +243,13 @@ func (a *app) cmdDoctor(root string) int {
 	ok("ICM folders exist (run 'icm init' if missing)", icmOK)
 
 	filesOK := true
-	for _, rel := range []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md", cursorRulePath} {
+	for _, rel := range []string{"AGENTS.md", "CLAUDE.md", "GEMINI.md"} {
 		if _, err := a.fs.Stat(filepath.Join(root, filepath.FromSlash(rel))); err != nil {
 			filesOK = false
 		}
+	}
+	if !a.hasCursorRule(root) {
+		filesOK = false
 	}
 	ok("harness rule files exist", filesOK)
 	ok("cleanup refuses unsafe base path", !a.isSafeBase("/") && !a.isSafeBase(string(filepath.Separator)))

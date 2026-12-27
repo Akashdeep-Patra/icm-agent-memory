@@ -147,6 +147,28 @@ func TestCmdDoctor(t *testing.T) {
 		assert.Contains(t, out, "doctor: some checks failed")
 	})
 
+	t.Run("accepts a custom Cursor rule filename", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".")
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		require.NoError(t, te.app.fs.Remove(te.path(".cursor/rules/icm-agent-memory.mdc")))
+		te.write(".cursor/rules/mcp-sources.mdc", "---\ndescription: project rule\n---\n")
+		te.clearOutput()
+		require.Equal(t, 0, te.app.cmdDoctor(te.root))
+		assert.Contains(t, te.stdout.String(), "ok   - harness rule files exist")
+	})
+
+	t.Run("fails when .cursor rules folder has no mdc file", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".")
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		require.NoError(t, te.app.fs.Remove(te.path(".cursor/rules/icm-agent-memory.mdc")))
+		te.write(".cursor/rules/notes.txt", "not a rule file\n")
+		te.clearOutput()
+		require.Equal(t, 1, te.app.cmdDoctor(te.root))
+		assert.Contains(t, te.stdout.String(), "FAIL - harness rule files exist")
+	})
+
 	t.Run("home lookup error skips the home check", func(t *testing.T) {
 		te := newTestEnv(t)
 		te.mkdir(".")
@@ -217,48 +239,38 @@ func TestHookInstallDoesNotRewriteUnchangedHook(t *testing.T) {
 	assert.NotContains(t, te.stdout.String(), "installed:")
 }
 
-func TestInitCreatesAutoConfigAndInstallsHooks(t *testing.T) {
-	t.Run("installs managed hook", func(t *testing.T) {
+func TestInitDoesNotInstallHooksAutomatically(t *testing.T) {
+	t.Run("creates auto config and leaves hooks untouched", func(t *testing.T) {
 		te := newTestEnv(t)
 		te.mkdir(".git")
 		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
 		assert.True(t, te.exists("icm/auto.json"))
+		assert.False(t, te.exists(".git/hooks/post-commit"))
+		assert.Contains(t, te.stdout.String(), "hooks: not installed")
+		assert.Contains(t, te.stdout.String(), "icm hook install")
+	})
+
+	t.Run("keeps foreign hook untouched", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".git")
+		te.write(".git/hooks/post-commit", "#!/bin/sh\necho foreign\n")
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		assert.Equal(t, "#!/bin/sh\necho foreign\n", te.read(".git/hooks/post-commit"))
+	})
+
+	t.Run("explicit hook install uses configured events", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".git")
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		require.Equal(t, 0, te.app.cmdHook(te.root, []string{"install"}))
 		assert.Equal(t, hookBody, te.read(".git/hooks/post-commit"))
-		assert.Contains(t, te.stdout.String(), "hook installed:")
 	})
 
-	t.Run("keeps foreign hook and reports skip", func(t *testing.T) {
-		te := newTestEnv(t)
-		te.mkdir(".git")
-		te.write("icm/auto.json", `{"hooks":{"post_commit":true,"post_merge":true}}`)
-		te.write(".git/hooks/post-merge", "#!/bin/sh\necho foreign\n")
-		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
-		assert.Contains(t, te.read(".git/hooks/post-commit"), hookMarker)
-		assert.Equal(t, "#!/bin/sh\necho foreign\n", te.read(".git/hooks/post-merge"))
-		assert.Contains(t, te.stdout.String(), "hook skipped (existing hook):")
-	})
-
-	t.Run("does not install when disabled", func(t *testing.T) {
-		te := newTestEnv(t)
-		te.mkdir(".git")
-		te.write("icm/auto.json", `{"enabled":false}`)
-		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
-		assert.False(t, te.exists(".git/hooks/post-commit"))
-	})
-
-	t.Run("respects env disable", func(t *testing.T) {
-		te := newTestEnv(t)
-		te.mkdir(".git")
-		te.env["ICM_AUTO"] = "0"
-		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
-		assert.False(t, te.exists(".git/hooks/post-commit"))
-	})
-
-	t.Run("no git repo skips hooks", func(t *testing.T) {
+	t.Run("no git repo has no hook hint", func(t *testing.T) {
 		te := newTestEnv(t)
 		te.mkdir(".")
 		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
 		assert.True(t, te.exists("icm/auto.json"))
-		assert.NotContains(t, te.stdout.String(), "hook installed:")
+		assert.NotContains(t, te.stdout.String(), "hooks: not installed")
 	})
 }

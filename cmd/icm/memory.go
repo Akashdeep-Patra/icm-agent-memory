@@ -349,6 +349,8 @@ func (a *app) cmdGuide(root string) int {
 	}
 	if !cfg.Cleanup.Enabled {
 		fmt.Fprintln(a.stdout, "[4] Cleanup disabled (cleanup.enabled=false)")
+	} else if custom := customCleanupPatterns(resolveCleanupPatterns(cfg.Cleanup.Patterns)); len(custom) > 0 {
+		fmt.Fprintf(a.stdout, "[4] Cleanup skipped: custom cleanup.patterns need review (%s); run 'icm clean --yes' after review\n", strings.Join(custom, ", "))
 	} else {
 		fmt.Fprintln(a.stdout, "[4] Auto-cleaning stale artifacts...")
 		opts := a.cleanupOptionsFromConfig(root, cfg, false)

@@ -30,6 +30,29 @@ export function isStageId(value: string): value is StageId {
 
 export type CliSource = 'config' | 'bundled' | 'managed' | 'path' | 'common' | null;
 
+export type UpdatePolicy = 'off' | 'prompt' | 'auto';
+
+export type CliVersionRelation = 'missing' | 'unknown' | 'match' | 'older' | 'newer';
+
+export interface VersionStatus {
+  extensionVersion: string;
+  expectedCliVersion: string;
+  minCliVersion: string;
+  cliVersion?: string;
+  latestCliVersion?: string;
+  latestExtensionVersion?: string;
+  cliFound: boolean;
+  relation: CliVersionRelation;
+  incompatible: boolean;
+  cliUpdateAvailable: boolean;
+  cliUpdateTarget?: string;
+  extensionUpdateAvailable: boolean;
+  canAutoUpdateCli: boolean;
+  messages: string[];
+  checkedAt?: string;
+  error?: string;
+}
+
 export interface CliInfo {
   found: boolean;
   path?: string;
@@ -161,6 +184,7 @@ export interface McpPlan {
   selectedAgents: string[];
   includeGlobal: boolean;
   files: McpPlanFile[];
+  warnings?: string[];
   errors: string[];
 }
 
@@ -228,6 +252,7 @@ export interface IcmState {
 export interface ViewModel extends IcmState {
   busy: string | null;
   lastResult: LastResult | null;
+  versionStatus: VersionStatus;
 }
 
 export type WebviewMessage =
@@ -245,6 +270,9 @@ export type WebviewMessage =
   | { type: 'openGraph' }
   | { type: 'openGraphLive' }
   | { type: 'updateGraph' }
+  | { type: 'updateCli' }
+  | { type: 'checkUpdates' }
+  | { type: 'openExtension' }
   | { type: 'mcpTest' }
   | { type: 'mcpConnect'; target: McpTargetId }
   | { type: 'mcpDisconnect'; target: string }

@@ -34,7 +34,7 @@ func renderGraphHTML(g *Graph) string {
 	return strings.Replace(out, "__GRAPH_JSON__", safe, 1)
 }
 
-const graphDashboardCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'self'"
+const graphDashboardCSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'self'; frame-ancestors 'self' vscode-webview: vscode-file:; base-uri 'none'; form-action 'none'"
 
 type graphDashboard struct {
 	a            *app

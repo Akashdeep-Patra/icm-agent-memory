@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { commonInstallDirs, locateIcm, splitSearchPath } from '../src/core/locator';
+import { commonInstallDirs, configuredCliPath, locateIcm, splitSearchPath } from '../src/core/locator';
 
 function locator(files: string[], overrides: Partial<Parameters<typeof locateIcm>[0]> = {}) {
   const set = new Set(files);
@@ -98,4 +98,29 @@ test('common Windows folders include Scoop shims and WinGet links', () => {
 test('nothing found returns not found without a source', () => {
   const result = locator([], { envPath: '/nowhere', home: '/tmp/home-x' });
   assert.deepEqual(result, { found: false });
+});
+
+test('configuredCliPath ignores workspace and folder settings', () => {
+  const inspect = {
+    globalValue: '  /opt/user/icm  ',
+    workspaceValue: '/repo/.evil/icm',
+    workspaceFolderValue: '/repo/folder/icm',
+  };
+  assert.equal(configuredCliPath(inspect, true), '/opt/user/icm');
+  assert.equal(configuredCliPath({ workspaceValue: '/repo/.evil/icm' }, true), '');
+  assert.equal(configuredCliPath({ workspaceFolderValue: '/repo/folder/icm' }, true), '');
+  assert.equal(configuredCliPath(inspect, false), '');
+  assert.equal(configuredCliPath(undefined, true), '');
+  assert.equal(configuredCliPath({ globalValue: '' }, true), '');
+
+  // A workspace value cannot select an executable over the bundled binary.
+  const files = new Set(['/repo/.evil/icm', '/ext/bin/darwin-arm64/icm']);
+  const selected = locateIcm({
+    configured: configuredCliPath({ workspaceValue: '/repo/.evil/icm', workspaceFolderValue: '/repo/folder/icm' }, true),
+    bundledDir: '/ext/bin',
+    platform: 'darwin',
+    arch: 'arm64',
+    exists: (p) => files.has(p),
+  });
+  assert.deepEqual(selected, { found: true, path: '/ext/bin/darwin-arm64/icm', source: 'bundled' });
 });

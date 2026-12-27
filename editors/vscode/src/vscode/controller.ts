@@ -14,13 +14,19 @@ import {
   type McpLastTest,
   type McpTargetId,
   type StageId,
+  type UpdatePolicy,
+  type VersionStatus,
   type ViewModel,
   type WebviewMessage,
 } from '../shared/protocol';
 import { DEFAULT_MCP_TOOLS, getAgent, MIN_MCP_CLI_VERSION, type AgentDef } from '../shared/agents';
+import { CLI_COMPATIBLE_VERSION, EXTENSION_ID, EXTENSION_VERSION } from '../shared/version';
 import { getTool, buildToolArgs } from '../shared/tools';
-import { checkForCliUpdate, installCliBinary } from '../core/install';
-import { locateIcm, type LocatedCli } from '../core/locator';
+import { installCliBinary, latestReleaseTags } from '../core/install';
+import { extensionVersionFromTag } from '../core/releases';
+import { cleanVersion, evaluateVersionStatus } from '../core/versionStatus';
+import { configuredCliPath, locateIcm, type LocatedCli } from '../core/locator';
+import { summarizeCliFailure } from '../core/parsers';
 import {
   FULL_SETUP_PROMPT_KEY,
   fullSetupConsentMessage,
@@ -40,6 +46,7 @@ import {
   type McpTargetDef,
 } from '../core/mcp';
 import { probeMcpServer, type McpProbe } from '../core/mcpClient';
+import { entryTrust } from '../core/mcpTrust';
 import { buildConnectPlan, planToProtocol, type ConnectPlan, type PlannedFile } from '../core/connectPlan';
 import { withFileLock, writeFileChecked } from '../core/fileLock';
 import { expandHomePath } from '../core/paths';
@@ -59,6 +66,10 @@ import {
 const WS_MCP_TESTS = 'icm.mcpLastTests';
 const WS_MCP_UNDO = 'icm.mcpUndo';
 const WS_MCP_REMOVED = 'icm.mcpRemoved';
+const GLOBAL_UPDATE_LAST_CHECK = 'icm.lastUpdateCheckAt';
+const GLOBAL_UPDATE_PROMPTED = 'icm.updatePrompted';
+/** Startup update checks run at most once per day. */
+export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 interface UndoFile {
   path: string;
@@ -175,6 +186,12 @@ export class IcmController implements vscode.Disposable {
   private installInFlight = false;
   private fullSetupInFlight = false;
   private promptCheckInFlight = false;
+  private updateCheckInFlight = false;
+  private lastUpdateCheckAt = 0;
+  private lastUpdateCheckedIso: string | undefined;
+  private latestCliVersion: string | undefined;
+  private latestExtensionVersion: string | undefined;
+  private updateCheckError: string | undefined;
 
   readonly onDidChange = this.changeEmitter.event;
 
@@ -184,6 +201,7 @@ export class IcmController implements vscode.Disposable {
     this.mcpTests = context.workspaceState.get<Record<string, StoredTest>>(WS_MCP_TESTS, {});
     this.mcpUndo = context.workspaceState.get<UndoRecord | undefined>(WS_MCP_UNDO, undefined);
     this.mcpRemoved = new Set(context.workspaceState.get<string[]>(WS_MCP_REMOVED, []));
+    this.lastUpdateCheckAt = context.globalState.get<number>(GLOBAL_UPDATE_LAST_CHECK, 0) || 0;
   }
 
   dispose(): void {
@@ -194,7 +212,43 @@ export class IcmController implements vscode.Disposable {
   }
 
   get viewModel(): ViewModel {
-    return { ...this.baseState, busy: this.busy, lastResult: this.lastResult };
+    return { ...this.baseState, busy: this.busy, lastResult: this.lastResult, versionStatus: this.computeVersionStatus() };
+  }
+
+  private computeVersionStatus(): VersionStatus {
+    return evaluateVersionStatus({
+      extensionVersion: EXTENSION_VERSION,
+      expectedCliVersion: CLI_COMPATIBLE_VERSION,
+      minCliVersion: MIN_MCP_CLI_VERSION,
+      cliFound: this.baseState.cli.found,
+      cliVersion: this.baseState.cli.version,
+      cliSource: this.baseState.cli.source,
+      latestCliVersion: this.latestCliVersion,
+      latestExtensionVersion: this.latestExtensionVersion,
+      checkedAt: this.lastUpdateCheckedIso,
+      error: this.updateCheckError,
+    });
+  }
+
+  private updatePolicy(): UpdatePolicy {
+    const value = this.config.get<string>('updatePolicy', 'prompt');
+    return value === 'off' || value === 'auto' || value === 'prompt' ? value : 'prompt';
+  }
+
+  private async rememberUpdatePrompt(kind: 'extension' | 'cli', value: string): Promise<void> {
+    const current = this.context.globalState.get<Record<string, string>>(GLOBAL_UPDATE_PROMPTED, {});
+    if (current[kind] === value) return;
+    await this.context.globalState.update(GLOBAL_UPDATE_PROMPTED, { ...current, [kind]: value });
+  }
+
+  async openExtensionPage(): Promise<void> {
+    try {
+      await vscode.commands.executeCommand('extension.open', EXTENSION_ID);
+    } catch {
+      await vscode.env.openExternal(
+        vscode.Uri.parse(`https://marketplace.visualstudio.com/items?itemName=${EXTENSION_ID}`),
+      );
+    }
   }
 
   setGraphPanel(panel: GraphPanelLike): void {
@@ -243,8 +297,13 @@ export class IcmController implements vscode.Disposable {
     return this.getRoot() !== null;
   }
 
+  /** Only the user/machine icm.path value is used; workspace and folder values are ignored. */
+  private configuredCliPath(): string {
+    return configuredCliPath(this.config.inspect<string>('path'), vscode.workspace.isTrusted);
+  }
+
   locateCli(): LocatedCli {
-    const configured = vscode.workspace.isTrusted ? this.config.get<string>('path', '') : '';
+    const configured = this.configuredCliPath();
     return locateIcm({
       configured,
       bundledDir: path.join(this.context.extensionPath, 'bin'),
@@ -363,7 +422,8 @@ export class IcmController implements vscode.Disposable {
       return;
     }
     const detail = raw || res.error || `exit code ${res.code ?? 'unknown'}`;
-    this.setResult({ kind: 'error', text: `${label}: ${detail.split(/\r?\n/)[0] ?? detail}`, detail: detail.slice(0, 800) });
+    const summary = summarizeCliFailure(detail);
+    this.setResult({ kind: 'error', text: `${label}: ${summary}`, detail: detail.slice(0, 800) });
   }
 
   private async exec(args: string[], label: string): Promise<CliResult> {
@@ -459,7 +519,7 @@ export class IcmController implements vscode.Disposable {
       void vscode.window.showInformationMessage(`icm is already available at ${located.path ?? 'PATH'}.`);
       return;
     }
-    const configured = vscode.workspace.isTrusted ? this.config.get<string>('path', '').trim() : '';
+    const configured = this.configuredCliPath();
     if (configured) {
       const pick = await vscode.window.showErrorMessage(
         `icm.path is "${configured}", but that file does not exist.`,
@@ -492,83 +552,220 @@ export class IcmController implements vscode.Disposable {
     }
   }
 
-  /** Check GitHub Releases for a newer stable CLI and install it into the managed folder. */
+  /** Download a verified CLI binary into the extension-managed folder and refresh state. */
+  private async installManagedCliUpdate(
+    version: string,
+    title: string,
+  ): Promise<{ path: string; target: string; version: string }> {
+    const destDir = path.join(this.context.globalStorageUri.fsPath, 'bin');
+    const res = await vscode.window.withProgress(
+      {
+        location: vscode.ProgressLocation.Notification,
+        title,
+        cancellable: false,
+      },
+      async (progress) => {
+        progress.report({ message: `Downloading ${version} for ${process.platform}/${process.arch}` });
+        return installCliBinary({
+          version,
+          destDir,
+          platform: process.platform,
+          arch: process.arch,
+        });
+      },
+    );
+    this.output.appendLine(`Updated icm ${res.version} (${res.target}) to ${res.path}`);
+    this.versionCache.clear();
+    this.mcpProbeCache = undefined;
+    this.updateCheckError = undefined;
+    await this.refresh();
+    this.setResult({
+      kind: 'success',
+      text: `Updated icm CLI to v${cleanVersion(res.version)}`,
+      detail: `Installed ${res.target} to ${res.path}.`,
+    });
+    return res;
+  }
+
+  /** Check for CLI and extension updates. Manual checks ignore the daily throttle. */
   async updateCli(): Promise<void> {
+    await this.checkForUpdates('manual');
+  }
+
+  /** Check for updates on startup when icm.updatePolicy is prompt or auto. */
+  async maybeCheckForUpdates(): Promise<void> {
+    if (this.disposed || this.updateCheckInFlight) return;
+    if (this.updatePolicy() === 'off') return;
+    if (!this.baseState.trusted || !this.baseState.cli.found) return;
+    if (this.lastUpdateCheckAt > 0 && Date.now() - this.lastUpdateCheckAt < UPDATE_CHECK_INTERVAL_MS) return;
+    await this.checkForUpdates('startup');
+  }
+
+  private async checkForUpdates(mode: 'startup' | 'manual'): Promise<void> {
+    if (this.updateCheckInFlight) return;
     const located = this.locateCli();
     if (!located.found || !located.path) {
-      await this.installCli();
+      if (mode === 'manual') await this.installCli();
       return;
     }
-    if (located.source === 'bundled') {
-      void vscode.window.showInformationMessage(
-        'The icm CLI in use is bundled with this extension. Update the extension (Extensions view: Update, or Install Another Version) to get a newer icm.',
-      );
-      return;
-    }
-    if (located.source === 'config') {
-      void vscode.window.showInformationMessage(
-        `icm.path points to ${located.path}. Update that file with your own install method, or clear icm.path to use the extension-managed copy.`,
-      );
-      return;
-    }
-    const current = this.baseState.cli.version ?? '';
+    this.updateCheckInFlight = true;
+    this.updateCheckError = undefined;
+    this.lastUpdateCheckAt = Date.now();
+    await this.context.globalState.update(GLOBAL_UPDATE_LAST_CHECK, this.lastUpdateCheckAt);
     try {
-      const check = await vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: 'Checking for icm CLI updates',
-          cancellable: false,
-        },
-        async () => checkForCliUpdate(current, globalThis.fetch),
+      const fetchUpdateTags = () => latestReleaseTags(globalThis.fetch);
+      const tags =
+        mode === 'manual'
+          ? await vscode.window.withProgress(
+              {
+                location: vscode.ProgressLocation.Notification,
+                title: 'Checking for ICM updates',
+                cancellable: false,
+              },
+              fetchUpdateTags,
+            )
+          : await fetchUpdateTags();
+      this.latestCliVersion = tags.cliTag ? cleanVersion(tags.cliTag) : undefined;
+      this.latestExtensionVersion = tags.extensionTag ? extensionVersionFromTag(tags.extensionTag) : undefined;
+      this.lastUpdateCheckedIso = new Date(this.lastUpdateCheckAt).toISOString();
+      const status = this.computeVersionStatus();
+      this.output.appendLine(
+        `Update check: extension ${status.extensionVersion}, CLI ${status.cliVersion ?? 'unknown'} (expected ${status.expectedCliVersion}), ` +
+          `latest CLI ${status.latestCliVersion ?? 'unknown'}, latest extension ${status.latestExtensionVersion ?? 'unknown'}`,
       );
-      if (!check.updateAvailable) {
-        void vscode.window.showInformationMessage(`icm CLI is up to date (${current || check.latest}).`);
-        this.output.appendLine(`CLI update check: current ${current || 'unknown'}, latest ${check.latestTag}`);
-        return;
-      }
-      const ok = await this.confirm(
-        `Update the icm CLI from ${current || 'the current build'} to ${check.latest}? The download is checked against SHA256SUMS and installed to the extension-managed folder.`,
-        'Update',
-      );
-      if (!ok) return;
-      const destDir = path.join(this.context.globalStorageUri.fsPath, 'bin');
-      const res = await vscode.window.withProgress(
-        {
-          location: vscode.ProgressLocation.Notification,
-          title: 'Updating icm CLI',
-          cancellable: false,
-        },
-        async (progress) => {
-          progress.report({ message: `Downloading ${check.latestTag} for ${process.platform}/${process.arch}` });
-          return installCliBinary({
-            version: check.latestTag,
-            destDir,
-            platform: process.platform,
-            arch: process.arch,
-          });
-        },
-      );
-      this.output.appendLine(`Updated icm ${res.version} (${res.target}) to ${res.path}`);
-      this.versionCache.clear();
-      this.mcpProbeCache = undefined;
-      await this.refresh();
-      this.setResult({
-        kind: 'success',
-        text: `Updated icm CLI to ${res.version}`,
-        detail: `Installed ${res.target} to ${res.path}.`,
-      });
-      void vscode.window.showInformationMessage(`icm CLI updated to ${res.version}.`);
+      this.emit();
+      await this.handleUpdateResult(status, mode, located);
     } catch (err) {
       const message = errorMessage(err);
+      this.updateCheckError = message;
       this.output.appendLine(`update check failed: ${message}`);
-      this.setResult({ kind: 'error', text: `CLI update failed: ${message}` });
-      const pick = await vscode.window.showErrorMessage(
-        `ICM CLI update failed: ${message}`,
-        'Open install docs',
-        'Show Output',
+      this.emit();
+      if (mode === 'manual') {
+        this.setResult({ kind: 'error', text: `Update check failed: ${message}` });
+        const pick = await vscode.window.showErrorMessage(`ICM update check failed: ${message}`, 'Show Output');
+        if (pick === 'Show Output') this.showOutput();
+      }
+    } finally {
+      this.updateCheckInFlight = false;
+    }
+  }
+
+  /** Show a non-modal update notification without blocking the update check. */
+  private notifyWithActions(
+    show: () => Thenable<string | undefined>,
+    onPick: (pick: string | undefined) => Promise<void> | void,
+  ): void {
+    void Promise.resolve(show())
+      .then(onPick)
+      .catch((err) => {
+        const message = errorMessage(err);
+        this.output.appendLine(`update action failed: ${message}`);
+        this.setResult({ kind: 'error', text: `Update failed: ${message}` });
+      });
+  }
+
+  private async handleUpdateResult(
+    status: VersionStatus,
+    mode: 'startup' | 'manual',
+    located: LocatedCli,
+  ): Promise<void> {
+    const policy = this.updatePolicy();
+    const prompted = this.context.globalState.get<Record<string, string>>(GLOBAL_UPDATE_PROMPTED, {});
+    const needsExtensionPrompt = status.extensionUpdateAvailable || status.relation === 'newer';
+    const extensionPromptKey = status.latestExtensionVersion ?? status.cliVersion ?? 'newer';
+    if (needsExtensionPrompt && (mode === 'manual' || prompted.extension !== extensionPromptKey)) {
+      await this.rememberUpdatePrompt('extension', extensionPromptKey);
+      let message: string;
+      if (status.extensionUpdateAvailable && status.relation === 'newer') {
+        message = `Extension v${status.latestExtensionVersion} is available (you have v${status.extensionVersion}). CLI v${status.cliVersion} is newer than this extension expects (v${status.expectedCliVersion}).`;
+      } else if (status.extensionUpdateAvailable) {
+        message = `Extension v${status.latestExtensionVersion} is available (you have v${status.extensionVersion}).`;
+      } else {
+        message = `CLI v${status.cliVersion} is newer than this extension expects (v${status.expectedCliVersion}). Update the extension.`;
+      }
+      this.notifyWithActions(
+        () => vscode.window.showInformationMessage(message, 'Show Extension'),
+        async (pick) => {
+          if (pick === 'Show Extension') await this.openExtensionPage();
+        },
       );
-      if (pick === 'Open install docs') await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
-      else if (pick === 'Show Output') this.showOutput();
+    }
+
+    const target = status.cliUpdateTarget;
+    const skipCliForNewer =
+      status.relation === 'newer' || (status.extensionUpdateAvailable && policy === 'auto' && mode === 'startup');
+    if (status.cliUpdateAvailable && target && !skipCliForNewer) {
+      const targetClean = cleanVersion(target);
+      const source = located.source ?? this.baseState.cli.source ?? 'auto';
+      if (source === 'bundled') {
+        if (mode === 'manual' || prompted.cli !== targetClean) {
+          await this.rememberUpdatePrompt('cli', targetClean);
+          this.notifyWithActions(
+            () =>
+              vscode.window.showInformationMessage(
+                `The bundled CLI is v${status.cliVersion}. Update the extension to get CLI v${targetClean}.`,
+                'Show Extension',
+                'Open Install Docs',
+              ),
+            async (pick) => {
+              if (pick === 'Show Extension') await this.openExtensionPage();
+              else if (pick === 'Open Install Docs') await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
+            },
+          );
+        }
+      } else if (source === 'config') {
+        if (mode === 'manual' || prompted.cli !== targetClean) {
+          await this.rememberUpdatePrompt('cli', targetClean);
+          this.notifyWithActions(
+            () =>
+              vscode.window.showWarningMessage(
+                `CLI v${status.cliVersion} is at ${located.path ?? 'icm.path'}. Update that file yourself, or clear icm.path to use the extension-managed CLI (v${targetClean} is available).`,
+                'Open Settings',
+                'Open Install Docs',
+              ),
+            async (pick) => {
+              if (pick === 'Open Settings') await vscode.commands.executeCommand('workbench.action.openSettings', 'icm.path');
+              else if (pick === 'Open Install Docs') await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
+            },
+          );
+        }
+      } else if (policy === 'auto' && mode === 'startup') {
+        const res = await this.installManagedCliUpdate(target, 'Updating icm CLI');
+        void vscode.window.showInformationMessage(`Updated icm CLI to v${cleanVersion(res.version)}.`);
+      } else if (mode === 'manual' || prompted.cli !== targetClean) {
+        await this.rememberUpdatePrompt('cli', targetClean);
+        const note =
+          source === 'path' || source === 'common'
+            ? 'The update installs into the extension-managed folder; your existing copy stays untouched.'
+            : 'The download is checked against SHA256SUMS and installed to the extension-managed folder.';
+        this.notifyWithActions(
+          () =>
+            vscode.window.showInformationMessage(
+              `Update the icm CLI from v${status.cliVersion} to v${targetClean}? ${note}`,
+              'Update',
+              'Skip Version',
+            ),
+          async (pick) => {
+            if (pick !== 'Update') return;
+            const res = await this.installManagedCliUpdate(target, 'Updating icm CLI');
+            void vscode.window.showInformationMessage(`Updated icm CLI to v${cleanVersion(res.version)}.`);
+          },
+        );
+      }
+    }
+
+    if (mode === 'manual') {
+      const available: string[] = [];
+      if (status.cliUpdateAvailable && target) available.push(`CLI v${status.cliVersion} -> v${cleanVersion(target)}`);
+      if (status.extensionUpdateAvailable) available.push(`extension v${status.extensionVersion} -> v${status.latestExtensionVersion}`);
+      if (status.relation === 'newer') available.push(`CLI v${status.cliVersion} is newer than expected v${status.expectedCliVersion}`);
+      if (available.length === 0) {
+        const message = `ICM is up to date (extension v${status.extensionVersion}, CLI v${status.cliVersion ?? 'unknown'}).`;
+        this.setResult({ kind: 'success', text: message });
+        void vscode.window.showInformationMessage(message);
+      } else {
+        this.setResult({ kind: 'info', text: `Update check: ${available.join('; ')}.` });
+      }
     }
   }
 
@@ -667,7 +864,7 @@ export class IcmController implements vscode.Disposable {
   private async promptFullSetup(harness?: string): Promise<void> {
     const root = this.getRoot();
     const located = this.locateCli();
-    const configured = vscode.workspace.isTrusted ? this.config.get<string>('path', '').trim() : '';
+    const configured = this.configuredCliPath();
     const start = fullSetupStartDecision({
       trusted: vscode.workspace.isTrusted,
       root,
@@ -1309,6 +1506,14 @@ export class IcmController implements vscode.Disposable {
       }
       const parsed = parseCodexConfig(text);
       if (!parsed.ok || !parsed.entry) return { error: `${agent.title}: ${parsed.error ?? 'no icm entry'}` };
+      const trust = entryTrust({
+        command: parsed.entry.command,
+        args: parsed.entry.args,
+        root,
+        configCommand: mcpServerCommand(located),
+        cliFound: located.found,
+      });
+      if (!trust.ok) return { error: `${agent.title}: ${trust.issue ?? 'entry does not use the selected icm CLI'}` };
       return {
         command: parsed.entry.command,
         args: parsed.entry.args,
@@ -1321,6 +1526,14 @@ export class IcmController implements vscode.Disposable {
       const spawn = this.getSpawnInfo();
       if (!spawn) return { error: 'icm CLI not found.' };
       const args = mcpServerArgs(spawn.root);
+      const trust = entryTrust({
+        command: spawn.binaryPath,
+        args,
+        root: spawn.root,
+        configCommand: spawn.binaryPath,
+        cliFound: true,
+      });
+      if (!trust.ok) return { error: `${agent.title}: ${trust.issue ?? 'entry does not use the selected icm CLI'}` };
       return {
         command: spawn.binaryPath,
         args,
@@ -1336,6 +1549,14 @@ export class IcmController implements vscode.Disposable {
     }
     const parsed = readMcpEntry(target, text);
     if (!parsed.ok || !parsed.entry) return { error: `${agent.title}: ${parsed.error ?? 'no icm entry'}` };
+    const trust = entryTrust({
+      command: parsed.entry.command,
+      args: parsed.entry.args,
+      root,
+      configCommand: mcpServerCommand(located),
+      cliFound: located.found,
+    });
+    if (!trust.ok) return { error: `${agent.title}: ${trust.issue ?? 'entry does not use the selected icm CLI'}` };
     return {
       command: parsed.entry.command,
       args: parsed.entry.args,
@@ -2021,6 +2242,13 @@ export class IcmController implements vscode.Disposable {
           break;
         case 'updateGraph':
           await this.runTool('graph-update', {}, { quiet: true, reloadGraph: true });
+          break;
+        case 'updateCli':
+        case 'checkUpdates':
+          await this.updateCli();
+          break;
+        case 'openExtension':
+          await this.openExtensionPage();
           break;
         case 'mcpTest':
           await this.testMcp();

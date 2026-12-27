@@ -27,7 +27,8 @@ if (!fs.existsSync(icmBin)) {
 
 // 1. Bundle size budgets (production build).
 const sizes = [
-  ['extension.js', 'dist/extension.js', 150 * 1024],
+  // Version checks, update policy, and security validation add about 8 KiB.
+  ['extension.js', 'dist/extension.js', 170 * 1024],
   ['webview.js', 'dist/webview.js', 350 * 1024],
   ['webview.css', 'dist/webview.css', 50 * 1024],
 ];

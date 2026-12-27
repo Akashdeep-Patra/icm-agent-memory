@@ -21,6 +21,12 @@ need uname
 need curl
 need mktemp
 
+# GitHub only. Refuse other protocols, redirects away from HTTPS, and downloads
+# larger than 64 MiB (same cap as the editor extension installer).
+gh_curl() {
+  curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 --max-time 120 --max-filesize 67108864 "$@"
+}
+
 os="$(uname -s | tr '[:upper:]' '[:lower:]')"
 case "$os" in
   darwin|linux) ;;
@@ -39,7 +45,7 @@ latest_cli_tag() {
   # The repository also publishes extension releases with extension-v tags, so
   # releases/latest can point to an extension release. Pick the newest stable
   # vX.Y.Z tag from the release list instead.
-  curl -fsSL "https://api.github.com/repos/${REPO}/releases?per_page=50" |
+  gh_curl "https://api.github.com/repos/${REPO}/releases?per_page=50" |
     tr -d '\r\n' |
     grep -o '"tag_name"[[:space:]]*:[[:space:]]*"v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*"' |
     head -n 1 |
@@ -50,20 +56,22 @@ if [ -n "$VERSION" ]; then
     v*) ;;
     *) VERSION="v$VERSION" ;;
   esac
-  base_url="https://github.com/${REPO}/releases/download/${VERSION}"
 else
   VERSION="$(latest_cli_tag || true)"
   [ -n "$VERSION" ] || fail "could not find the latest CLI release; set ICM_VERSION to a vX.Y.Z tag"
-  base_url="https://github.com/${REPO}/releases/download/${VERSION}"
 fi
+if ! printf '%s' "$VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'; then
+  fail "invalid release tag: ${VERSION} (expected vX.Y.Z)"
+fi
+base_url="https://github.com/${REPO}/releases/download/${VERSION}"
 
 tmpdir="$(mktemp -d)"
 cleanup() { rm -rf "$tmpdir"; }
 trap cleanup EXIT HUP INT TERM
 
 say "Downloading ${asset} from ${base_url} ..."
-curl -fsSL -o "${tmpdir}/${asset}" "${base_url}/${asset}" || fail "failed to download ${asset}"
-curl -fsSL -o "${tmpdir}/SHA256SUMS" "${base_url}/SHA256SUMS" || fail "failed to download SHA256SUMS"
+gh_curl -o "${tmpdir}/${asset}" "${base_url}/${asset}" || fail "failed to download ${asset}"
+gh_curl -o "${tmpdir}/SHA256SUMS" "${base_url}/SHA256SUMS" || fail "failed to download SHA256SUMS"
 
 expected="$(awk -v name="$asset" '$2 == name || $2 == "*" name { print $1; exit }' "${tmpdir}/SHA256SUMS")"
 [ -n "$expected" ] || fail "checksum for ${asset} not found in SHA256SUMS"

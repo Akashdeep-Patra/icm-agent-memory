@@ -57,7 +57,7 @@ cursor --install-extension AkashdeepPatra.icm-agent-memory    # Cursor
 
 The same package works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. It runs as a workspace extension, so it works over SSH, WSL, Dev Containers, and Codespaces.
 
-Extension `0.6.0` works with CLI `v1.6.0`. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
+Extension `0.7.0` works with CLI `v1.7.0`. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
 
 Choose one CLI path:
 
@@ -107,6 +107,7 @@ All commands are in the Command Palette under **ICM**:
 | `icm.autoRefresh` | `true` | Refresh the sidebar when ICM files change. |
 | `icm.releaseVersion` | `latest` | Release tag or `latest` used by **Install CLI** and full setup. |
 | `icm.promptFullSetup` | `true` | Ask once per workspace to install the `icm` CLI and set up the repository when the CLI is missing. |
+| `icm.updatePolicy` | `prompt` | `off` disables automatic checks. `prompt` checks once per day on startup and asks before updating. `auto` also installs CLI updates without asking when the CLI is managed, on `PATH`, or in a common install folder. |
 
 `icm.path` is a restricted configuration. Workspace values are ignored until the workspace is trusted.
 
@@ -120,7 +121,9 @@ All commands are in the Command Palette under **ICM**:
 - `icm clean`, `icm guide`, `icm init`, `icm connect`, and `icm hook install` ask for confirmation.
 - Lessons are plain Markdown and may contain secrets from code or logs. The extension shows the lesson text before save. Review lessons before you commit.
 - The live graph panel starts `icm graph serve` on a free localhost port and stops it when the panel closes or the extension deactivates. In remote workspaces the URL is mapped with `vscode.env.asExternalUri`, and only that forwarded host is allowed with `--allow-host`. The server listens on `127.0.0.1` only and rejects other `Host` headers.
-- **Check for CLI Updates** compares the CLI in use with the newest stable GitHub release, asks before installing, verifies SHA-256, caps downloads at 64 MiB, and writes the binary through a temporary file. For a bundled CLI, update the extension instead. For an `icm.path` binary, update that file with your own install method.
+- **Check for Updates** compares the CLI in use, the CLI this extension expects (`icm.cliVersion`), and the newest stable CLI and extension releases. The extension and CLI have separate version numbers (`0.7.0` expects CLI `1.7.0`), so the sidebar health strip, footer, status bar tooltip, and **Version check** card show the extension version, expected CLI version, and selected CLI version separately. It reports whether the CLI is missing, older, newer, unknown, below the minimum supported CLI `1.3.3`, or matches.
+- Updates work like this: the CLI update target is the expected CLI when yours is older, otherwise the newest CLI release. Extension updates open the extension page. A bundled CLI points to an extension update. A binary set by `icm.path` points to `icm.path` settings or the install docs. Every CLI download asks before installing unless `icm.updatePolicy` is `auto` and the CLI is managed, on `PATH`, or in a common folder; in those cases the update installs into the extension-managed folder and leaves an existing copy untouched. Downloads are verified with SHA-256, capped at 64 MiB, and written through a temporary file.
+- Startup checks run at most once per day when `icm.updatePolicy` is `prompt` or `auto`, and each available version is prompted once until you run **Check for Updates** again. `off` disables automatic checks but keeps the manual command.
 - Full setup asks for consent before any download or file write. It refuses untrusted workspaces, missing folders, and an invalid `icm.path`. It downloads only from GitHub Releases, checks `SHA256SUMS`, caps downloads at 64 MiB, and writes the binary atomically. It runs `icm init --harness auto` (existing files are not overwritten), connects one agent, and runs `icm doctor`. The prompt appears once per workspace; set `icm.promptFullSetup` to `false` to turn it off. A second setup or install cannot start while one is running.
 - MCP config files use a shared workspace lock with PID/time/token and stale-lock recovery, a conflict check, and atomic replace via a temporary file, so an interrupted write never leaves a half-written config. Tool arguments are validated against the documented options and passed after `--` where the CLI supports it.
 - The graph panel reuses the dashboard built into the `icm` binary (`graph.html` and `icm graph serve`). The sidebar is a React webview.

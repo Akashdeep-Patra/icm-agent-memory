@@ -696,10 +696,10 @@ function McpTab({ state }: { state: ViewModel }) {
             <Icon name="server" size={14} />
             Connections
           </h2>
-          <span className="meta">
-            {mcp.summary.configured} configured, {mcp.summary.verified} verified, {mcp.summary.needsAttention} needs attention
-          </span>
         </div>
+        <p className="meta mcp-summary-meta">
+          {mcp.summary.configured} configured, {mcp.summary.verified} verified, {mcp.summary.needsAttention} needs attention
+        </p>
         <p className="hint">
           A connection is a promise. Configured means the file entry is valid. Verified means the real command passed an MCP
           handshake, tool list, recall, version, and workspace check. MCP server verified does not prove an agent session is active.
@@ -832,6 +832,13 @@ function McpTab({ state }: { state: ViewModel }) {
                 <input type="checkbox" checked={includeGlobal} onChange={(e) => moveSelection(selected, e.target.checked)} disabled={!enabled} />
                 <span>Also write global files (~/.claude skill) — explicit opt-in</span>
               </label>
+            ) : null}
+            {plan.warnings && plan.warnings.length > 0 ? (
+              <ul className="mcp-plan-errors">
+                {plan.warnings.map((warning) => (
+                  <li key={warning} className="hint">{warning}</li>
+                ))}
+              </ul>
             ) : null}
             {plan.errors.length > 0 ? (
               <ul className="mcp-plan-errors">
@@ -1073,6 +1080,68 @@ function ConnectCard({ state }: { state: ViewModel }) {
   );
 }
 
+function VersionNotice({ state }: { state: ViewModel }) {
+  const version = state.versionStatus;
+  if (!state.trusted || !state.cli.found) return null;
+  const mismatch =
+    version.incompatible ||
+    version.relation === 'older' ||
+    version.relation === 'newer' ||
+    version.relation === 'unknown';
+  if (!mismatch && !version.cliUpdateAvailable && !version.extensionUpdateAvailable && version.messages.length === 0) {
+    return null;
+  }
+  const warn = version.incompatible || version.relation === 'newer';
+  return (
+    <section className={`card version-card ${warn ? 'version-warn' : 'version-info'}`} aria-labelledby="version-title">
+      <div className="card-head">
+        <span className="card-icon">
+          <Icon name={warn ? 'alert' : 'info'} size={15} />
+        </span>
+        <h2 id="version-title">Version check</h2>
+        <span className={`pill ${warn ? 'pill-error' : 'pill-accent'}`}>
+          {version.incompatible
+            ? 'CLI too old'
+            : version.relation === 'newer'
+              ? 'Update extension'
+              : version.cliUpdateAvailable || version.extensionUpdateAvailable
+                ? 'Update available'
+                : 'Version unknown'}
+        </span>
+      </div>
+      <p className="card-copy">
+        Extension <strong>v{version.extensionVersion}</strong> expects CLI <strong>v{version.expectedCliVersion}</strong>.
+        Selected CLI: <strong>{version.cliVersion ? `v${version.cliVersion}` : 'unknown'}</strong>.
+      </p>
+      {version.messages.length > 0 ? (
+        <ul className="version-messages">
+          {version.messages.map((message, index) => (
+            <li key={index}>{message}</li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="actions">
+        {version.cliUpdateTarget ? (
+          <button type="button" className="primary" onClick={() => post({ type: 'updateCli' })}>
+            <Icon name="refresh" size={13} />
+            Update CLI
+          </button>
+        ) : null}
+        {version.extensionUpdateAvailable || version.relation === 'newer' ? (
+          <button type="button" className="secondary" onClick={() => post({ type: 'openExtension' })}>
+            <Icon name="open" size={13} />
+            Show Extension
+          </button>
+        ) : null}
+        <button type="button" className="ghost" onClick={() => post({ type: 'checkUpdates' })}>
+          <Icon name="search" size={13} />
+          Check updates
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function HealthStrip({ state }: { state: ViewModel }) {
   if (!state.initialized) return null;
   const checks = state.doctor?.checks ?? [];
@@ -1093,8 +1162,12 @@ function HealthStrip({ state }: { state: ViewModel }) {
       </div>
       <dl className="health-grid">
         <div className="health-stat">
-          <dt>CLI</dt>
-          <dd title={state.cli.path}>{state.cli.version ?? 'found'}</dd>
+          <dt>CLI · ext</dt>
+          <dd
+            title={`CLI ${state.cli.version ?? 'unknown'} · extension ${state.versionStatus.extensionVersion} · expected CLI ${state.versionStatus.expectedCliVersion}`}
+          >
+            {(state.cli.version ?? 'found') + ' / ' + state.versionStatus.extensionVersion}
+          </dd>
         </div>
         <div className="health-stat">
           <dt>Harness</dt>
@@ -1227,6 +1300,7 @@ export function App() {
       <ResultBanner state={state} />
       <SetupPanel state={state} />
       <HealthStrip state={state} />
+      <VersionNotice state={state} />
 
       {state.initialized ? (
         <>
@@ -1262,11 +1336,17 @@ export function App() {
       ) : null}
 
       <footer className="footer">
-        <span className={`footer-status ${state.cli.found ? 'is-ok' : 'is-error'}`}>
+        <span className={`footer-status ${state.cli.found ? 'is-ok' : 'is-error'}`} title={state.cli.path ?? undefined}>
           <span className="status-dot" aria-hidden="true" />
-          <span>
+          <span title={state.versionStatus.messages.join(' ') || undefined}>
             {state.cli.found
-              ? `icm${state.cli.version ? ` v${state.cli.version}` : ''} · ${state.cli.source ?? 'auto'}`
+              ? `icm${state.cli.version ? ` v${state.cli.version}` : ''} · ${state.cli.source ?? 'auto'}${
+                  state.versionStatus.relation === 'older' || state.versionStatus.incompatible
+                    ? ' · CLI update needed'
+                    : state.versionStatus.relation === 'newer'
+                      ? ' · update extension'
+                      : ''
+                }`
               : 'icm not found'}
           </span>
         </span>

@@ -337,16 +337,8 @@ func (a *app) cmdInitLocked(root string, args []string) int {
 	if code := a.connectHarness(root, target, true, false); code != 0 {
 		return code
 	}
-	installedHooks, skippedHooks, err := a.installHooksForInit(root)
-	if err != nil {
-		fmt.Fprintln(a.stderr, "error:", err)
-		return 1
-	}
-	for _, p := range installedHooks {
-		fmt.Fprintf(a.stdout, "  hook installed: %s\n", p)
-	}
-	for _, p := range skippedHooks {
-		fmt.Fprintf(a.stdout, "  hook skipped (existing hook): %s\n", p)
+	if st, statErr := a.fs.Stat(a.hookGitDir(root)); statErr == nil && st.IsDir() {
+		fmt.Fprintln(a.stdout, "  hooks: not installed (run 'icm hook install' to enable automatic hooks)")
 	}
 	fmt.Fprintln(a.stdout, "Next: run 'icm doctor', then 'icm session' in your agent.")
 	return 0
