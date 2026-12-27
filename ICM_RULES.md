@@ -13,15 +13,19 @@ icm init --harness auto
 Set up a new repo. This creates ICM folders, rule files, and the lessons file without overwriting existing files.
 
 ```bash
-icm session                                         # start of session: detect harness, show rules and lessons
+icm session                                         # start of session: detect harness, show rules, health, and lessons
 icm recall                                          # load earlier lessons
+icm recall --query "database migrations" --budget 150  # load ranked lessons within a token budget
 icm mcp [--root <workspace>]                        # optional local MCP server on stdin/stdout (no network)
 icm guide                                           # run the ICM workflow
 icm remember "lesson text" 05-reflection            # save a lesson
 icm remember --pin "lesson text" 05-reflection     # save a critical lesson
 icm clean                                           # remove stale artifacts
 icm status                                          # show setup state
-icm doctor                                          # check guardrails
+icm doctor                                          # check guardrails and health
+icm doctor --fix                                    # repair safe health issues (missing baseline files, graph rebuild)
+icm doctor --strict                               # fail when health warnings remain (CI)
+icm metrics [--json] [--export PATH]                # local value metrics; aggregate counts only
 icm detect                                          # print detected harness
 icm connect [claude|cursor|codex|gemini|vscode|agents] [--with-global]  # connect a harness; global paths opt in
 icm graph update .                                  # build graph.json, GRAPH_REPORT.md, graph.html
@@ -35,7 +39,7 @@ icm hook install                                    # optional git post-commit c
 ## Guardrails
 
 1. **Plain files are the source of truth.** Lessons live in `graphify-out/memory/LESSONS.md`. Stage context lives in `icm/*/CONTEXT.md`. The graph lives in `graphify-out/graph.json`. Do not add a database. Core commands must not require MCP; `icm mcp` is an optional local stdio server only.
-2. **Recall first.** Run `icm session` or `icm recall` before starting work.
+2. **Recall first.** Run `icm session` or `icm recall` before starting work. Use `icm recall --query "task words"` to get ranked lessons inside a token budget.
 3. **Save after each stage.** Run `icm remember "text" <stage>` after finishing an ICM stage, or `icm remember --pin "text" <stage>` for critical lessons. Automatic capture saves only commit-message lines matching `memory.patterns` in `icm/auto.json`.
 4. **Cleanup is limited.** `clean`, `guide`, and `auto run` remove only paths selected by `cleanup.patterns` in `icm/auto.json` (defaults: `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`), plus empty directories when `remove_empty_dirs` is true. `cleanup.enabled: false` skips cleanup in all three. They never touch `.git`. They refuse `/`, the Windows root, and the home directory.
 5. **Do not delete source-of-truth files.** Never delete `icm/`, `graphify-out/memory/LESSONS.md`, `graphify-out/graph.json`, `SKILL.md`, or any tracked file.
@@ -63,6 +67,7 @@ These limits are documented truthfully. The implementation addresses them as fol
 
 6. **Lesson staleness via `decay_days`.** Set `decay_days` in `icm/auto.json` (default 0 = no decay). Lessons older than `decay_days` that are not pinned get a lower effective score during trimming, so they drop first. Use `icm remember --pin` to keep critical lessons forever.
 7. **`icm clean` honors `cleanup.enabled`.** `icm clean`, `icm guide`, and `icm auto run` all honor `cleanup.enabled`. When it is false, cleanup is skipped.
+8. **Graph and memory health is local and deterministic.** `icm graph update` skips `.gitignore` matches and build folders, so generated files do not pollute results. `icm graph query` ranks production code above tests, docs, and generated data, and its `--budget` counts the complete output. `icm doctor` reports stale, polluted, or mismatched graph state, stale or placeholder lessons, and untouched stage templates. `icm doctor --fix` repairs only safe items: it creates missing baseline files, never overwrites existing lessons or stage context, and rebuilds a missing, stale, or polluted graph. `icm metrics` stores local aggregate counts in `graphify-out/metrics.json`; exports contain no code, paths, query text, or lesson text. Set `ICM_NO_METRICS=1` to disable metrics writes.
 
 ## Files
 

@@ -466,24 +466,59 @@ func (a *app) connectHarness(root, target string, fromInit, withGlobal bool) int
 	}
 }
 
-func (a *app) cmdSession(root string) int {
+func (a *app) cmdSession(root string, args ...string) int {
+	query := ""
+	var pos []string
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--query" && i+1 < len(args):
+			query = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--query="):
+			query = strings.TrimPrefix(args[i], "--query=")
+		case strings.HasPrefix(args[i], "-"):
+			fmt.Fprintf(a.stderr, "error: unknown flag: %s\n", args[i])
+			return 2
+		default:
+			pos = append(pos, args[i])
+		}
+	}
+	if query == "" && len(pos) > 0 {
+		query = strings.Join(pos, " ")
+	}
 	harness := a.detectHarnessRuntime()
 	fmt.Fprintln(a.stdout, "=== icm session ===")
 	fmt.Fprintf(a.stdout, "harness: %s\n", harness)
 	fmt.Fprintf(a.stdout, "rule file: %s\n", ruleFileFor(harness))
+	if notice := a.sessionHealthNotice(root); notice != "" {
+		fmt.Fprintln(a.stdout, "health:", notice)
+	}
 	fmt.Fprintln(a.stdout)
 	fmt.Fprintln(a.stdout, "--- saved lessons ---")
-	data, err := a.fs.ReadFile(lessonsPath(root))
-	if err != nil {
-		fmt.Fprintln(a.stdout, "(no lessons yet)")
+	lessonCount := 0
+	lessonTokens := 0
+	if strings.TrimSpace(query) != "" {
+		out, count, tokens := a.selectLessonsText(root, query, 10, 0)
+		fmt.Fprint(a.stdout, out)
+		lessonCount, lessonTokens = count, tokens
 	} else {
-		lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
-		start := 0
-		if len(lines) > 30 {
-			start = len(lines) - 30
-		}
-		for _, l := range lines[start:] {
-			fmt.Fprintln(a.stdout, l)
+		data, err := a.fs.ReadFile(lessonsPath(root))
+		if err != nil {
+			fmt.Fprintln(a.stdout, "(no lessons yet)")
+		} else {
+			lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+			start := 0
+			if len(lines) > 30 {
+				start = len(lines) - 30
+			}
+			var shown strings.Builder
+			for _, l := range lines[start:] {
+				fmt.Fprintln(a.stdout, l)
+				shown.WriteString(l)
+				shown.WriteByte('\n')
+			}
+			lessonCount = len(parseLessonRecords(shown.String()))
+			lessonTokens = graphApproxTokens(shown.String())
 		}
 	}
 	fmt.Fprintln(a.stdout)
@@ -497,7 +532,10 @@ func (a *app) cmdSession(root string) int {
 	fmt.Fprintln(a.stdout, "--- next steps ---")
 	fmt.Fprintln(a.stdout, "  icm guide                        # run the workflow")
 	fmt.Fprintln(a.stdout, "  icm remember \"text\" <stage>      # save a lesson")
+	fmt.Fprintln(a.stdout, "  icm recall --query \"topic\"       # rank relevant lessons")
 	fmt.Fprintln(a.stdout, "  icm clean                        # clean stale artifacts")
+	a.recordCommand(root, "session")
+	a.recordRecallMetric(root, lessonCount, lessonTokens, strings.TrimSpace(query) != "")
 	return 0
 }
 

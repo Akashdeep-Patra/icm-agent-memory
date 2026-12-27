@@ -51,13 +51,17 @@ Commands:
   guide                       Run the ICM workflow (read folders, save lessons, clean)
   remember [--pin] "<text>" [stage]
                               Save a lesson to graphify-out/memory/LESSONS.md
-  recall                      Show saved lessons
+  recall ["query" | --query Q] [--limit N] [--budget N]
+                              Show saved lessons, or rank relevant lessons for a query
   mcp                         Run an optional local MCP server on stdin/stdout (no network)
   clean [--yes]              Remove artifacts selected by cleanup.patterns (defaults: %s; empty dirs); custom patterns need --yes
   status                      Show project, harness, built-in graph, and lesson state
-  doctor                      Check guardrails and prerequisites
+  doctor [--fix] [--json] [--strict]
+                              Check guardrails, memory/graph health, and repair safe issues
+  metrics [--json] [--export PATH]
+                              Show local value metrics; export aggregate JSON with no code or lesson text
   detect                      Print the detected agent harness (claude, cursor, codex, gemini, vscode, unknown)
-  session                     Session start: detect harness, show rule file, print saved lessons
+  session [--query Q]         Session start: detect harness, show rule file, health notice, and lessons
   connect [harness]           Connect this repo to a harness (auto, claude, cursor, codex, gemini, vscode, agents)
   graph <command>             Build, query, cluster, and export the built-in knowledge graph
   auto run|status|enable|disable
@@ -108,7 +112,7 @@ func (a *app) run(args []string) int {
 	case "remember":
 		return a.cmdRemember(root, rest)
 	case "recall":
-		return a.cmdRecall(root)
+		return a.cmdRecall(root, rest...)
 	case "mcp":
 		return a.cmdMCP(root, rest)
 	case "clean":
@@ -116,12 +120,14 @@ func (a *app) run(args []string) int {
 	case "status":
 		return a.cmdStatus(root)
 	case "doctor":
-		return a.cmdDoctor(root)
+		return a.cmdDoctor(root, rest...)
+	case "metrics":
+		return a.cmdMetrics(root, rest)
 	case "detect":
 		fmt.Fprintln(a.stdout, a.detectHarnessRuntime())
 		return 0
 	case "session":
-		return a.cmdSession(root)
+		return a.cmdSession(root, rest...)
 	case "connect":
 		return a.cmdConnect(root, rest, false)
 	case "graph":

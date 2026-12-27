@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"sort"
@@ -25,55 +26,210 @@ func graphTokenize(s string) []string {
 	return out
 }
 
+const graphQuerySeedLimit = 6
+
+var graphQueryMemoryWords = map[string]bool{
+	"lesson": true, "lessons": true, "memory": true, "remember": true,
+	"recall": true, "convention": true, "conventions": true, "decision": true,
+	"decisions": true, "rule": true, "rules": true, "pin": true, "pinned": true,
+}
+
+func graphQueryMentionsMemory(tokens []string) bool {
+	for _, tok := range tokens {
+		if graphQueryMemoryWords[tok] {
+			return true
+		}
+	}
+	return false
+}
+
+// graphNodeRankWeight keeps production code above tests, docs, generated files,
+// unresolved modules, and memory nodes. Tests stay searchable but do not crowd
+// production code out of the first results.
+func graphNodeRankWeight(n *GraphNode) float64 {
+	weight := 0.8
+	switch n.Kind {
+	case "function", "method", "type", "struct", "interface", "class", "const", "var":
+		weight = 1.25
+	case "file":
+		weight = 0.9
+	case "module":
+		weight = 0.35
+	case "heading", "note":
+		weight = 0.45
+	case "lesson":
+		weight = 0.2
+	case "memory":
+		weight = 0.1
+	}
+	if n.Kind == "module" {
+		weight *= 0.8
+	}
+	if isGraphTestPath(n.File) {
+		weight *= 0.35
+	}
+	if isGraphGeneratedPath(n.File) {
+		weight *= 0.1
+	}
+	return weight
+}
+
+var graphQueryStopWords = map[string]bool{
+	"a": true, "an": true, "and": true, "are": true, "as": true, "at": true,
+	"be": true, "by": true, "can": true, "do": true, "does": true, "for": true,
+	"from": true, "how": true, "in": true, "is": true, "it": true, "of": true,
+	"on": true, "or": true, "should": true, "that": true, "the": true, "this": true,
+	"to": true, "what": true, "when": true, "where": true, "which": true, "with": true,
+	"use": true, "using": true, "need": true, "about": true,
+}
+
+// graphQueryTokens removes stop words and collapses prefix duplicates such as
+// "lesson" plus "lessons" so one word cannot count twice.
+func graphQueryTokens(q string) []string {
+	raw := graphTokenize(q)
+	unique := make([]string, 0, len(raw))
+	seen := map[string]bool{}
+	for _, tok := range raw {
+		if len(tok) < 2 || graphQueryStopWords[tok] || seen[tok] {
+			continue
+		}
+		seen[tok] = true
+		unique = append(unique, tok)
+	}
+	out := make([]string, 0, len(unique))
+	for _, tok := range unique {
+		redundant := false
+		for _, other := range unique {
+			if other == tok || len(other) < len(tok) {
+				continue
+			}
+			if strings.HasPrefix(other, tok) {
+				redundant = true
+				break
+			}
+		}
+		if !redundant {
+			out = append(out, tok)
+		}
+	}
+	return out
+}
+
+// graphLabelWords splits camelCase, snake_case, and punctuation into words.
+func graphLabelWords(s string) []string {
+	var b strings.Builder
+	var prev rune
+	for _, r := range s {
+		if r >= 'A' && r <= 'Z' && ((prev >= 'a' && prev <= 'z') || (prev >= '0' && prev <= '9')) {
+			b.WriteByte(' ')
+		}
+		b.WriteRune(r)
+		prev = r
+	}
+	raw := graphTokenize(b.String())
+	seen := map[string]bool{}
+	out := make([]string, 0, len(raw))
+	for _, w := range raw {
+		if len(w) == 0 || seen[w] {
+			continue
+		}
+		seen[w] = true
+		out = append(out, w)
+	}
+	return out
+}
+
+func graphWordMatches(tok string, words []string) bool {
+	for _, w := range words {
+		if w == tok {
+			return true
+		}
+		if len(tok) >= 4 && len(w) >= 4 && (strings.HasPrefix(w, tok) || strings.HasPrefix(tok, w)) {
+			return true
+		}
+	}
+	return false
+}
+
+func graphTokenOverlap(text string, tokens []string) int {
+	words := graphLabelWords(text)
+	overlap := 0
+	for _, tok := range tokens {
+		if graphWordMatches(tok, words) {
+			overlap++
+		}
+	}
+	return overlap
+}
+
+func graphNodeSearchScore(n *GraphNode, q string, qTokens []string, memoryQuery bool) float64 {
+	label := strings.ToLower(n.Label)
+	id := strings.ToLower(n.ID)
+	file := strings.ToLower(n.File)
+	raw := 0.0
+	switch {
+	case q != "" && (label == q || id == q):
+		raw = 120
+	case q != "" && (strings.Contains(label, q) || strings.Contains(id, q)):
+		raw = 80
+	case q != "" && file != "" && strings.Contains(file, q):
+		raw = 55
+	default:
+		overlap := graphTokenOverlap(n.Label+" "+n.ID+" "+n.File, qTokens)
+		if overlap > 0 {
+			raw = float64(overlap) * 18
+		}
+	}
+	if raw == 0 {
+		return 0
+	}
+	if n.Kind == "lesson" {
+		overlap := graphTokenOverlap(label, qTokens)
+		if isLowSignalLesson(n.Label) {
+			return 0
+		}
+		if !memoryQuery {
+			// Long lesson text often matches common words. For multi-word
+			// queries, use lessons only with an explicit memory word or a
+			// strong two-word match. Single-word queries stay searchable.
+			if len(qTokens) > 1 && raw < 100 && overlap < 2 {
+				return 0
+			}
+			raw *= 0.45
+		} else if raw < 100 {
+			raw += 8
+		}
+	} else if n.Kind == "heading" || n.Kind == "note" {
+		raw *= 0.6
+	}
+	return raw * graphNodeRankWeight(n)
+}
+
 func graphFindNodes(g *Graph, query string) []*GraphNode {
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
 		return nil
 	}
-	qTokens := graphTokenize(q)
+	qTokens := graphQueryTokens(q)
+	memoryQuery := graphQueryMentionsMemory(qTokens)
 	type scored struct {
 		node  *GraphNode
-		score int
+		score float64
 	}
 	var matches []scored
 	for i := range g.Nodes {
 		n := &g.Nodes[i]
-		label := strings.ToLower(n.Label)
-		id := strings.ToLower(n.ID)
-		file := strings.ToLower(n.File)
-		score := 0
-		switch {
-		case label == q || id == q:
-			score = 100
-		case strings.Contains(label, q) || strings.Contains(id, q):
-			score = 70
-		case file != "" && strings.Contains(file, q):
-			score = 50
-		default:
-			kind := strings.ToLower(n.Kind)
-			overlap := 0
-			for _, tok := range qTokens {
-				if len(tok) < 2 {
-					continue
-				}
-				// Equivalent to searching label + " " + id + " " + file + " " + kind,
-				// without allocating the joined string for every node.
-				if strings.Contains(label, tok) || strings.Contains(id, tok) ||
-					strings.Contains(file, tok) || strings.Contains(kind, tok) {
-					overlap++
-				}
-			}
-			if overlap > 0 {
-				score = overlap * 15
-			}
-		}
-		if score > 0 {
+		if score := graphNodeSearchScore(n, q, qTokens, memoryQuery); score > 0 {
 			matches = append(matches, scored{node: n, score: score})
 		}
 	}
 	sort.Slice(matches, func(i, j int) bool {
 		if matches[i].score != matches[j].score {
 			return matches[i].score > matches[j].score
+		}
+		li, lj := len([]rune(matches[i].node.Label)), len([]rune(matches[j].node.Label))
+		if li != lj {
+			return li < lj
 		}
 		if matches[i].node.Label != matches[j].node.Label {
 			return matches[i].node.Label < matches[j].node.Label
@@ -118,14 +274,80 @@ func (a *app) graphLoadForCommand(root, graphPath string) (*Graph, string, error
 	return g, path, err
 }
 
+type graphQueryNode struct {
+	ID        string `json:"id"`
+	Label     string `json:"label"`
+	Kind      string `json:"kind"`
+	File      string `json:"file,omitempty"`
+	Line      int    `json:"line,omitempty"`
+	Community string `json:"community,omitempty"`
+}
+
+type graphQueryEdge struct {
+	From       string `json:"from"`
+	To         string `json:"to"`
+	Relation   string `json:"relation"`
+	Confidence string `json:"confidence,omitempty"`
+}
+
+type graphQueryPayload struct {
+	Graph        string           `json:"graph"`
+	Budget       int              `json:"budget"`
+	ApproxTokens int              `json:"approx_tokens"`
+	Truncated    bool             `json:"truncated"`
+	Nodes        []graphQueryNode `json:"nodes"`
+	Edges        []graphQueryEdge `json:"edges"`
+}
+
+// graphApproxTokens uses the common chars/4 estimate. Budgets use this
+// estimate on the complete output, including metadata and edge lines.
+func graphApproxTokens(s string) int {
+	if len(s) == 0 {
+		return 0
+	}
+	return (len([]byte(s)) + 3) / 4
+}
+
+func graphEdgePriority(e GraphEdge) int {
+	switch e.Relation {
+	case "calls":
+		return 4
+	case "imports":
+		return 3
+	case "references":
+		return 2
+	case "contains":
+		return 1
+	default:
+		return 0
+	}
+}
+
+func graphQueryNodeLine(n *GraphNode) string {
+	loc := ""
+	if n.File != "" {
+		loc = fmt.Sprintf(" loc=%s", graphNodeLocation(n))
+	}
+	comm := ""
+	if n.Community != "" {
+		comm = " community=" + n.Community
+	}
+	return fmt.Sprintf("NODE %s [kind=%s src=%s%s%s]\n", graphNodeDisplay(n), n.Kind, n.File, loc, comm)
+}
+
+func graphQueryEdgeLine(from, to *GraphNode, e GraphEdge) string {
+	return fmt.Sprintf("EDGE %s --%s [%s]--> %s\n", graphNodeDisplay(from), e.Relation, e.Confidence, graphNodeDisplay(to))
+}
+
 func (a *app) cmdGraphQuery(root string, args []string) int {
 	budgetStr := ""
 	graphPath := ""
 	dfs := false
+	jsonOut := false
 	var seeds, contexts []string
 	pos, err := parseGraphFlags(args,
 		map[string]*string{"budget": &budgetStr, "graph": &graphPath},
-		map[string]*bool{"dfs": &dfs},
+		map[string]*bool{"dfs": &dfs, "json": &jsonOut},
 		map[string]*[]string{"seed": &seeds, "context": &contexts},
 	)
 	if err != nil {
@@ -134,7 +356,7 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 	}
 	question := strings.Join(pos, " ")
 	if strings.TrimSpace(question) == "" && len(seeds) == 0 {
-		fmt.Fprintln(a.stderr, "usage: icm graph query \"<question>\" [--budget N] [--dfs] [--seed X] [--context C] [--graph PATH]")
+		fmt.Fprintln(a.stderr, "usage: icm graph query \"<question>\" [--budget N] [--dfs] [--seed X] [--context C] [--json] [--graph PATH]")
 		return 2
 	}
 	budget := 2000
@@ -148,6 +370,7 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 	g, path, err := a.graphLoadForCommand(root, graphPath)
 	if err != nil {
 		fmt.Fprintf(a.stderr, "error: graph not found at %s (run 'icm graph update' first)\n", path)
+		a.recordQueryMetric(root, false, 0, 0)
 		return 1
 	}
 	var seedNodes []*GraphNode
@@ -158,10 +381,15 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 			}
 		}
 	} else {
-		seedNodes = graphFindNodes(g, question)
+		matches := graphFindNodes(g, question)
+		if len(matches) > graphQuerySeedLimit {
+			matches = matches[:graphQuerySeedLimit]
+		}
+		seedNodes = matches
 	}
 	if len(seedNodes) == 0 {
 		fmt.Fprintln(a.stderr, "no matching nodes for query")
+		a.recordQueryMetric(root, false, 0, 0)
 		return 4
 	}
 	adj := make(map[string][]GraphEdge, len(g.Nodes))
@@ -173,13 +401,32 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 		adj[e.Target] = append(adj[e.Target], e)
 	}
 	nodeMap := graphNodeMap(g)
+	traversal := "BFS"
+	if dfs {
+		traversal = "DFS"
+	}
+	startLabels := make([]string, 0, len(seedNodes))
+	for i, n := range seedNodes {
+		if i >= 3 {
+			startLabels = append(startLabels, fmt.Sprintf("+%d more", len(seedNodes)-3))
+			break
+		}
+		startLabels = append(startLabels, truncateLabel(graphNodeDisplay(n), 40))
+	}
+	header := fmt.Sprintf("Graph: %s (%d nodes) | Traversal: %s | Start: %v\n", path, len(g.Nodes), traversal, startLabels)
+	used := graphApproxTokens(header)
+	reserve := graphApproxTokens(fmt.Sprintf("[!] TRUNCATED: showing %d nodes (~%d-token budget). Use --budget to see more.\n", 999999, budget))
+	limit := budget - reserve
+	if limit < used {
+		limit = used
+	}
 	visited := map[string]bool{}
-	var order []string
+	var selected []*GraphNode
+	var nodeLines []string
 	stack := make([]string, 0, len(seedNodes))
 	for _, n := range seedNodes {
 		stack = append(stack, n.ID)
 	}
-	tokens := 0
 	truncated := false
 	for len(stack) > 0 {
 		var id string
@@ -193,63 +440,64 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 		if visited[id] {
 			continue
 		}
-		visited[id] = true
-		order = append(order, id)
-		if n := nodeMap[id]; n != nil {
-			tokens += len(strings.Fields(graphNodeDisplay(n))) + 4
+		n := nodeMap[id]
+		if n == nil {
+			visited[id] = true
+			continue
 		}
-		if tokens >= budget {
+		line := graphQueryNodeLine(n)
+		lineTokens := graphApproxTokens(line)
+		if used+lineTokens > limit {
 			truncated = true
 			break
 		}
-		neighbors := make([]string, 0, len(adj[id]))
+		visited[id] = true
+		selected = append(selected, n)
+		nodeLines = append(nodeLines, line)
+		used += lineTokens
+
+		type neighbor struct {
+			id    string
+			prio  int
+			label string
+		}
+		byID := map[string]neighbor{}
 		for _, e := range adj[id] {
 			other := e.Target
 			if other == id {
 				other = e.Source
 			}
-			if !visited[other] {
-				neighbors = append(neighbors, other)
+			if visited[other] {
+				continue
+			}
+			on := nodeMap[other]
+			candidate := neighbor{id: other, prio: graphEdgePriority(e)}
+			if on != nil {
+				candidate.label = graphNodeDisplay(on)
+			}
+			if existing, ok := byID[other]; !ok || candidate.prio > existing.prio {
+				byID[other] = candidate
 			}
 		}
-		sort.Strings(neighbors)
-		if len(neighbors) > 1 {
-			// Multiple relations can link the same pair; keep one entry.
-			j := 1
-			for i := 1; i < len(neighbors); i++ {
-				if neighbors[i] != neighbors[j-1] {
-					neighbors[j] = neighbors[i]
-					j++
-				}
+		neighbors := make([]neighbor, 0, len(byID))
+		for _, n := range byID {
+			neighbors = append(neighbors, n)
+		}
+		sort.Slice(neighbors, func(i, j int) bool {
+			if neighbors[i].prio != neighbors[j].prio {
+				return neighbors[i].prio > neighbors[j].prio
 			}
-			neighbors = neighbors[:j]
+			if neighbors[i].label != neighbors[j].label {
+				return neighbors[i].label < neighbors[j].label
+			}
+			return neighbors[i].id < neighbors[j].id
+		})
+		for _, n := range neighbors {
+			stack = append(stack, n.id)
 		}
-		stack = append(stack, neighbors...)
 	}
-	traversal := "BFS"
-	if dfs {
-		traversal = "DFS"
-	}
-	startLabels := make([]string, 0, len(seedNodes))
-	for _, n := range seedNodes {
-		startLabels = append(startLabels, graphNodeDisplay(n))
-	}
-	fmt.Fprintf(a.stdout, "Graph: %s (%d nodes) | Traversal: %s | Start: %v\n", path, len(g.Nodes), traversal, startLabels)
-	for _, id := range order {
-		n := nodeMap[id]
-		if n == nil {
-			continue
-		}
-		loc := ""
-		if n.File != "" {
-			loc = fmt.Sprintf(" loc=%s", graphNodeLocation(n))
-		}
-		comm := ""
-		if n.Community != "" {
-			comm = " community=" + n.Community
-		}
-		fmt.Fprintf(a.stdout, "NODE %s [kind=%s src=%s%s%s]\n", graphNodeDisplay(n), n.Kind, n.File, loc, comm)
-	}
+	var edges []graphQueryEdge
+	var edgeLines []string
 	seenEdges := map[string]bool{}
 	for _, e := range g.Edges {
 		if !visited[e.Source] || !visited[e.Target] || (len(contexts) > 0 && !graphEdgeAllowed(e, contexts)) {
@@ -260,11 +508,55 @@ func (a *app) cmdGraphQuery(root string, args []string) int {
 			continue
 		}
 		seenEdges[key] = true
-		fmt.Fprintf(a.stdout, "EDGE %s --%s [%s]--> %s\n", graphNodeDisplay(nodeMap[e.Source]), e.Relation, e.Confidence, graphNodeDisplay(nodeMap[e.Target]))
+		line := graphQueryEdgeLine(nodeMap[e.Source], nodeMap[e.Target], e)
+		lineTokens := graphApproxTokens(line)
+		if used+lineTokens > limit {
+			truncated = true
+			break
+		}
+		edgeLines = append(edgeLines, line)
+		edges = append(edges, graphQueryEdge{From: e.Source, To: e.Target, Relation: e.Relation, Confidence: e.Confidence})
+		used += lineTokens
 	}
+	truncNote := ""
 	if truncated {
-		fmt.Fprintf(a.stdout, "[!] TRUNCATED: showing %d nodes (~%d-token budget). Use --budget to see more.\n", len(order), budget)
+		truncNote = fmt.Sprintf("[!] TRUNCATED: showing %d nodes (~%d-token budget). Use --budget to see more.\n", len(selected), budget)
 	}
+	if jsonOut {
+		payload := graphQueryPayload{Graph: path, Budget: budget, Truncated: truncated, Nodes: make([]graphQueryNode, 0, len(selected)), Edges: edges}
+		for _, n := range selected {
+			payload.Nodes = append(payload.Nodes, graphQueryNode{ID: n.ID, Label: n.Label, Kind: n.Kind, File: n.File, Line: n.Line, Community: n.Community})
+		}
+		data, _ := json.MarshalIndent(payload, "", "  ")
+		for len(payload.Edges) > 0 && graphApproxTokens(string(data)) > budget {
+			payload.Edges = payload.Edges[:len(payload.Edges)-1]
+			payload.Truncated = true
+			data, _ = json.MarshalIndent(payload, "", "  ")
+		}
+		for len(payload.Nodes) > 1 && graphApproxTokens(string(data)) > budget {
+			payload.Nodes = payload.Nodes[:len(payload.Nodes)-1]
+			payload.Truncated = true
+			data, _ = json.MarshalIndent(payload, "", "  ")
+		}
+		payload.ApproxTokens = graphApproxTokens(string(data))
+		data, _ = json.MarshalIndent(payload, "", "  ")
+		if _, err := fmt.Fprintln(a.stdout, string(data)); err != nil {
+			return 1
+		}
+		a.recordQueryMetric(root, len(payload.Nodes) > 0, len(payload.Nodes), graphApproxTokens(string(data)))
+		return 0
+	}
+	fmt.Fprint(a.stdout, header)
+	for _, line := range nodeLines {
+		fmt.Fprint(a.stdout, line)
+	}
+	for _, line := range edgeLines {
+		fmt.Fprint(a.stdout, line)
+	}
+	if truncNote != "" {
+		fmt.Fprint(a.stdout, truncNote)
+	}
+	a.recordQueryMetric(root, len(selected) > 0, len(selected), graphApproxTokens(header+strings.Join(nodeLines, "")+strings.Join(edgeLines, "")+truncNote))
 	return 0
 }
 
@@ -324,6 +616,7 @@ func (a *app) cmdGraphExplain(root string, args []string) int {
 	for _, e := range incoming {
 		fmt.Fprintf(a.stdout, "  <--%s [%s]-- %s (%s)\n", e.Relation, e.Confidence, graphNodeDisplay(nodeMap[e.Source]), graphNodeLocation(nodeMap[e.Source]))
 	}
+	a.recordCommand(root, "graph_explain")
 	return 0
 }
 
@@ -419,6 +712,7 @@ func (a *app) cmdGraphPath(root string, args []string) int {
 		}
 		fmt.Fprintln(a.stdout)
 	}
+	a.recordCommand(root, "graph_path")
 	return 0
 }
 
@@ -497,6 +791,7 @@ func (a *app) cmdGraphAffected(root string, args []string) int {
 	for _, r := range results {
 		fmt.Fprintf(a.stdout, "  [depth %d] %s --%s [%s]--> %s (%s)\n", r.depth, graphNodeDisplay(r.node), r.edge.Relation, r.edge.Confidence, graphNodeDisplay(start), graphNodeLocation(r.node))
 	}
+	a.recordCommand(root, "graph_affected")
 	return 0
 }
 

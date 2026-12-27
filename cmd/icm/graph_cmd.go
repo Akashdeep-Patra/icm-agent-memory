@@ -211,6 +211,7 @@ func (a *app) cmdGraphUpdateLocked(root, sub string, args []string) int {
 	for _, p := range paths {
 		fmt.Fprintf(a.stdout, "  wrote %s\n", p)
 	}
+	a.recordGraphUpdateMetric(root, g.Stats.Files, g.Stats.Nodes, g.Stats.Edges)
 	return 0
 }
 

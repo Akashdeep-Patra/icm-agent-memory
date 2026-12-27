@@ -126,12 +126,18 @@ Start-of-session output. Prints:
 icm session
 ```
 
-### `icm recall`
+### `icm recall [query] [--query Q] [--limit N] [--budget N]`
 
-Print the full `graphify-out/memory/LESSONS.md`. If the file does not exist, print `(no lessons yet)` and exit `0`.
+Print `graphify-out/memory/LESSONS.md`. If the file does not exist, print `(no lessons yet)` and exit `0`.
+
+- With no query, print the full file, same as before.
+- With a query (positional words or `--query Q`), rank lessons by query word overlap, recency, pinning, and local importance. Placeholder and test lessons are skipped. `--limit N` caps matches (default `10`). `--budget N` limits the approximate output tokens (characters divided by four).
+- Recall writes aggregate counts to `graphify-out/metrics.json`; it does not store query text or lesson text there.
 
 ```bash
 icm recall
+icm recall --query "database migrations" --budget 150
+icm recall "release checks" --limit 3
 ```
 
 ### `icm mcp [--root <workspace>]`
@@ -142,7 +148,7 @@ Tools:
 
 | Tool | Arguments | Result |
 |------|-----------|--------|
-| `recall_lessons` | none | Full `graphify-out/memory/LESSONS.md` text |
+| `recall_lessons` | optional `query`, `limit`, `budget` | Full `graphify-out/memory/LESSONS.md` text, or ranked matches for `query` inside `budget` tokens |
 | `remember_lesson` | `text` (required), `stage`, `pin` | Saves a lesson the same way as `icm remember` |
 | `graph_query` | `query` (required), `budget` | Runs the same lookup as `icm graph query` |
 
@@ -245,21 +251,61 @@ Print:
 icm status
 ```
 
-### `icm doctor`
+### `icm doctor [--fix] [--json] [--strict]`
 
-Check the setup and guardrails. Prints `ok`, `FAIL`, and `info` lines and exits `1` if any check fails.
+Check the setup, guardrails, and health. Prints `ok`, `FAIL`, and `info` lines and exits `1` if a core check fails or a health error exists. Warnings alone exit `0`, unless `--strict` is set. `--json` prints one machine-readable object.
 
-Checks:
+Core checks:
 
 - All five ICM `CONTEXT.md` files exist
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, and the Cursor rule exist
 - Cleanup refuses `/`
 - Cleanup refuses the home directory
 - Harness detection runs
+- Auto config is valid
 - Info line for built-in graph engine state
+
+Health warnings:
+
+- Graph is missing, empty, unreadable, or built for a different folder
+- Graph is behind git `HEAD`
+- Graph includes ignored or generated nodes from an old build
+- Graph report or HTML outputs are missing or older than `graph.json`
+- Graph exists but the lessons file is missing
+- Latest lesson is stale (7 or more days and 5 or more commits old)
+- Lessons look like test or starter placeholders
+- All stage `CONTEXT.md` files still match starter templates
+
+`--fix` runs safe repairs under the workspace mutation lock. It creates missing baseline files and rebuilds the graph when a graph issue is present. It never overwrites existing lessons or edited stage context. Fixes that need human judgment (low-signal lessons, template stage context) print a manual fix hint.
+
+Exit codes: `0` when core checks pass and no error exists, `1` when a core check or health error exists, or when `--strict` is set and warnings remain, and `2` on usage errors.
 
 ```bash
 icm doctor
+icm doctor --fix
+icm doctor --json
+icm doctor --strict
+```
+
+### `icm metrics [--json] [--export PATH]`
+
+Show local usage and value counts. Metrics are stored in `graphify-out/metrics.json` and use aggregate counts only: no code, paths, query text, or lesson text.
+
+Output includes:
+
+- Usage: active days, command counts, MCP client names, graph update count
+- Value: query total, matched queries, hit rate, average nodes and tokens per query, recall counts and average tokens
+- Memory: lesson count, pinned count, low-signal count, latest lesson age, stale flag, template stage count
+- Graph: node and edge counts, stale flag, commits behind, ignored node and edge counts
+- Audit: automatic run and save totals, MCP remember saves
+- Health: status, warning count, error count, and issue codes
+
+`--export PATH` writes the same JSON to a file. Set `ICM_NO_METRICS=1` to disable metrics writes.
+
+```bash
+icm metrics
+icm metrics --json
+icm metrics --export metrics.json
 ```
 
 ### `icm auto run|status|enable|disable`
@@ -322,7 +368,7 @@ icm hook uninstall
 
 ### `icm graph update [path] [--no-cluster] [--no-viz] [--out DIR]`
 
-Scan a repository and write `graphify-out/graph.json`, `GRAPH_REPORT.md`, and `graph.html`. `--no-cluster` skips communities, `--no-viz` skips the HTML view, and `--out DIR` changes the output directory. Every update scans and writes outputs. Unknown flags exit `2`.
+Scan a repository and write `graphify-out/graph.json`, `GRAPH_REPORT.md`, and `graph.html`. `--no-cluster` skips communities, `--no-viz` skips the HTML view, and `--out DIR` changes the output directory. Every update scans and writes outputs. Extraction skips paths matched by root and nested `.gitignore` files and common build folders such as `dist`, `build`, and `out`. Unknown flags exit `2`.
 
 ### `icm graph extract [path] [--code-only] [--deep] [--out DIR]`
 
@@ -346,7 +392,7 @@ Assign readable community labels in the existing graph.
 
 ### `icm graph query "<question>" [--budget N] [--dfs] [--seed X] [--context C] [--graph PATH]`
 
-Search the graph and print matching nodes with a token budget. Exits `4` when nothing matches.
+Search the graph and print matching nodes with a token budget. Ranking puts production code above tests, docs, modules, and generated paths. `--budget` counts the complete output, including the header and edge lines. `--json` prints an object with nodes, edges, `approx_tokens`, and `truncated`. Exits `4` when nothing matches.
 
 ### `icm graph explain <symbol> [--graph PATH]`
 
@@ -421,6 +467,7 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | Variable | Used by | Effect |
 |----------|---------|--------|
 | `ICM_SKIP_GRAPH` | `remember`, `guide`, `auto` | Set to `1` to skip the automatic graph refresh |
+| `ICM_NO_METRICS` | `metrics` writers | Set to `1` to skip writes to `graphify-out/metrics.json` |
 | `ICM_UPDATE_API_URL` | `check-update` | Release list endpoint used by the update check (default: GitHub Releases API). Use it for a mirror or a local test server |
 | `ICM_AUTO` | `auto`, `init`, `hook` | Set to `0`, `false`, `off`, `no`, or `disabled` to disable automatic mode for one process |
 | `ICM_AUTO_DISABLE` | `auto`, `init`, `hook` | Set to `1` (or `true`, `yes`, `on`) to disable automatic mode for one process |
@@ -442,6 +489,7 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | `graphify-out/mcp/audit.log` | MCP `remember_lesson` (client name, version, stage, text preview; bounded) |
 | `graphify-out/memory/RESULTS.md`, `REFLECTIONS.md` | `graph save-result`, `graph reflect` (appends are serialized with the lesson lock) |
 | `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html` | `graph update`, `cluster-only`; `remember`, `guide`, and `auto run` refresh `graph.json` only |
+| `graphify-out/metrics.json` | `session`, `recall`, `remember`, `graph query`, `graph update`, `metrics` (aggregate counts only; skipped when `ICM_NO_METRICS=1`) |
 | Graph exports (SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON) | `graph export` |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md` | `init`/`connect` (only if missing) |
 | `~/.claude/skills/icm-guide/SKILL.md` | `connect claude --with-global` or extension plan opt-in only |

@@ -21,6 +21,7 @@ Rules:
 
 | Extension | CLI | Notes |
 |-----------|-----|-------|
+| `0.7.0` | `1.8.0` | CLI adds graph ignore rules, ranked budgeted queries with `--json`, ranked lesson recall, `icm doctor` health checks with `--fix`, and local aggregate `icm metrics`. Extension code is unchanged; core MCP and connection features keep the existing minimum CLI requirements. |
 | `0.7.0` | `1.7.0` | Extension/CLI version-discrepancy detection, `icm.updatePolicy` prompts or auto-updates, security review fixes, cleanup review with `--yes` for custom patterns, explicit hook install, and Cursor rule doctor check. Connection Test and Repair with a pinned workspace need CLI `1.6.0` or newer; core MCP needs `1.3.3` or newer. |
 | `0.6.0` | `1.6.0` | Shared agent adapter registry, honest connection states, plan/preview/apply/undo, format-preserving JSONC edits, workspace lock and MCP audit log, per-agent Test/Repair/Remove, `icm mcp --root`, full setup for a missing CLI, and the sidebar logo fix. Connection Test and Repair with a pinned workspace need CLI `1.6.0` or newer; core MCP needs `1.3.3` or newer. |
 | `0.5.1` | `1.5.2` | Final Paper & Clay sidebar polish, readable JSON tool results, Refresh feedback, graph dashboard Labels accessibility, and a 110-check UI controls E2E test. Works with CLI `1.5.2`, which fixes repeat `icm init` and `icm guide` behavior and managed hook updates. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
@@ -28,7 +29,7 @@ Rules:
 | `0.4.0` | `1.5.0` | Adds **Check for CLI Updates** in the extension and `icm check-update` in the CLI. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.3.0` | `1.4.0` | MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 
-Update this table when either product ships a change that affects the other. The extension is `0.7.0` and the CLI is `v1.7.0`.
+Update this table when either product ships a change that affects the other. The extension is `0.7.0` and the CLI is `v1.8.0`.
 
 ## Documentation ownership
 

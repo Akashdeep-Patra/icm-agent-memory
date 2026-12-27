@@ -302,17 +302,27 @@ func (a *app) cmdRemember(root string, args []string) int {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}
+	a.recordCommand(root, "remember")
+	a.recordRememberMetric(root, "manual")
 	fmt.Fprintf(a.stdout, "Auto-saved lesson to %s\n", p)
 	return 0
 }
 
-func (a *app) cmdRecall(root string) int {
-	data, err := a.fs.ReadFile(lessonsPath(root))
+func (a *app) cmdRecall(root string, args ...string) int {
+	query, limit, budget, err := parseRecallArgs(args)
 	if err != nil {
-		fmt.Fprintln(a.stdout, "(no lessons yet)")
-		return 0
+		if err.Error() == "help" {
+			fmt.Fprintln(a.stdout, "usage: icm recall [\"query words\" | --query \"words\"] [--limit N] [--budget N]")
+			return 0
+		}
+		fmt.Fprintln(a.stderr, "error:", err)
+		fmt.Fprintln(a.stderr, "usage: icm recall [\"query words\" | --query \"words\"] [--limit N] [--budget N]")
+		return 2
 	}
-	fmt.Fprint(a.stdout, string(data))
+	out, count, tokens := a.selectLessonsText(root, query, limit, budget)
+	fmt.Fprint(a.stdout, out)
+	a.recordCommand(root, "recall")
+	a.recordRecallMetric(root, count, tokens, strings.TrimSpace(query) != "")
 	return 0
 }
 
