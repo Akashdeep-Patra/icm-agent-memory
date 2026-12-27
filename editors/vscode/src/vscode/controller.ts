@@ -85,6 +85,31 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/** Turn a JSON tool result into one short, readable line for the result banner. */
+function summarizeJsonResult(stdout: string): string | null {
+  if (!stdout.startsWith('{')) return null;
+  try {
+    const data = JSON.parse(stdout) as Record<string, unknown>;
+    if (!data || typeof data !== 'object') return null;
+    if (typeof data.dry_run === 'boolean' && Array.isArray(data.saved) && Array.isArray(data.removed)) {
+      const skipped = Array.isArray(data.skipped) ? data.skipped.length : 0;
+      return `${data.dry_run ? 'preview' : 'run'}, trigger ${String(data.trigger ?? 'manual')}, saved ${data.saved.length}, skipped ${skipped}, removed ${data.removed.length}`;
+    }
+    if (typeof data.enabled === 'boolean' && data.hooks && typeof data.hooks === 'object') {
+      const values = Object.values(data.hooks as Record<string, unknown>);
+      const installed = values.filter((value) => value === 'installed').length;
+      return `${data.enabled ? 'enabled' : 'disabled'}, lessons ${String(data.lessons ?? 0)}, hooks ${installed}/${values.length} installed`;
+    }
+    if (typeof data.iterations === 'number' && data.stats && typeof data.stats === 'object') {
+      const stats = data.stats as Record<string, unknown>;
+      return `${data.iterations} iterations, ${String(stats.nodes ?? 0)} nodes, ${String(stats.edges ?? 0)} edges`;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export class IcmController implements vscode.Disposable {
   private readonly output: vscode.OutputChannel;
   private readonly changeEmitter = new vscode.EventEmitter<ViewModel>();
@@ -271,8 +296,13 @@ export class IcmController implements vscode.Disposable {
     }
     const raw = (res.stderr.trim() || res.stdout.trim()).trim();
     if (res.code === 0) {
+      const summary = summarizeJsonResult(raw);
       const firstLine = res.stdout.split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? '';
-      this.setResult({ kind: 'success', text: firstLine ? `${label}: ${firstLine}` : `${label}: ok`, detail: raw.slice(0, 800) || undefined });
+      this.setResult({
+        kind: 'success',
+        text: summary ? `${label}: ${summary}` : firstLine ? `${label}: ${firstLine}` : `${label}: ok`,
+        detail: raw.slice(0, 800) || undefined,
+      });
       return;
     }
     if (res.code === 4) {
@@ -1156,10 +1186,22 @@ export class IcmController implements vscode.Disposable {
     if (picked) await this.disconnectMcp(picked.target);
   }
 
+  /** Refresh state for an explicit user action and show a confirmation. */
+  async refreshFromUser(): Promise<void> {
+    await this.refresh();
+    this.setResult({ kind: 'success', text: 'State refreshed.' });
+  }
+
   /** Force a new MCP probe and refresh the editor provider. */
   async refreshMcp(): Promise<void> {
     this.mcpProbeCache = undefined;
     await this.refresh();
+    const probe = this.baseState.mcp.probeOk;
+    const registered = this.baseState.mcp.ideProviderRegistered;
+    this.setResult({
+      kind: probe === true || registered ? 'success' : 'info',
+      text: `MCP connection refreshed: server ${probe === true ? 'ready' : probe === false ? 'failed' : 'not tested'}, editor provider ${registered ? 'registered' : 'not registered'}.`,
+    });
   }
 
   /** Handle one message from the React sidebar. */
@@ -1174,7 +1216,7 @@ export class IcmController implements vscode.Disposable {
           else this.emit();
           break;
         case 'refresh':
-          await this.refresh();
+          await this.refreshFromUser();
           break;
         case 'installCli':
           await this.installCli();

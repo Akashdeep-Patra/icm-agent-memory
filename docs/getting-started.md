@@ -45,14 +45,16 @@ icm init --harness auto
 icm/01-problem/CONTEXT.md ... icm/05-reflection/CONTEXT.md
 icm/auto.json
 graphify-out/memory/LESSONS.md
-AGENTS.md, CLAUDE.md, GEMINI.md, SKILL.md, HARNESSES.md
+AGENTS.md, ICM_RULES.md, CLAUDE.md, GEMINI.md, SKILL.md, HARNESSES.md
 .cursor/rules/icm-agent-memory.mdc
 .github/copilot-instructions.md
 ```
 
 `--harness auto` detects your agent from environment variables and parent process names, then falls back to `agents`. Pick one explicitly with `--harness claude`, `cursor`, `codex`, `gemini`, `vscode`, or `agents`.
 
-In a git repository, `init` also installs the managed `post-commit` hook. A foreign hook is reported and left untouched.
+If the current folder or any parent already has ICM stage files or `ICM_RULES.md`, `init` prints the existing root and exits without changes. Run `init` from that root, or use `icm connect` there. `--force` reruns setup in an initialized repo to add missing files; it still never overwrites existing files.
+
+In a git repository, `init` also installs the managed `post-commit` hook. It does not rewrite a hook that already has the same content. A foreign hook is reported and left untouched.
 
 ## 3. Build the knowledge graph
 

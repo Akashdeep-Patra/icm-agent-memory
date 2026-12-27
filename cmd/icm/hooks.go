@@ -70,22 +70,30 @@ func managedHookContent(existing, trigger string) (string, error) {
 	return "#!/bin/sh\n" + hookBlock(trigger), nil
 }
 
-func (a *app) installHook(root, event string) error {
+func (a *app) installHook(root, event string) (bool, error) {
 	gitDir := a.hookGitDir(root)
 	hookFile := hookEventPath(gitDir, event)
 	existing := ""
+	exists := false
 	if _, err := a.fs.Stat(hookFile); err == nil {
+		exists = true
 		data, err := a.fs.ReadFile(hookFile)
 		if err != nil {
-			return err
+			return false, err
 		}
 		existing = string(data)
 	}
 	content, err := managedHookContent(existing, event)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return a.writeFileAtomic(hookFile, []byte(content), 0o755)
+	if exists && existing == content {
+		return false, nil
+	}
+	if err := a.writeFileAtomic(hookFile, []byte(content), 0o755); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // uninstallHook removes the managed block. It returns removed=true when the
@@ -143,14 +151,17 @@ func (a *app) installHooksForInit(root string) (installed, skipped []string, err
 		return nil, nil, nil
 	}
 	for _, event := range configuredHookEvents(cfg) {
-		if err := a.installHook(root, event); err != nil {
+		changed, err := a.installHook(root, event)
+		if err != nil {
 			if errors.Is(err, errForeignHook) {
 				skipped = append(skipped, hookEventPath(gitDir, event))
 				continue
 			}
 			return installed, skipped, err
 		}
-		installed = append(installed, hookEventPath(gitDir, event))
+		if changed {
+			installed = append(installed, hookEventPath(gitDir, event))
+		}
 	}
 	return installed, skipped, nil
 }
@@ -179,7 +190,8 @@ func (a *app) cmdHook(root string, args []string) int {
 			return 0
 		}
 		for _, event := range events {
-			if err := a.installHook(root, event); err != nil {
+			changed, err := a.installHook(root, event)
+			if err != nil {
 				if errors.Is(err, errForeignHook) {
 					hookFile := hookEventPath(gitDir, event)
 					fmt.Fprintf(a.stderr, "error: %s already exists and is not managed by icm. Refusing to overwrite it.\n", hookFile)
@@ -189,7 +201,11 @@ func (a *app) cmdHook(root string, args []string) int {
 				fmt.Fprintln(a.stderr, "error:", err)
 				return 1
 			}
-			fmt.Fprintf(a.stdout, "installed: %s\n", hookEventPath(gitDir, event))
+			if changed {
+				fmt.Fprintf(a.stdout, "installed: %s\n", hookEventPath(gitDir, event))
+			} else {
+				fmt.Fprintf(a.stdout, "up to date: %s\n", hookEventPath(gitDir, event))
+			}
 		}
 		return 0
 	case "uninstall":

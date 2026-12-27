@@ -39,7 +39,7 @@ func (a *app) usage() {
 Usage: icm <command> [args]
 
 Commands:
-  init [--harness auto|claude|cursor|codex|gemini|vscode|agents]
+  init [--harness auto|claude|cursor|codex|gemini|vscode|agents] [--force]
                               Set up ICM folders, rule files, and lessons file in this repo
   guide                       Run the ICM workflow (read folders, save lessons, clean)
   remember [--pin] "<text>" [stage]

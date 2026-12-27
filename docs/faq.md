@@ -51,7 +51,7 @@ Automatic runs take `graphify-out/auto.lock`, so two automatic runs cannot overl
 
 ### Does `icm init` overwrite my files?
 
-No. It only creates missing files. Existing rule files, stage files, `auto.json`, and lessons stay untouched.
+No. It only creates missing files. Existing rule files, stage files, `auto.json`, lessons, and an existing Claude skill file stay untouched. If the current folder or a parent already has ICM stage files or `ICM_RULES.md`, `init` exits without creating files, so run it from the existing repo root. Use `--force` only to add missing files to an initialized repo.
 
 ### What does `icm clean` delete?
 

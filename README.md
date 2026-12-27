@@ -113,7 +113,7 @@ The extension is the human-side view of ICM. Agents keep using the CLI or the lo
 - **Every `icm` command**: a Tools tab covers session, recall, guide, clean, status, doctor, detect, init, connect, graph, auto, hooks, MCP info, and version.
 - **MCP control**: test `icm mcp`, register ICM as an MCP server in the current editor, and add or remove the `icm` entry in project MCP configs for VS Code/Copilot (`.vscode/mcp.json`), Cursor (`.cursor/mcp.json`), Claude Code (`.mcp.json`), and Gemini CLI (`.gemini/settings.json`). Other servers and settings stay unchanged, and the extension never edits global agent config files.
 
-Extension `0.5.0` works with CLI `v1.5.1`. MCP features need CLI `v1.3.3` or newer (`icm mcp`). See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
+Extension `0.5.1` works with CLI `v1.5.2`. MCP features need CLI `v1.3.3` or newer (`icm mcp`). See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
 
 ## Quick start
 
@@ -150,14 +150,16 @@ your-project/
 │   └── auto.json
 ├── graphify-out/memory/LESSONS.md
 ├── AGENTS.md
+├── ICM_RULES.md
 ├── CLAUDE.md
 ├── GEMINI.md
 ├── SKILL.md
 ├── HARNESSES.md
-└── .cursor/rules/icm-agent-memory.mdc
+├── .cursor/rules/icm-agent-memory.mdc
+└── .github/copilot-instructions.md
 ```
 
-Existing files are never overwritten. In a git repository, `init` also installs the managed `post-commit` hook and leaves any foreign hook untouched.
+Existing files are never overwritten. If the folder or a parent already has ICM stage files or `ICM_RULES.md`, `init` prints the existing root and creates nothing; use `--force` to add missing files. In a git repository, `init` also installs the managed `post-commit` hook, does not rewrite an unchanged hook, and leaves any foreign hook untouched.
 
 ## How it works
 
@@ -243,7 +245,7 @@ No plugin or API key is needed. `icm mcp` is optional. The VS Code extension can
 
 | Command | Purpose |
 |---------|---------|
-| `icm init [--harness auto\|claude\|cursor\|codex\|gemini\|vscode\|agents]` | Set up a repo; creates only missing files |
+| `icm init [--harness auto\|claude\|cursor\|codex\|gemini\|vscode\|agents] [--force]` | Set up a repo; creates only missing files and does nothing in an initialized repo without `--force` |
 | `icm session` | Start of session: harness, rule file, lessons, stages |
 | `icm remember [--pin] "<text>" [stage]` | Save a lesson |
 | `icm recall` | Print all saved lessons |

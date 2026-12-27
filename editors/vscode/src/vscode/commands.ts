@@ -33,7 +33,7 @@ export function registerCommands(controller: IcmController, provider: SidebarPro
   };
 
   register('icm.open', () => provider.reveal());
-  register('icm.refresh', () => controller.refresh());
+  register('icm.refresh', () => controller.refreshFromUser());
   register('icm.installCli', () => controller.installCli());
   register('icm.updateCli', () => controller.updateCli());
   register('icm.setup', () => controller.setupAll());

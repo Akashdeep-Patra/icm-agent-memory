@@ -57,7 +57,7 @@ cursor --install-extension AkashdeepPatra.icm-agent-memory    # Cursor
 
 The same package works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. It runs as a workspace extension, so it works over SSH, WSL, Dev Containers, and Codespaces.
 
-Extension `0.5.0` works with CLI `v1.5.1`. MCP features need CLI `1.3.3` or newer (`icm mcp`). The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
+Extension `0.5.1` works with CLI `v1.5.2`. MCP features need CLI `1.3.3` or newer (`icm mcp`). The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
 
 Choose one CLI path:
 
@@ -147,7 +147,8 @@ UI end-to-end and performance tests:
 
 ```bash
 make build             # from the repository root: builds bin/icm
-npm run test:e2e:ui    # real VS Code window, Playwright, screenshots in out/e2e/
+npm run test:e2e:ui       # real VS Code window, Playwright, screenshots in out/e2e/
+npm run test:e2e:controls # full controls test: setup, every button, tools, MCP, graph, commands
 # out/e2e/docs-*.png are the dark and light sidebar shots shown in this README
 npm run test:perf      # bundle size and CLI latency budgets
 ```

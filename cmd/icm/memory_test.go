@@ -273,6 +273,7 @@ func TestConcurrentLessonSavesSerialize(t *testing.T) {
 
 func TestCmdGuideHonorsCleanupEnabled(t *testing.T) {
 	te := newTestEnv(t)
+	te.write("icm/01-problem/CONTEXT.md", "p")
 	te.write("icm/auto.json", `{"cleanup":{"enabled":false}}`)
 	te.write("src/b.bak", "x")
 	require.Equal(t, 0, te.app.cmdGuide(te.root))
@@ -327,11 +328,29 @@ func TestCmdGuide(t *testing.T) {
 
 	t.Run("cleanup failure exits 1", func(t *testing.T) {
 		te := newTestEnv(t)
-		te.mkdir(".")
+		te.write("icm/01-problem/CONTEXT.md", "p")
 		// Make the root itself the home directory so cleanup refuses it.
 		te.app.homeDir = func() (string, error) { return te.root, nil }
 		require.Equal(t, 1, te.app.cmdGuide(te.root))
 		assert.Contains(t, te.stderr.String(), "refusing unsafe cleanup path")
+	})
+
+	t.Run("refuses an uninitialized folder", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".")
+		require.Equal(t, 1, te.app.cmdGuide(te.root))
+		assert.Contains(t, te.stderr.String(), "not initialized")
+		assert.False(t, te.exists("graphify-out/memory/LESSONS.md"))
+	})
+
+	t.Run("repeated guide runs do not duplicate lessons", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.write("icm/01-problem/CONTEXT.md", "p")
+		te.write("icm/02-planning/CONTEXT.md", "pl")
+		require.Equal(t, 0, te.app.cmdGuide(te.root))
+		require.Equal(t, 0, te.app.cmdGuide(te.root))
+		content := te.read("graphify-out/memory/LESSONS.md")
+		assert.Equal(t, 2, strings.Count(content, "- ["))
 	})
 }
 
