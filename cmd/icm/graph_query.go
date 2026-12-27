@@ -189,9 +189,10 @@ func graphNodeSearchScore(n *GraphNode, q string, qTokens []string, memoryQuery 
 			return 0
 		}
 		if !memoryQuery {
-			// Long lesson text often matches common words. Use it only for
-			// explicit memory questions or a strong two-word match.
-			if raw < 100 && overlap < 2 {
+			// Long lesson text often matches common words. For multi-word
+			// queries, use lessons only with an explicit memory word or a
+			// strong two-word match. Single-word queries stay searchable.
+			if len(qTokens) > 1 && raw < 100 && overlap < 2 {
 				return 0
 			}
 			raw *= 0.45

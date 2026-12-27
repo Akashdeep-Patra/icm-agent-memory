@@ -326,7 +326,7 @@ func (a *app) inspectMemoryHealth(root string, graphExists bool) (memoryHealthIn
 			info.StageTemplates++
 		}
 	}
-	hasActivity := info.HasActivity(graphExists, a.gitHeadUnixExists(root))
+	hasActivity := info.HasActivity(graphExists)
 	if hasActivity && info.StageFiles > 0 && info.StageTemplates == info.StageFiles {
 		issues = append(issues, healthIssue{
 			Severity: "warn", Code: "stage_contexts_template",
@@ -337,13 +337,8 @@ func (a *app) inspectMemoryHealth(root string, graphExists bool) (memoryHealthIn
 	return info, issues
 }
 
-func (i memoryHealthInfo) HasActivity(graphExists, hasGit bool) bool {
-	return graphExists || hasGit || i.Lessons > 0
-}
-
-func (a *app) gitHeadUnixExists(root string) bool {
-	_, ok := a.gitHeadUnix(root)
-	return ok
+func (i memoryHealthInfo) HasActivity(graphExists bool) bool {
+	return graphExists || i.Lessons > 0
 }
 
 func (a *app) buildHealthReport(root string) healthReport {

@@ -70,6 +70,19 @@ func TestGraphQueryBudgetRankingAndJSON(t *testing.T) {
 	assert.Equal(t, "evaluateVersionStatus", payload.Nodes[0].Label)
 }
 
+func TestGraphQuerySingleTokenLesson(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".")
+	writeTestGraph(t, te, Graph{
+		Version: "1.0",
+		Nodes: []GraphNode{
+			{ID: "lesson:1", Label: "Run database migrations before integration tests", Kind: "lesson", File: "graphify-out/memory/LESSONS.md", Line: 4},
+		},
+	})
+	require.Equal(t, 0, te.run("graph", "query", "migrations"))
+	assert.Contains(t, te.stdout.String(), "migrations")
+}
+
 func TestRecallQueryRanksRelevantLessons(t *testing.T) {
 	te := newTestEnv(t)
 	te.mkdir(".")
@@ -152,6 +165,25 @@ func TestMetricsAggregateAndExport(t *testing.T) {
 	te2.env["ICM_NO_METRICS"] = "1"
 	require.Equal(t, 0, te2.run("remember", "No metrics for this one", "05-reflection"))
 	assert.False(t, te2.exists(metricsRelPath))
+}
+
+func TestDoctorFreshInitWithGitIsHealthy(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".")
+	te.app.runOutput = func(name string, args ...string) ([]byte, error) {
+		if name == "git" && len(args) >= 4 && args[len(args)-2] == "ls-files" {
+			return nil, nil
+		}
+		if name == "git" && len(args) >= 3 && args[len(args)-3] == "log" {
+			return []byte("1765000000\n"), nil
+		}
+		return nil, nil
+	}
+	te.env["ICM_SKIP_GRAPH"] = ""
+	require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+	te.clearOutput()
+	require.Equal(t, 0, te.run("doctor"))
+	assert.Contains(t, te.stdout.String(), "doctor: all checks passed")
 }
 
 func TestDoctorHealthAndFix(t *testing.T) {
