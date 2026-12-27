@@ -21,6 +21,7 @@ func TestResolveVersion(t *testing.T) {
 		{"go install version", devVersion, "v1.4.0", "1.4.0"},
 		{"module version without v", devVersion, "1.4.0", "1.4.0"},
 		{"devel fallback", devVersion, "(devel)", devVersion},
+		{"vcs pseudo-version fallback", devVersion, "0.0.0-20261227135419-3401bbec9284", devVersion},
 		{"empty fallback", devVersion, "", devVersion},
 	}
 	for _, c := range cases {

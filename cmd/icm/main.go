@@ -22,7 +22,14 @@ func resolveVersion(stamped, buildVersion string) string {
 	if buildVersion == "" || buildVersion == "(devel)" {
 		return devVersion
 	}
-	return strings.TrimPrefix(buildVersion, "v")
+	// Go can stamp a local VCS build with a 0.0.0-<timestamp>-<hash>
+	// pseudo-version when no release tag matches. It is a development build,
+	// not a release older than the minimum CLI version.
+	clean := strings.TrimPrefix(buildVersion, "v")
+	if strings.HasPrefix(clean, "0.0.0-") {
+		return devVersion
+	}
+	return clean
 }
 
 func effectiveVersion() string {
