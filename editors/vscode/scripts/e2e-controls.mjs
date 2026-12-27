@@ -1193,6 +1193,7 @@ async function setupFlow({ executablePath, tmp, env }) {
   const workspace = path.join(tmp, 'setup-workspace');
   fs.mkdirSync(workspace);
   fs.writeFileSync(path.join(workspace, 'main.go'), 'package main\n\nfunc main() {}\n');
+  execFileSync('git', ['init', '-q'], { cwd: workspace });
   const { app, win } = await launchVSCode({
     executablePath,
     env,
@@ -1226,6 +1227,7 @@ async function setupFlow({ executablePath, tmp, env }) {
     await sidebar.locator('.tabs').waitFor({ timeout: 20000 });
     const setupResult = await waitForResult(sidebar, { label: 'Setup check', kind: 'success' });
     check('Set Up Repository initializes, connects, and runs doctor', setupResult.text.includes('Setup check') && fs.existsSync(path.join(workspace, 'AGENTS.md')));
+    check('Set Up Repository does not install git hooks automatically', !fs.existsSync(path.join(workspace, '.git', 'hooks', 'post-commit')));
     await dismissToasts(win);
   } finally {
     await app.close().catch(() => {});
