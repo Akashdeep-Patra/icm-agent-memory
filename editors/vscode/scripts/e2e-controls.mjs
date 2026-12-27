@@ -1290,14 +1290,13 @@ async function bundledUpdateFlow({ executablePath, tmp, env }) {
 
   // Second launch: auto policy downloads the newest CLI into the managed folder
   // and selects it over the bundled fallback, without an extension update.
-  await sleep(2000);
   {
     const { app, win } = await launchVSCode({
       executablePath,
       env: cleanEnv,
       extensionPath: bundled.dir,
-      userDataDir,
-      extensionsDir,
+      userDataDir: path.join(tmp, 'ud-bundled-auto'),
+      extensionsDir: path.join(tmp, 'ext-bundled-auto'),
       workspace,
       settings: { ...baseSettings, 'icm.updatePolicy': 'auto' },
     });
