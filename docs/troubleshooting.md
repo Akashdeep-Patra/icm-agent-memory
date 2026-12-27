@@ -31,6 +31,18 @@ icm doctor
 
 Commands other than `init` walk up to find `icm/`. `init` uses the current folder, so run it from the repo root.
 
+## `doctor` reports a stale or polluted graph or memory
+
+Run `icm doctor` to see the issue and its fix. Common cases:
+
+- **Graph is stale, polluted, or built for another folder:** run `icm doctor --fix` or `icm graph update .` to rebuild. Rebuilds skip ignored and generated files and refresh the report and HTML.
+- **Graph outputs are missing or old:** run `icm graph update .`.
+- **Lessons look like placeholders or are stale:** edit `graphify-out/memory/LESSONS.md` by hand, or save a real lesson with `icm remember "text" <stage>`. `--fix` never deletes or rewrites lessons.
+- **All stage files still match starter templates:** write project facts into the relevant `icm/0*/CONTEXT.md` files. `--fix` never overwrites edited stage context.
+- **Session shows a health warning:** run `icm doctor`, then `icm doctor --fix` for safe repairs.
+
+Use `icm doctor --strict` in CI to fail when warnings remain. `icm doctor --json` gives machine-readable issue codes and fix hints.
+
 ## Commands write in the wrong folder
 
 - All commands except `init` walk up to the nearest folder that contains `icm/`.

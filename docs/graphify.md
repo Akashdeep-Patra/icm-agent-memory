@@ -59,6 +59,8 @@ icm graph label [path] [--graph PATH]
 - **Lessons**: saved lessons in `graphify-out/memory/LESSONS.md` become memory nodes with `contains` edges and, when the stage matches an existing `icm/<stage>/CONTEXT.md`, a `references` edge.
 - **Structure**: directory and file containment, imports, references, calls, and documentation links.
 
+Extraction skips paths matched by root and nested `.gitignore` files and common build folders such as `dist`, `build`, `out`, and `node_modules`. Graph nodes whose files are ignored or generated are flagged by `icm doctor` as health warnings so old builds can be rebuilt.
+
 Extraction is deterministic and local. It does not call a model or upload code.
 
 ## Query the graph
@@ -78,7 +80,7 @@ icm graph status [--graph PATH]
 
 | Command | Result |
 |---------|--------|
-| `query` | Searches nodes and traverses within a token budget. `--dfs` uses depth-first order, `--seed` picks start terms, `--context` filters by relation type. |
+| `query` | Searches nodes and traverses within a token budget. Production code ranks above tests, docs, modules, and generated paths. `--budget` counts the complete output. `--json` prints nodes, edges, approximate tokens, and truncation. `--dfs` uses depth-first order, `--seed` picks start terms, `--context` filters by relation type. |
 | `explain` | Prints one symbol's incoming and outgoing relations with file, line, and confidence. |
 | `path` | Finds the shortest path between two symbols. `--undirected` ignores edge direction. |
 | `affected` | Finds dependents up to a depth. Structural edges (`contains`, `rationale`, `references`) are ignored by default. |
@@ -148,6 +150,7 @@ icm graph hook install|uninstall
 | `graphify-out/graph.json` | Graph data |
 | `graphify-out/GRAPH_REPORT.md` | Graph report |
 | `graphify-out/graph.html` | Interactive visualization |
+| `graphify-out/metrics.json` | Local aggregate usage and value counts (no code, paths, query text, or lesson text) |
 | `graphify-out/` exports | Optional SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON |
 
 Graph outputs (`graph.json`, `GRAPH_REPORT.md`, `graph.html`, and exports) can be regenerated. `RESULTS.md` and `REFLECTIONS.md` are append-only note files and are not rebuilt by graph commands. Only `graph.json` and `LESSONS.md` are needed by the core memory workflow.

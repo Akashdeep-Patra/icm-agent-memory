@@ -32,12 +32,13 @@ One static Go binary with embedded templates and a built-in graph engine. No dat
 
 ## Features
 
-- **Plain-file memory**: `icm remember` appends a one-line lesson to `graphify-out/memory/LESSONS.md`; `icm session` and `icm recall` read it back.
+- **Plain-file memory**: `icm remember` appends a one-line lesson to `graphify-out/memory/LESSONS.md`; `icm session` and `icm recall` read it back. `icm recall --query` ranks matching lessons inside a token budget.
 - **Five stage folders**: `icm/01-problem` through `icm/05-reflection` guide work from goal to reflection.
-- **Built-in graph engine**: index code, docs, notes, and lessons; query, explain, trace impact, cluster, and export without an external tool.
+- **Built-in graph engine**: index code, docs, notes, and lessons; query, explain, trace impact, cluster, and export without an external tool. Queries respect token budgets, rank code over tests and docs, and skip ignored or generated files.
 - **Local dashboard**: `icm graph serve .` opens a live browser view with search, filters, and a node inspector.
 - **Automatic mode**: capture `Lesson:` commit trailers and clean stale artifacts after each commit, with a local audit log.
 - **Safe cleanup**: removes only artifacts selected by config; protects `.git`, memory files, and dangerous paths, and skips tracked files when `git` works.
+- **Health checks and repair**: `icm doctor` reports stale, polluted, or mismatched graph state, placeholder lessons, and untouched stage templates. `icm doctor --fix` repairs safe items. `icm metrics` shows local value counts without code or lesson text.
 - **Any agent**: Claude Code, Cursor, Codex, Gemini CLI, or any tool that reads files or runs shell commands.
 - **Optional MCP server**: `icm mcp` exposes recall, remember, and graph query as local MCP tools over stdio. Core commands never need it.
 - **VS Code extension**: sidebar for stages, lessons, search, and the graph; one-click setup; a MCP tab; and every CLI command in one place. Works in VS Code and other VS Code based editors.
@@ -113,15 +114,16 @@ The extension is the human-side view of ICM. Agents keep using the CLI or the lo
 - **Every `icm` command**: a Tools tab covers session, recall, guide, clean, status, doctor, detect, init, connect, graph, auto, hooks, MCP info, and version.
 - **MCP control**: one connection registry for VS Code/Copilot, Cursor, Claude Code, Gemini CLI, Codex, and shared rule files. States are honest: Available, Configured — not tested, Verified, Needs attention, Removed, and Not present. Evidence comes from env vars, installed extensions, and user config folders, never from files ICM writes. **Connect agents** shows a plan with checkboxes, files, and diffs; writes preserve JSONC comments and key order, use a workspace lock with conflict checks, and can be undone. Each agent row has Test (runs its real config command with `icm mcp --root <workspace>`, initialize, tools, recall, version, root, latency), Open file, Repair, and Remove. VS Code uses the editor provider by default; `.vscode/mcp.json` is an explicit opt-in and duplicates show Needs attention. Claude's global skill is opt-in, and a custom file is never overwritten. Codex gets a copyable snippet; the extension does not edit `~/.codex/config.toml`.
 
-Extension `0.7.0` works with CLI `v1.7.0`. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
+Extension `0.7.0` works with CLI `v1.8.0`. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
 
 ## Quick start
 
 ```bash
 cd your-project
 icm init --harness auto     # create stage folders, rule files, LESSONS.md, auto.json
-icm doctor                  # check setup and guardrails
-icm session                 # load harness, rule file, lessons, and stages
+icm doctor                  # check setup, guardrails, and health
+icm doctor --fix            # repair safe health issues
+icm session                 # load harness, rule file, health, lessons, and stages
 icm remember "Run migrations before integration tests" 03-implementation
 icm clean                   # remove stale artifacts
 ```
@@ -185,7 +187,7 @@ Each folder holds a `CONTEXT.md` file. Agents read the files in order and update
 - [2026-12-16 10:30:00] [03-implementation] Run migrations before integration tests
 ```
 
-`icm remember` rejects empty text, replaces newlines with spaces, and skips an identical formatted line (same timestamp, stage, and text). The file is capped by `memory.max_lines` from `icm/auto.json` (default 100 lines total, including two header lines). Trimming keeps the first two header lines plus the highest-scoring lesson lines, using a deterministic local rule score (`[pinned]` adds 1000; important phrases add 10 each; equal scores keep newer lessons). Use `icm remember --pin` to mark critical lessons. Automatic capture skips any existing lesson text regardless of timestamp and uses the same cap. All lesson writers serialize through `graphify-out/memory/LESSONS.lock`. The file is plain Markdown: read it, diff it, or commit it to share with your team.
+`icm remember` rejects empty text, replaces newlines with spaces, and skips an identical formatted line (same timestamp, stage, and text). The file is capped by `memory.max_lines` from `icm/auto.json` (default 100 lines total, including two header lines). Trimming keeps the first two header lines plus the highest-scoring lesson lines, using a deterministic local rule score (`[pinned]` adds 1000; important phrases add 10 each; equal scores keep newer lessons). Use `icm remember --pin` to mark critical lessons. Automatic capture skips any existing lesson text regardless of timestamp and uses the same cap. All lesson writers serialize through `graphify-out/memory/LESSONS.lock`. The file is plain Markdown: read it, diff it, or commit it to share with your team. Use `icm recall --query "task words" --budget 150` to get ranked matches inside a token budget. Placeholder and test lessons are skipped during ranked recall. `icm doctor` warns when lessons look stale or like placeholders.
 
 ### Built-in graph engine
 
@@ -207,7 +209,15 @@ icm graph affected Handler --depth 2
 icm graph export svg
 ```
 
+`icm graph update .` skips paths matched by root and nested `.gitignore` files and common build folders. `icm graph query` ranks production code above tests, docs, modules, and generated paths. `--budget` counts the complete output, including the header and edge lines. Add `--json` for machine-readable results.
+
 `icm remember` also refreshes `graph.json` best-effort after saving a lesson. Set `ICM_SKIP_GRAPH=1` to disable that. `icm auto run` refreshes `graph.json` once after new lessons are saved and reports a refresh failure as an error. Only `graph.json` is refreshed; run `icm graph update .` for clustering, the report, and HTML. See [Built-in Graph Engine](docs/graphify.md).
+
+### Health, repair, and metrics
+
+`icm doctor` checks core setup and reports health warnings for a stale graph, a graph built for another folder, a polluted graph with ignored or generated nodes, missing graph outputs, stale or placeholder lessons, and untouched stage templates. It prints the fix for each issue. `icm doctor --fix` creates missing baseline files and rebuilds a missing, stale, or polluted graph. It never overwrites existing lessons or edited stage context. `--json` prints machine-readable results, and `--strict` exits `1` when warnings remain for CI.
+
+`icm metrics` shows local usage and value counts: query hits, average output tokens, recall size, memory counts, graph health, and audit totals. Counts are stored in `graphify-out/metrics.json`. `--export PATH` writes aggregate JSON with no code, paths, query text, or lesson text. Set `ICM_NO_METRICS=1` to disable metrics writes. See [CLI Reference](docs/cli-reference.md).
 
 ### Safe cleanup
 
@@ -248,11 +258,12 @@ No plugin or API key is needed. `icm mcp` is optional. The VS Code extension reg
 | `icm init [--harness auto\|claude\|cursor\|codex\|gemini\|vscode\|agents] [--force]` | Set up a repo; creates only missing files and does nothing in an initialized repo without `--force` |
 | `icm session` | Start of session: harness, rule file, lessons, stages |
 | `icm remember [--pin] "<text>" [stage]` | Save a lesson |
-| `icm recall` | Print all saved lessons |
+| `icm recall [query] [--query Q] [--limit N] [--budget N]` | Print saved lessons, or rank matches for a query inside a token budget |
 | `icm mcp [--root <workspace>]` | Optional local MCP server (stdio; no network); `--root` pins the workspace |
 | `icm guide` | Run the guided workflow |
 | `icm clean` | Remove artifacts selected by config safely |
-| `icm status` / `icm doctor` | Show state / check setup and guardrails |
+| `icm status` / `icm doctor [--fix\|--json\|--strict]` | Show state / check setup and health, or repair safe issues |
+| `icm metrics [--json] [--export PATH]` | Show local value counts; export aggregate JSON with no code or lesson text |
 | `icm detect` / `icm connect [harness] [--with-global]` | Detect or connect an agent harness; global paths are explicit opt-in |
 | `icm auto run\|status\|enable\|disable` | Automatic memory and cleanup |
 | `icm hook install\|uninstall` | Manage git hooks |

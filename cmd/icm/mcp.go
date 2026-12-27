@@ -56,10 +56,23 @@ func mcpTools() []mcpTool {
 	return []mcpTool{
 		{
 			Name:        "recall_lessons",
-			Description: "Read the saved ICM lessons for this repository from graphify-out/memory/LESSONS.md.",
+			Description: "Read saved ICM lessons. Pass query to rank relevant lessons instead of returning the whole file.",
 			InputSchema: map[string]any{
-				"type":       "object",
-				"properties": map[string]any{},
+				"type": "object",
+				"properties": map[string]any{
+					"query": map[string]any{
+						"type":        "string",
+						"description": "Optional task or topic words. When set, lessons are ranked and filtered.",
+					},
+					"limit": map[string]any{
+						"type":        "integer",
+						"description": "Maximum lessons to return when query is set. Default is 10.",
+					},
+					"budget": map[string]any{
+						"type":        "integer",
+						"description": "Optional approximate token budget (chars/4).",
+					},
+				},
 			},
 		},
 		{
@@ -96,7 +109,7 @@ func mcpTools() []mcpTool {
 					},
 					"budget": map[string]any{
 						"type":        "integer",
-						"description": "Optional token budget for the answer. Default is 2000.",
+						"description": "Optional approximate token budget for the complete answer. Default is 2000.",
 					},
 				},
 				"required": []string{"query"},
@@ -117,7 +130,7 @@ func (a *app) cmdMCP(root string, args []string) int {
 			fmt.Fprintln(a.stdout)
 			fmt.Fprintln(a.stdout, "Run a local MCP server on stdin/stdout (newline-delimited JSON-RPC 2.0).")
 			fmt.Fprintln(a.stdout, "--root pins the workspace path instead of using the current folder.")
-			fmt.Fprintln(a.stdout, "Tools: recall_lessons, remember_lesson, graph_query. No network calls.")
+			fmt.Fprintln(a.stdout, "Tools: recall_lessons (optional query), remember_lesson, graph_query. No network calls.")
 			return 0
 		case arg == "--root":
 			if i+1 >= len(args) {
@@ -207,6 +220,9 @@ func (a *app) mcpHandleLine(root, line string) *mcpResponse {
 			pv = negotiateMCPProtocolVersion(params.ProtocolVersion)
 			a.mcpClientName = params.ClientInfo.Name
 			a.mcpClientVersion = params.ClientInfo.Version
+			if params.ClientInfo.Name != "" {
+				a.recordMCPClient(root, params.ClientInfo.Name)
+			}
 		}
 		resp.Result = map[string]any{
 			"protocolVersion": pv,
@@ -243,10 +259,12 @@ func (a *app) mcpCallTool(root string, raw json.RawMessage) (any, *mcpError) {
 	}
 	switch params.Name {
 	case "recall_lessons":
-		return mcpTextResult(a.mcpRecall(root), false), nil
+		return a.mcpRecallTool(root, params.Arguments)
 	case "remember_lesson":
+		a.recordCommand(root, "mcp_remember")
 		return a.mcpRemember(root, params.Arguments)
 	case "graph_query":
+		a.recordCommand(root, "mcp_graph_query")
 		return a.mcpGraphQuery(root, params.Arguments)
 	default:
 		return nil, &mcpError{Code: -32602, Message: "unknown tool: " + params.Name}
@@ -266,6 +284,31 @@ func (a *app) mcpRecall(root string) string {
 		return "(no lessons yet)"
 	}
 	return strings.TrimRight(string(data), "\n")
+}
+
+func (a *app) mcpRecallTool(root string, raw json.RawMessage) (any, *mcpError) {
+	var args struct {
+		Query  string `json:"query"`
+		Limit  int    `json:"limit"`
+		Budget int    `json:"budget"`
+	}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &args); err != nil {
+			return mcpTextResult("error: arguments must be a JSON object", true), nil
+		}
+	}
+	if args.Limit < 0 || args.Budget < 0 {
+		return mcpTextResult("error: limit and budget must be positive integers", true), nil
+	}
+	a.recordCommand(root, "mcp_recall_lessons")
+	if strings.TrimSpace(args.Query) == "" && args.Limit == 0 && args.Budget == 0 {
+		out := a.mcpRecall(root)
+		a.recordRecallMetric(root, len(parseLessonRecords(out)), graphApproxTokens(out), false)
+		return mcpTextResult(out, false), nil
+	}
+	out, count, tokens := a.selectLessonsText(root, args.Query, args.Limit, args.Budget)
+	a.recordRecallMetric(root, count, tokens, strings.TrimSpace(args.Query) != "")
+	return mcpTextResult(strings.TrimRight(out, "\n"), false), nil
 }
 
 func (a *app) mcpRemember(root string, raw json.RawMessage) (any, *mcpError) {
@@ -290,6 +333,7 @@ func (a *app) mcpRemember(root string, raw json.RawMessage) (any, *mcpError) {
 	if err != nil {
 		return mcpTextResult("error: "+err.Error(), true), nil
 	}
+	a.recordRememberMetric(root, "mcp")
 	a.recordMCPAudit(root, args.Text, args.Stage)
 	return mcpTextResult("Saved lesson to "+p, false), nil
 }

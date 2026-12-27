@@ -71,7 +71,7 @@ icm doctor
 icm status
 ```
 
-`doctor` checks stage folders, rule files, cleanup guardrails, agent detection, and graph state. `status` shows the project root, detected agent, version, graph counts, and lesson count.
+`doctor` checks stage folders, rule files, cleanup guardrails, agent detection, and graph state. It also warns about a stale or polluted graph, missing graph outputs, stale or placeholder lessons, and untouched stage templates. Run `icm doctor --fix` to repair safe items, or `icm doctor --strict` in CI to fail on warnings. `status` shows the project root, detected agent, version, graph counts, and lesson count.
 
 ## 5. Start a session
 
@@ -88,6 +88,8 @@ Read the relevant `icm/0*/CONTEXT.md` files as you work. Save lessons after each
 ```bash
 icm remember "Always run migrations before tests" 03-implementation
 icm recall
+icm recall --query "migrations" --budget 150
+icm metrics
 ```
 
 Or let automatic mode capture `Lesson:` commit trailers and clean stale artifacts:

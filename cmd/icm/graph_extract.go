@@ -81,8 +81,9 @@ var (
 
 var graphSkipDirs = map[string]bool{
 	".git": true, "graphify-out": true, "node_modules": true, "vendor": true,
-	"dist": true, "bin": true, ".freebuff": true,
-	".next": true, ".nuxt": true, "target": true, "coverage": true,
+	"dist": true, "bin": true, "build": true, "out": true, ".freebuff": true,
+	".next": true, ".nuxt": true, ".output": true, ".turbo": true,
+	".parcel-cache": true, ".svelte-kit": true, "target": true, "coverage": true,
 	".venv": true, "venv": true, "env": true, ".cache": true,
 	".pytest_cache": true, ".mypy_cache": true, ".tox": true,
 	".idea": true, ".vscode": true,
@@ -181,15 +182,10 @@ func (a *app) buildGraph(root string, opt graphOptions) (*Graph, error) {
 		Edges:       []GraphEdge{},
 	}
 
+	ignores := newGraphIgnoreMatcher(a.fs, root)
 	var extracted []*extractedFile
 	err := a.fs.WalkDir(root, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
-			return nil
-		}
-		if d.IsDir() {
-			if p != root && shouldSkipGraphDir(d.Name()) {
-				return filepath.SkipDir
-			}
 			return nil
 		}
 		rel, err := filepath.Rel(root, p)
@@ -197,6 +193,19 @@ func (a *app) buildGraph(root string, opt graphOptions) (*Graph, error) {
 			return nil
 		}
 		rel = filepath.ToSlash(rel)
+		if d.IsDir() {
+			if p != root && shouldSkipGraphDir(d.Name()) {
+				return filepath.SkipDir
+			}
+			if p != root && ignores.isIgnored(rel, true) {
+				return filepath.SkipDir
+			}
+			ignores.ensureDir(rel)
+			return nil
+		}
+		if ignores.isIgnored(rel, false) {
+			return nil
+		}
 		lang, kind, ok := graphLanguage(rel)
 		if !ok {
 			return nil

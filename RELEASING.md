@@ -11,7 +11,7 @@ The repository ships two products with separate versions and tags:
 | `icm` CLI | `vX.Y.Z` | `release.yml` | 6 binaries + `SHA256SUMS` | [Installation](docs/installation.md) |
 | VS Code extension | `extension-vX.Y.Z` | `extension-publish.yml` | 7 VSIX files | [Extension README](editors/vscode/README.md#install) |
 
-Current versions: CLI `v1.7.0`, extension `0.7.0`. MCP control in the extension needs CLI `1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. Update the compatibility table in [Project Management](docs/project-management.md#compatibility) when either product changes.
+Current versions: CLI `v1.8.0`, extension `0.7.0`. MCP control in the extension needs CLI `1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. Update the compatibility table in [Project Management](docs/project-management.md#compatibility) when either product changes.
 
 **Important:** GitHub `/releases/latest` points to the newest release by date. Because extension releases use the same repository, `/releases/latest` can point to an extension release that has no CLI binaries. Never use `releases/latest` for CLI downloads, install scripts, or the CLI badge. Use a `vX.Y.Z` tag, the filtered shields badge (`filter=v*`), or let `install.sh` and the extension resolve the newest stable CLI tag from the releases list.
 
