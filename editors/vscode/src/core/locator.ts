@@ -89,10 +89,13 @@ function unique(paths: string[]): string[] {
 /**
  * Find the icm executable. Order:
  * 1. icm.path setting
- * 2. bundled binary for this platform (bin/<target>/icm)
- * 3. extension-managed download
- * 4. PATH
- * 5. common install folders
+ * 2. extension-managed download
+ * 3. PATH
+ * 4. common install folders
+ * 5. bundled binary for this platform (bin/<target>/icm)
+ *
+ * The bundled binary is a fallback. An independent CLI update installs into
+ * the managed folder, which wins over the bundled copy without touching it.
  */
 export function locateIcm(input: LocateInput): LocatedCli {
   const platform = String(input.platform);
@@ -105,12 +108,6 @@ export function locateIcm(input: LocateInput): LocatedCli {
     // A configured path that does not exist is an explicit user error. Stop here
     // so the UI can explain it instead of silently using a different binary.
     return { found: false, source: 'config' };
-  }
-
-  const target = targetFor(platform, input.arch);
-  if (input.bundledDir && target) {
-    const bundled = join(input.bundledDir, target, name);
-    if (input.exists(bundled)) return { found: true, path: bundled, source: 'bundled' };
   }
 
   if (input.managedDir) {
@@ -127,6 +124,12 @@ export function locateIcm(input: LocateInput): LocatedCli {
   for (const dir of unique(commonInstallDirs(platform, input.arch, input.home, input.envPath))) {
     const candidate = join(dir, name);
     if (input.exists(candidate)) return { found: true, path: candidate, source: 'common' };
+  }
+
+  const target = targetFor(platform, input.arch);
+  if (input.bundledDir && target) {
+    const bundled = join(input.bundledDir, target, name);
+    if (input.exists(bundled)) return { found: true, path: bundled, source: 'bundled' };
   }
 
   return { found: false };

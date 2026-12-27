@@ -45,7 +45,7 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [Extension Changelog](../editors/vscode/CHANGELOG.md) | Extension releases and changes |
 | [Releasing: VS Code extension](../RELEASING.md#vs-code-extension-releases) | Versioning, tags, Marketplace and Open VSX publishing, and checklists |
 
-The extension and the CLI have separate versions and release tags. The extension is `0.7.0`, the CLI is `v1.8.0`, and MCP control needs CLI `v1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer.
+The extension and the CLI have separate versions and release tags, and each updates independently. The extension is `0.8.0` (tested with CLI `v1.8.0`; any CLI `v1.3.3` or newer is supported). MCP control needs CLI `v1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer.
 
 ## Reference
 

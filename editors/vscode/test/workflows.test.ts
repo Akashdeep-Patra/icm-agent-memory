@@ -53,6 +53,18 @@ test('extension publish keeps write and OIDC permissions on the publish job only
   assert.match(publishJob, /permissions:\s*\n\s+contents:\s*write\s*\n\s+id-token:\s*write/);
 });
 
+test('extension publish bundles the latest stable CLI release into platform packages', () => {
+  const extensionPublish = read('extension-publish.yml');
+  assert.match(extensionPublish, /git describe --tags --match 'v\[0-9\]\*' --abbrev=0/);
+  assert.match(extensionPublish, /-X main\.version=\$\{CLI_VERSION\}/);
+  assert.match(extensionPublish, /npm run package:all/);
+  assert.match(extensionPublish, /gh release create "\$TAG" dist-vsix\/\*\.vsix/);
+  const packageAll = fs.readFileSync(nodePath.join(repoRoot, 'editors', 'vscode', 'scripts', 'package-all.mjs'), 'utf8');
+  assert.match(packageAll, /--target/);
+  assert.match(packageAll, /bin', goTarget/);
+  assert.match(packageAll, /icm-agent-memory\.vsix/);
+});
+
 test('workflows never put repository tokens in clone URLs', () => {
   for (const name of workflowFiles) {
     const text = read(name);

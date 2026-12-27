@@ -1091,7 +1091,7 @@ function VersionNotice({ state }: { state: ViewModel }) {
   if (!mismatch && !version.cliUpdateAvailable && !version.extensionUpdateAvailable && version.messages.length === 0) {
     return null;
   }
-  const warn = version.incompatible || version.relation === 'newer';
+  const warn = version.incompatible;
   return (
     <section className={`card version-card ${warn ? 'version-warn' : 'version-info'}`} aria-labelledby="version-title">
       <div className="card-head">
@@ -1102,15 +1102,17 @@ function VersionNotice({ state }: { state: ViewModel }) {
         <span className={`pill ${warn ? 'pill-error' : 'pill-accent'}`}>
           {version.incompatible
             ? 'CLI too old'
-            : version.relation === 'newer'
-              ? 'Update extension'
-              : version.cliUpdateAvailable || version.extensionUpdateAvailable
-                ? 'Update available'
-                : 'Version unknown'}
+            : version.cliUpdateAvailable || version.extensionUpdateAvailable
+              ? 'Update available'
+              : version.relation === 'newer'
+                ? 'Newer CLI'
+                : version.relation === 'older'
+                  ? 'Older CLI'
+                  : 'Version unknown'}
         </span>
       </div>
       <p className="card-copy">
-        Extension <strong>v{version.extensionVersion}</strong> expects CLI <strong>v{version.expectedCliVersion}</strong>.
+        Extension <strong>v{version.extensionVersion}</strong> is tested with CLI <strong>v{version.testedCliVersion}</strong>; minimum CLI <strong>v{version.minCliVersion}</strong>.
         Selected CLI: <strong>{version.cliVersion ? `v${version.cliVersion}` : 'unknown'}</strong>.
       </p>
       {version.messages.length > 0 ? (
@@ -1127,7 +1129,7 @@ function VersionNotice({ state }: { state: ViewModel }) {
             Update CLI
           </button>
         ) : null}
-        {version.extensionUpdateAvailable || version.relation === 'newer' ? (
+        {version.extensionUpdateAvailable ? (
           <button type="button" className="secondary" onClick={() => post({ type: 'openExtension' })}>
             <Icon name="open" size={13} />
             Show Extension
@@ -1164,7 +1166,7 @@ function HealthStrip({ state }: { state: ViewModel }) {
         <div className="health-stat">
           <dt>CLI · ext</dt>
           <dd
-            title={`CLI ${state.cli.version ?? 'unknown'} · extension ${state.versionStatus.extensionVersion} · expected CLI ${state.versionStatus.expectedCliVersion}`}
+            title={`CLI ${state.cli.version ?? 'unknown'} · extension ${state.versionStatus.extensionVersion} · tested CLI ${state.versionStatus.testedCliVersion} · minimum CLI ${state.versionStatus.minCliVersion}`}
           >
             {(state.cli.version ?? 'found') + ' / ' + state.versionStatus.extensionVersion}
           </dd>
@@ -1341,11 +1343,15 @@ export function App() {
           <span title={state.versionStatus.messages.join(' ') || undefined}>
             {state.cli.found
               ? `icm${state.cli.version ? ` v${state.cli.version}` : ''} · ${state.cli.source ?? 'auto'}${
-                  state.versionStatus.relation === 'older' || state.versionStatus.incompatible
+                  state.versionStatus.incompatible
                     ? ' · CLI update needed'
-                    : state.versionStatus.relation === 'newer'
-                      ? ' · update extension'
-                      : ''
+                    : state.versionStatus.cliUpdateAvailable
+                      ? ' · CLI update available'
+                      : state.versionStatus.relation === 'newer'
+                        ? ' · newer CLI'
+                        : state.versionStatus.relation === 'older'
+                          ? ' · older CLI'
+                          : ''
                 }`
               : 'icm not found'}
           </span>
