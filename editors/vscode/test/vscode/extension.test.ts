@@ -48,6 +48,10 @@ const EXPECTED_COMMANDS = [
   'icm.mcpConnect',
   'icm.mcpDisconnect',
   'icm.mcpRefresh',
+  'icm.mcpPlan',
+  'icm.mcpUndo',
+  'icm.mcpRepair',
+  'icm.mcpCopyCodex',
   'icm.version',
 ];
 

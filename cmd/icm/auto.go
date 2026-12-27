@@ -366,10 +366,28 @@ func (a *app) cmdAutoRun(root string, args []string) int {
 		defer a.releaseAutoLock(lock)
 	}
 
-	if cfg.Memory.Enabled {
-		if err := a.autoMemory(root, cfg, trigger, dryRun, &result); err != nil {
-			result.Errors = append(result.Errors, err.Error())
+	var repoLock autoLock
+	var repoLockErr error
+	if !dryRun {
+		repoLock, repoLockErr = a.acquireRepoMutationLock(root)
+		if repoLockErr != nil {
+			result.Errors = append(result.Errors, repoLockErr.Error())
 		}
+	}
+	if repoLockErr == nil {
+		if cfg.Memory.Enabled {
+			if err := a.autoMemory(root, cfg, trigger, dryRun, &result); err != nil {
+				result.Errors = append(result.Errors, err.Error())
+			}
+		}
+		if !dryRun && len(result.Saved) > 0 && cfg.Memory.RefreshGraph && a.getenv("ICM_SKIP_GRAPH") != "1" {
+			if err := a.refreshGraphChecked(root); err != nil {
+				result.Errors = append(result.Errors, "graph refresh: "+err.Error())
+			}
+		}
+	}
+	if repoLockErr == nil && !dryRun {
+		a.releaseAutoLock(repoLock)
 	}
 
 	if cfg.Cleanup.Enabled {
@@ -381,12 +399,6 @@ func (a *app) cmdAutoRun(root string, args []string) int {
 			result.Removed = append(result.Removed, removed...)
 		}
 		result.Errors = append(result.Errors, cleanupErrs...)
-	}
-
-	if !dryRun && len(result.Saved) > 0 && cfg.Memory.RefreshGraph && a.getenv("ICM_SKIP_GRAPH") != "1" {
-		if err := a.refreshGraphChecked(root); err != nil {
-			result.Errors = append(result.Errors, "graph refresh: "+err.Error())
-		}
 	}
 
 	if !dryRun {

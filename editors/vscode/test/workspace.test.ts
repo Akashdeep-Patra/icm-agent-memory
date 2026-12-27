@@ -6,6 +6,7 @@ import path from 'node:path';
 import {
   activeStageFrom,
   detectAgents,
+  detectAgentEvidence,
   findIcmRoot,
   isInitialized,
   readAuto,
@@ -209,28 +210,29 @@ test('activeStageFrom picks the last known lesson stage and defaults to 01-probl
   assert.equal(activeStageFrom(parseLessons('- [2026-12-16 10:30:00] plain')), '01-problem');
 });
 
-test('detectAgents finds agents from workspace files', () => {
+test('detectAgents ignores files created by ICM (no self-detection)', () => {
   const root = tempDir();
   const home = tempDir('icm-home-');
   try {
+    write(root, 'CLAUDE.md', '# rules');
+    write(root, 'GEMINI.md', '# rules');
+    write(root, 'AGENTS.md', '# rules');
+    write(root, '.cursor/rules/icm-agent-memory.mdc', '# rules');
+    write(root, '.github/copilot-instructions.md', '# rules');
+    write(root, '.gemini/settings.json', '{}');
     assert.deepEqual(detectAgents({ root, home, env: {}, extensionIds: [] }), []);
-    fs.writeFileSync(path.join(root, 'CLAUDE.md'), '# rules');
-    fs.mkdirSync(path.join(root, '.cursor', 'rules'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'GEMINI.md'), '# rules');
-    fs.mkdirSync(path.join(root, '.codex'), { recursive: true });
-    assert.deepEqual(detectAgents({ root, home, env: {}, extensionIds: [] }), [
-      'claude',
-      'cursor',
-      'codex',
-      'gemini',
-    ]);
+    const evidence = detectAgentEvidence({ root, home, env: {}, extensionIds: [] });
+    assert.equal(evidence.find((e) => e.id === 'cursor')?.evidence.length, 0);
+    assert.equal(evidence.find((e) => e.id === 'claude')?.evidence.length, 0);
+    assert.equal(evidence.find((e) => e.id === 'gemini')?.evidence.length, 0);
+    assert.equal(evidence.find((e) => e.id === 'vscode')?.evidence.length, 0);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
 
-test('detectAgents finds VS Code from env, extension ids, and Copilot instructions', () => {
+test('detectAgents finds VS Code from env and extension ids, not Copilot instructions', () => {
   const root = tempDir();
   const home = tempDir('icm-home-');
   try {
@@ -239,10 +241,10 @@ test('detectAgents finds VS Code from env, extension ids, and Copilot instructio
     assert.deepEqual(detectAgents({ root, home, env: { VSCODE_PID: '1' }, extensionIds: [] }), ['vscode']);
     assert.deepEqual(detectAgents({ root, home, env: {}, extensionIds: ['GitHub.copilot-chat'] }), ['vscode']);
     write(root, '.github/copilot-instructions.md', '# rules');
-    assert.deepEqual(detectAgents({ root, home, env: {}, extensionIds: [] }), ['vscode']);
+    assert.deepEqual(detectAgents({ root, home, env: {}, extensionIds: [] }), []);
     assert.deepEqual(
       detectAgents({ root, home, env: { TERM_PROGRAM: 'vscode', CLAUDECODE: '1' }, extensionIds: [] }),
-      ['claude', 'vscode'],
+      ['vscode', 'claude'],
     );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
@@ -260,7 +262,7 @@ test('detectAgents uses environment hints and installed extension ids', () => {
       env: {},
       extensionIds: ['Anthropic.claude-code', 'openai.chatgpt', 'somepublisher.gemini-helper'],
     });
-    assert.deepEqual(fromExt, ['claude', 'codex', 'gemini']);
+    assert.deepEqual(fromExt, ['claude', 'gemini', 'codex']);
     const fromHome = detectAgents({ home, env: {}, extensionIds: [] });
     assert.deepEqual(fromHome, []);
     fs.mkdirSync(path.join(home, '.claude'), { recursive: true });

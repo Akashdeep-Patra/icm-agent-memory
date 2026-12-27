@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "sharedRules": [
+    "AGENTS.md",
+    "ICM_RULES.md",
+    "CLAUDE.md",
+    "GEMINI.md",
+    "SKILL.md",
+    "HARNESSES.md",
+    ".cursor/rules/icm-agent-memory.mdc",
+    ".github/copilot-instructions.md"
+  ],
+  "defaultTools": ["recall_lessons", "remember_lesson", "graph_query"],
+  "minCliVersion": "1.3.3",
+  "agents": [
+    {
+      "id": "vscode",
+      "title": "VS Code / Copilot",
+      "harness": "vscode",
+      "primaryRule": ".github/copilot-instructions.md",
+      "rules": ["AGENTS.md", ".github/copilot-instructions.md"],
+      "evidence": {
+        "envAny": ["VSCODE_PID", "VSCODE_IPC_HOOK", "VSCODE_IPC_HOOK_CLI", "VSCODE_CWD"],
+        "termProgram": ["vscode"],
+        "extensions": ["github.copilot"],
+        "homeDirs": [],
+        "repoDirs": []
+      },
+      "mcp": {
+        "kind": "provider",
+        "id": "vscode",
+        "configRel": ".vscode/mcp.json",
+        "key": "servers",
+        "entryType": "stdio",
+        "format": "jsonc"
+      }
+    },
+    {
+      "id": "cursor",
+      "title": "Cursor",
+      "harness": "cursor",
+      "primaryRule": ".cursor/rules/icm-agent-memory.mdc",
+      "rules": [".cursor/rules/icm-agent-memory.mdc", "AGENTS.md"],
+      "evidence": {
+        "envAny": ["CURSOR_TRACE_ID", "CURSOR_AGENT"],
+        "termProgram": ["cursor"],
+        "extensions": ["cursor"],
+        "homeDirs": [".cursor"],
+        "repoDirs": []
+      },
+      "mcp": {
+        "kind": "project",
+        "id": "cursor",
+        "configRel": ".cursor/mcp.json",
+        "key": "mcpServers",
+        "format": "jsonc"
+      }
+    },
+    {
+      "id": "claude",
+      "title": "Claude Code",
+      "harness": "claude",
+      "primaryRule": "CLAUDE.md",
+      "rules": ["CLAUDE.md"],
+      "globalArtifacts": [
+        {
+          "id": "claude-skill",
+          "title": "Claude skill",
+          "path": "~/.claude/skills/icm-guide/SKILL.md",
+          "asset": "SKILL.md",
+          "requiresOptIn": true
+        }
+      ],
+      "evidence": {
+        "envAny": ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE"],
+        "termProgram": [],
+        "extensions": ["anthropic.claude-code", "claude-code"],
+        "homeDirs": [".claude"],
+        "repoDirs": [".claude"]
+      },
+      "mcp": {
+        "kind": "project",
+        "id": "claude",
+        "configRel": ".mcp.json",
+        "key": "mcpServers",
+        "entryType": "stdio",
+        "format": "jsonc"
+      }
+    },
+    {
+      "id": "gemini",
+      "title": "Gemini CLI",
+      "harness": "gemini",
+      "primaryRule": "GEMINI.md",
+      "rules": ["GEMINI.md"],
+      "evidence": {
+        "envAny": ["GEMINI_CLI", "GEMINI_CLI_VERSION", "GCLI_SESSION_ID"],
+        "termProgram": [],
+        "extensions": ["gemini"],
+        "homeDirs": [".gemini"],
+        "repoDirs": []
+      },
+      "mcp": {
+        "kind": "project",
+        "id": "gemini",
+        "configRel": ".gemini/settings.json",
+        "key": "mcpServers",
+        "format": "jsonc"
+      }
+    },
+    {
+      "id": "codex",
+      "title": "Codex CLI",
+      "harness": "codex",
+      "primaryRule": "AGENTS.md",
+      "rules": ["AGENTS.md"],
+      "evidence": {
+        "envAny": ["CODEX_HOME", "CODEX_SANDBOX", "CODEX_THREAD_ID", "CODEX_MANAGED_BY_NPM"],
+        "termProgram": [],
+        "extensions": ["openai.chatgpt", "codex"],
+        "homeDirs": [".codex"],
+        "repoDirs": [".codex"]
+      },
+      "mcp": {
+        "kind": "manual",
+        "id": "codex",
+        "configRel": "~/.codex/config.toml",
+        "key": "mcp_servers.icm",
+        "format": "toml"
+      }
+    },
+    {
+      "id": "agents",
+      "title": "Other agents (AGENTS.md)",
+      "harness": "agents",
+      "primaryRule": "AGENTS.md",
+      "rules": ["AGENTS.md"],
+      "evidence": {
+        "envAny": ["FREEBUFF_DESKTOP_STATE_PATH", "FREEBUFF_APP_VERSION", "CODEBUFF_WASM_DIR"],
+        "termProgram": [],
+        "extensions": [],
+        "homeDirs": [],
+        "repoDirs": []
+      },
+      "mcp": null
+    }
+  ]
+}

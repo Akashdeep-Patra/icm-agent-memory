@@ -127,6 +127,9 @@ func (a *app) detectHarnessRuntime() string {
 }
 
 func ruleFileFor(harness string) string {
+	if rule := registryPrimaryRule(harness); rule != "" {
+		return rule
+	}
 	switch harness {
 	case "claude":
 		return "CLAUDE.md"
@@ -208,23 +211,13 @@ func (a *app) findInitializedRoot(start string) string {
 
 func (a *app) ensureRuleFiles(root string) ([]string, error) {
 	var created []string
-	files := []struct{ rel, asset string }{
-		{"AGENTS.md", "AGENTS.md"},
-		{"ICM_RULES.md", "ICM_RULES.md"},
-		{"CLAUDE.md", "CLAUDE.md"},
-		{"GEMINI.md", "GEMINI.md"},
-		{"SKILL.md", "SKILL.md"},
-		{"HARNESSES.md", "HARNESSES.md"},
-		{cursorRulePath, cursorRulePath},
-		{copilotInstructionsPath, copilotInstructionsPath},
-	}
-	for _, f := range files {
-		ok, err := a.ensureRuleFile(root, f.rel, f.asset)
+	for _, rel := range registryRulePaths() {
+		ok, err := a.ensureRuleFile(root, rel, rel)
 		if err != nil {
 			return created, err
 		}
 		if ok {
-			created = append(created, f.rel)
+			created = append(created, rel)
 		}
 	}
 	return created, nil
@@ -241,6 +234,10 @@ var icmFolders = []struct {
 }
 
 func (a *app) cmdInit(root string, args []string) int {
+	return a.withRepoMutationLock(root, func() int { return a.cmdInitLocked(root, args) })
+}
+
+func (a *app) cmdInitLocked(root string, args []string) int {
 	harness := "auto"
 	force := false
 	for i := 0; i < len(args); i++ {
@@ -337,7 +334,7 @@ func (a *app) cmdInit(root string, args []string) int {
 			target = "agents"
 		}
 	}
-	if code := a.connectHarness(root, target, true); code != 0 {
+	if code := a.connectHarness(root, target, true, false); code != 0 {
 		return code
 	}
 	installedHooks, skippedHooks, err := a.installHooksForInit(root)
@@ -356,25 +353,50 @@ func (a *app) cmdInit(root string, args []string) int {
 }
 
 func (a *app) cmdConnect(root string, args []string, fromInit bool) int {
-	target := "auto"
-	if len(args) > 0 {
-		target = args[0]
+	return a.withRepoMutationLock(root, func() int { return a.cmdConnectLocked(root, args, fromInit) })
+}
+
+func (a *app) cmdConnectLocked(root string, args []string, fromInit bool) int {
+	target := ""
+	withGlobal := false
+	for _, arg := range args {
+		switch arg {
+		case "--with-global":
+			withGlobal = true
+		case "--help", "-h":
+			fmt.Fprintln(a.stdout, "usage: icm connect [auto|claude|cursor|codex|gemini|vscode|agents] [--with-global]")
+			return 0
+		default:
+			if strings.HasPrefix(arg, "-") {
+				fmt.Fprintf(a.stderr, "error: unknown argument: %s\n", arg)
+				return 2
+			}
+			if target == "" {
+				target = arg
+			}
+		}
 	}
-	if target == "auto" {
+	if target == "" || target == "auto" {
 		target = a.detectHarnessRuntime()
 		if target == "unknown" {
 			target = "agents"
 		}
 	}
-	return a.connectHarness(root, target, fromInit)
+	return a.connectHarness(root, target, fromInit, withGlobal)
 }
 
-func (a *app) connectHarness(root, target string, fromInit bool) int {
+func (a *app) connectHarness(root, target string, fromInit, withGlobal bool) int {
 	switch target {
 	case "claude":
 		if _, err := a.ensureRuleFile(root, "CLAUDE.md", "CLAUDE.md"); err != nil {
 			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
+		}
+		fmt.Fprintln(a.stdout, "connected: claude")
+		fmt.Fprintf(a.stdout, "  project rules: %s\n", filepath.Join(root, "CLAUDE.md"))
+		if !withGlobal {
+			fmt.Fprintln(a.stdout, "  global skill: skipped (opt in with --with-global to write ~/.claude/skills/icm-guide/SKILL.md)")
+			return 0
 		}
 		home, err := a.homeDir()
 		if err != nil {
@@ -382,13 +404,9 @@ func (a *app) connectHarness(root, target string, fromInit bool) int {
 			return 1
 		}
 		claudeDir := filepath.Join(home, ".claude")
-		if fromInit {
-			if st, err := a.fs.Stat(claudeDir); err != nil || !st.IsDir() {
-				fmt.Fprintln(a.stdout, "connected: claude")
-				fmt.Fprintf(a.stdout, "  project rules: %s\n", filepath.Join(root, "CLAUDE.md"))
-				fmt.Fprintln(a.stdout, "  ~/.claude not found - skipped Claude skill copy (project CLAUDE.md still applies)")
-				return 0
-			}
+		if st, err := a.fs.Stat(claudeDir); err != nil || !st.IsDir() {
+			fmt.Fprintf(a.stdout, "  ~/.claude not found - skipped Claude skill copy (%s)\n", claudeDir)
+			return 0
 		}
 		data, err := embeddedAsset("SKILL.md")
 		if err != nil {
@@ -401,8 +419,6 @@ func (a *app) connectHarness(root, target string, fromInit bool) int {
 			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
-		fmt.Fprintln(a.stdout, "connected: claude")
-		fmt.Fprintf(a.stdout, "  project rules: %s\n", filepath.Join(root, "CLAUDE.md"))
 		if created {
 			fmt.Fprintf(a.stdout, "  skill: %s\n", dest)
 		} else {
@@ -453,7 +469,7 @@ func (a *app) connectHarness(root, target string, fromInit bool) int {
 		return 0
 	default:
 		fmt.Fprintf(a.stderr, "error: unknown harness: %s\n", target)
-		fmt.Fprintln(a.stderr, "usage: icm connect [auto|claude|cursor|codex|gemini|vscode|agents]")
+		fmt.Fprintln(a.stderr, "usage: icm connect [auto|claude|cursor|codex|gemini|vscode|agents] [--with-global]")
 		return 2
 	}
 }

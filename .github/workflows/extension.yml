@@ -128,6 +128,9 @@ jobs:
       - name: Run full UI controls E2E test
         working-directory: editors/vscode
         run: xvfb-run -a npm run test:e2e:controls
+      - name: Run fresh-install E2E test
+        working-directory: editors/vscode
+        run: xvfb-run -a npm run test:e2e:install
       - name: Upload UI E2E artifacts
         if: always()
         uses: actions/upload-artifact@v7

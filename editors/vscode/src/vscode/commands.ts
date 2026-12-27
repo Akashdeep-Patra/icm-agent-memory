@@ -53,6 +53,10 @@ export function registerCommands(controller: IcmController, provider: SidebarPro
   register('icm.mcpConnect', () => controller.promptConnectMcp());
   register('icm.mcpDisconnect', () => controller.promptDisconnectMcp());
   register('icm.mcpRefresh', () => controller.refreshMcp());
+  register('icm.mcpPlan', () => controller.promptConnectMcp());
+  register('icm.mcpUndo', () => controller.undoMcp());
+  register('icm.mcpRepair', () => controller.repairAllMcp());
+  register('icm.mcpCopyCodex', () => controller.copyCodexSnippet());
 
   for (const [command, tool] of Object.entries(TOOL_COMMANDS)) {
     register(command, () => controller.promptRunTool(tool));

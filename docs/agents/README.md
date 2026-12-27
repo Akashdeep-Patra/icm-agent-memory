@@ -6,7 +6,7 @@
 
 | Agent | Rule file read automatically | Connect command | Detection hints |
 |-------|------------------------------|-----------------|-----------------|
-| [Claude Code](claude-code.md) | `CLAUDE.md`, `~/.claude/skills/icm-guide/SKILL.md` | `icm connect claude` | `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE`, process name `claude` |
+| [Claude Code](claude-code.md) | `CLAUDE.md`, optional `~/.claude/skills/icm-guide/SKILL.md` | `icm connect claude` (add `--with-global` for the skill) | `CLAUDECODE`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE`, process name `claude` |
 | [Cursor](cursor.md) | `.cursor/rules/icm-agent-memory.mdc`, `AGENTS.md` | `icm connect cursor` | `CURSOR_TRACE_ID`, `CURSOR_AGENT`, `TERM_PROGRAM=cursor`, process name `cursor` |
 | [Codex](codex.md) | `AGENTS.md` | `icm connect codex` | `CODEX_HOME`, `CODEX_SANDBOX`, `CODEX_THREAD_ID`, `CODEX_MANAGED_BY_NPM`, process name `codex` |
 | [Gemini CLI](gemini-cli.md) | `GEMINI.md` | `icm connect gemini` | `GEMINI_CLI`, `GEMINI_CLI_VERSION`, `GCLI_SESSION_ID`, process name `gemini` |
@@ -27,7 +27,7 @@ icm connect            # detect automatically
 icm connect claude     # or cursor, codex, gemini, vscode, agents
 ```
 
-`connect` only adds missing files. It never overwrites edited rule files.
+`connect` only adds missing files. It never overwrites edited rule files. Global files need explicit opt-in: `icm connect claude --with-global`.
 
 ## How auto-detection works
 
@@ -39,7 +39,7 @@ icm connect claude     # or cursor, codex, gemini, vscode, agents
 
 Environment variables win over process names. For example, if `CLAUDECODE=1` is set, detection returns `claude` even if the parent process looks like something else.
 
-Detection is a hint, not a protocol. If it guesses wrong, run `icm session` and use the rule file that exists; all rule files contain the same core rules.
+Detection is a hint, not a protocol. If it guesses wrong, run `icm session` and use the rule file that exists; all rule files contain the same core rules. The extension's evidence panel uses the shared registry in `agents.json` and only external evidence, so files ICM writes never make an agent look detected.
 
 ## Manual connection for any agent
 

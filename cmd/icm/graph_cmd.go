@@ -175,6 +175,10 @@ func (a *app) cmdGraph(root string, args []string) int {
 }
 
 func (a *app) cmdGraphUpdate(root, sub string, args []string) int {
+	return a.withRepoMutationLock(root, func() int { return a.cmdGraphUpdateLocked(root, sub, args) })
+}
+
+func (a *app) cmdGraphUpdateLocked(root, sub string, args []string) int {
 	noCluster := false
 	noViz := false
 	codeOnly := sub == "extract"

@@ -77,6 +77,10 @@ export async function collectState(input: CollectInput): Promise<IcmState> {
       tools: [],
       probeOk: null,
       targets: [],
+      agents: [],
+      rules: [],
+      summary: { configured: 0, verified: 0, needsAttention: 0 },
+      plan: null,
     },
   };
 

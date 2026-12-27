@@ -408,8 +408,8 @@ func TestIntegrationConnectAndNoClobber(t *testing.T) {
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	assert.Equal(t, "custom agents rules\n", c.read("AGENTS.md"))
 
-	// Auto-detect Claude from the environment and copy the skill.
-	res = c.run(c.repo, map[string]string{"CLAUDECODE": "1"}, "connect")
+	// Auto-detect Claude from the environment and copy the skill with opt-in.
+	res = c.run(c.repo, map[string]string{"CLAUDECODE": "1"}, "connect", "--with-global")
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	assert.Contains(t, res.stdout, "connected: claude")
 

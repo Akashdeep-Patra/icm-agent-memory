@@ -363,22 +363,18 @@ func TestCmdInit(t *testing.T) {
 		te.env["CLAUDECODE"] = "1"
 		require.Equal(t, 0, te.app.cmdInit(te.root, nil))
 		assert.Contains(t, te.stdout.String(), "connected: claude")
-		assert.Contains(t, te.stdout.String(), "~/.claude not found - skipped Claude skill copy")
+		assert.Contains(t, te.stdout.String(), "global skill: skipped")
 		assert.False(t, te.exists(filepath.Join(te.home, ".claude")))
 	})
 
-	t.Run("claude init copies skill when ~/.claude exists", func(t *testing.T) {
+	t.Run("claude init skips global skill even when ~/.claude exists", func(t *testing.T) {
 		te := newTestEnv(t)
 		te.mkdir(".")
 		te.write(filepath.Join(te.home, ".claude", "existing"), "yes")
 		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "claude"}))
 		skill := te.path(filepath.Join(te.home, ".claude", "skills", "icm-guide", "SKILL.md"))
-		assert.True(t, te.exists(skill))
-		data, err := te.app.fs.ReadFile(skill)
-		require.NoError(t, err)
-		embedded, err := embeddedAsset("SKILL.md")
-		require.NoError(t, err)
-		assert.Equal(t, string(embedded), string(data))
+		assert.False(t, te.exists(skill))
+		assert.Contains(t, te.stdout.String(), "global skill: skipped")
 	})
 
 	t.Run("auto falls back to agents when unknown", func(t *testing.T) {
@@ -476,9 +472,19 @@ func TestCmdConnect(t *testing.T) {
 		assert.Contains(t, te.stdout.String(), filepath.FromSlash(copilotInstructionsPath))
 	})
 
-	t.Run("claude copies skill and project rule", func(t *testing.T) {
+	t.Run("claude skips global skill by default", func(t *testing.T) {
 		te := newTestEnv(t)
 		require.Equal(t, 0, te.app.cmdConnect(te.root, []string{"claude"}, false))
+		assert.True(t, te.exists("CLAUDE.md"))
+		skill := te.path(filepath.Join(te.home, ".claude", "skills", "icm-guide", "SKILL.md"))
+		assert.False(t, te.exists(skill))
+		assert.Contains(t, te.stdout.String(), "global skill: skipped")
+	})
+
+	t.Run("claude copies skill with explicit global opt-in", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.write(filepath.Join(te.home, ".claude", "existing"), "yes")
+		require.Equal(t, 0, te.app.cmdConnect(te.root, []string{"claude", "--with-global"}, false))
 		assert.True(t, te.exists("CLAUDE.md"))
 		skill := te.path(filepath.Join(te.home, ".claude", "skills", "icm-guide", "SKILL.md"))
 		assert.True(t, te.exists(skill))
@@ -487,7 +493,7 @@ func TestCmdConnect(t *testing.T) {
 	t.Run("claude keeps an existing global skill file", func(t *testing.T) {
 		te := newTestEnv(t)
 		te.write(filepath.Join(te.home, ".claude", "skills", "icm-guide", "SKILL.md"), "custom skill\n")
-		require.Equal(t, 0, te.app.cmdConnect(te.root, []string{"claude"}, false))
+		require.Equal(t, 0, te.app.cmdConnect(te.root, []string{"claude", "--with-global"}, false))
 		skill := te.path(filepath.Join(te.home, ".claude", "skills", "icm-guide", "SKILL.md"))
 		assert.Equal(t, "custom skill\n", te.read(skill))
 		assert.Contains(t, te.stdout.String(), "existing file kept")
@@ -516,7 +522,7 @@ func TestCmdConnect(t *testing.T) {
 	t.Run("home directory error", func(t *testing.T) {
 		te := newTestEnv(t)
 		te.app.homeDir = func() (string, error) { return "", os.ErrPermission }
-		require.Equal(t, 1, te.app.cmdConnect(te.root, []string{"claude"}, false))
+		require.Equal(t, 1, te.app.cmdConnect(te.root, []string{"claude", "--with-global"}, false))
 		assert.Contains(t, te.stderr.String(), "error:")
 	})
 

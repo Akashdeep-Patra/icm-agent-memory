@@ -47,7 +47,7 @@ test('load: MCP config connect and disconnect on 2,000 existing servers stays fa
   for (let i = 0; i < 2000; i++) servers[`server-${i}`] = { type: 'stdio', command: 'node', args: ['x.js'] };
   const existing = JSON.stringify({ servers }, null, 2);
   const started = Date.now();
-  const connected = connectMcpConfig(target, existing, '/managed/bin/icm');
+  const connected = connectMcpConfig(target, existing, '/managed/bin/icm', '/repo');
   const disconnected = disconnectMcpConfig(target, connected.content);
   const elapsed = Date.now() - started;
   assert.equal(connected.ok, true);

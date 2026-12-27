@@ -65,7 +65,7 @@ What it creates if missing:
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`
 - `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md`
 
-Existing files are never overwritten. If a file exists, it is left as-is. `init` also does not rewrite an unchanged managed hook or an existing `~/.claude/skills/icm-guide/SKILL.md`.
+Existing files are never overwritten. If a file exists, it is left as-is. `init` also does not rewrite an unchanged managed hook and never writes global agent config or `~/.claude` files.
 
 ```bash
 cd my-project
@@ -74,14 +74,14 @@ icm init --harness cursor
 icm init --force
 ```
 
-### `icm connect [harness]`
+### `icm connect [harness] [--with-global]`
 
-Connect the repository to a harness. Default target is `auto`.
+Connect the repository to a harness. Default target is `auto`. Global paths require `--with-global`.
 
 | Target | Action |
 |--------|--------|
 | `auto` | Detect harness, fall back to `agents` |
-| `claude` | Ensure `CLAUDE.md` exists; copy `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md` if that file is missing |
+| `claude` | Ensure `CLAUDE.md` exists; with `--with-global`, copy `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md` when that folder exists |
 | `cursor` | Ensure `.cursor/rules/icm-agent-memory.mdc` and `AGENTS.md` exist |
 | `codex` | Ensure `AGENTS.md` exists |
 | `gemini` | Ensure `GEMINI.md` exists |
@@ -90,8 +90,9 @@ Connect the repository to a harness. Default target is `auto`.
 
 Notes:
 
-- During `icm init`, `claude` only copies the skill if `~/.claude` already exists. Explicit `icm connect claude` creates the skill folder.
+- `icm init` and `icm connect claude` skip the global skill by default. `--with-global` explicitly opts in; it skips the copy if `~/.claude` does not exist.
 - `connect` adds missing rule files and does not overwrite them. An existing `~/.claude/skills/icm-guide/SKILL.md` is kept and the output says `existing file kept`.
+- `remember`, `guide`, `auto run`, `init`, `connect`, `graph update`, MCP audit appends, and extension rule/config writes serialize through the workspace mutation lock `graphify-out/.icm.lock` (PID, time, token; stale locks expire safely). Lesson append and trimming keep the inner `LESSONS.lock` so direct writers cannot race.
 - Unknown harness names print an error and exit with code `2`.
 
 ```bash
@@ -133,9 +134,9 @@ Print the full `graphify-out/memory/LESSONS.md`. If the file does not exist, pri
 icm recall
 ```
 
-### `icm mcp`
+### `icm mcp [--root <workspace>]`
 
-Run an optional local MCP server on stdin/stdout. Messages are newline-delimited JSON-RPC 2.0. It makes no network calls and needs no API key.
+Run an optional local MCP server on stdin/stdout. Messages are newline-delimited JSON-RPC 2.0. It makes no network calls and needs no API key. `--root` pins the workspace path instead of using the current folder; `initialize` returns that path as `workspaceRoot` in the result. When an agent saves a lesson through MCP, the server appends an audit line with the client name and version to `graphify-out/mcp/audit.log`.
 
 Tools:
 
@@ -437,9 +438,11 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | `graphify-out/memory/LESSONS.lock` | `init` (placeholder creation), `remember`, `guide`, `auto run` (held during a lesson write, removed after) |
 | `graphify-out/auto/audit.log` | `auto run` (non-dry, enabled, after config and lock) |
 | `graphify-out/auto.lock` | `auto run` (held during a non-dry run, removed after) |
+| `graphify-out/.icm.lock` | `remember`, `guide`, `auto run`, `init`, `connect`, `graph update`, MCP audit append, and extension rule/config writes (held during a mutation, removed after; includes PID, time, token) |
+| `graphify-out/mcp/audit.log` | MCP `remember_lesson` (client name, version, stage, text preview; bounded) |
 | `graphify-out/memory/RESULTS.md`, `REFLECTIONS.md` | `graph save-result`, `graph reflect` (appends are serialized with the lesson lock) |
 | `graphify-out/graph.json`, `GRAPH_REPORT.md`, `graph.html` | `graph update`, `cluster-only`; `remember`, `guide`, and `auto run` refresh `graph.json` only |
 | Graph exports (SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON) | `graph export` |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md` | `init`/`connect` (only if missing) |
-| `~/.claude/skills/icm-guide/SKILL.md` | `connect claude` |
+| `~/.claude/skills/icm-guide/SKILL.md` | `connect claude --with-global` or extension plan opt-in only |
 | `.git/hooks/post-commit`, `post-merge`, `pre-push` | `hook install`, `init` (managed block only) |

@@ -37,7 +37,8 @@ cmd/icm/
 ├── graph_cmd.go      `icm graph` dispatch, flags, watch, export, cluster-only, clone
 └── *_test.go         Unit, adapter, integration, and fuzz tests
 
-embed.go              Embeds AGENTS.md, CLAUDE.md, GEMINI.md, HARNESSES.md, ICM_RULES.md, SKILL.md,
+agents.json            Shared adapter registry: rules, evidence, MCP config shape, tools, min CLI version
+embed.go              Embeds agents.json, AGENTS.md, CLAUDE.md, GEMINI.md, HARNESSES.md, ICM_RULES.md, SKILL.md,
                       LICENSE, icm/*/CONTEXT.md, and .cursor/rules
 ```
 
@@ -91,7 +92,7 @@ The engine writes JSON with a stable schema: nodes (ID, label, kind, file, line,
 
 ## Embedded assets
 
-`embed.go` (package `icmassets`) embeds `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `HARNESSES.md`, `ICM_RULES.md`, `SKILL.md`, `LICENSE`, `icm/01-problem/CONTEXT.md` through `icm/05-reflection/CONTEXT.md`, and `.cursor/rules/icm-agent-memory.mdc`. Changing a template takes effect on the next build. Tests check that every required asset exists and has no internal brand markers.
+`embed.go` (package `icmassets`) embeds `agents.json`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `HARNESSES.md`, `ICM_RULES.md`, `SKILL.md`, `LICENSE`, `icm/01-problem/CONTEXT.md` through `icm/05-reflection/CONTEXT.md`, and `.cursor/rules/icm-agent-memory.mdc`. Changing a template takes effect on the next build. Tests check that every required asset exists and has no internal brand markers.
 
 ## CI and release
 
@@ -128,7 +129,7 @@ icm-agent-memory/
 - **New export format**: add a renderer in `cmd/icm/graph_export.go`, wire it into `cmdGraphExport`, and document it.
 - **New query command**: parse and print in `cmd/icm/graph_query.go`, dispatch in `graph_cmd.go`, add tests.
 - **New cleanup pattern**: add to `defaultCleanupPatterns` in `cmd/icm/cleanup.go` and add tests. Do not add separate hard-coded pattern checks.
-- **New harness**: add env hints in `detectFromEnv`, connect behavior in `connectHarness`, rule mapping in `ruleFileFor`, and a guide in `docs/agents/`.
+- **New harness**: add the adapter to `agents.json` (rules, primary rule, external evidence, MCP config shape, tools, min CLI version), add env/process hints in `detectFromEnv`/`detectProcessHint` if runtime detection needs it, add any special connect behavior, and add a guide in `docs/agents/`. The extension reads the same `agents.json` for detection evidence, rule artifacts, MCP target definitions, and plan/repair actions.
 - **New command**: add usage text, dispatch in `(*app).run`, implementation, unit and integration tests, and CLI reference docs.
 - **New embedded asset**: add the path to `embed.go` and update `init`/`connect` if it should be copied.
 

@@ -10,6 +10,7 @@ import {
   type Lesson,
   type StageState,
 } from '../shared/protocol';
+import { AGENTS } from '../shared/agents';
 import { parseLessons, safeJsonParse } from './parsers';
 
 export const LESSONS_REL = path.join('graphify-out', 'memory', 'LESSONS.md');
@@ -152,57 +153,58 @@ export interface DetectAgentsInput {
   extensionIds?: string[];
 }
 
-/** Guess which agents this repo is used with from files, environment, and installed extensions. */
-export function detectAgents(input: DetectAgentsInput): string[] {
+export interface AgentEvidence {
+  id: string;
+  harness: string;
+  evidence: string[];
+}
+
+/**
+ * Collect external evidence for each adapter from the shared registry.
+ * Files created by ICM (CLAUDE.md, GEMINI.md, .cursor/rules, AGENTS.md,
+ * .github/copilot-instructions.md) are never used as evidence.
+ */
+export function detectAgentEvidence(input: DetectAgentsInput): AgentEvidence[] {
   const root = input.root;
   const home = input.home ?? os.homedir();
   const env = input.env ?? process.env;
   const ids = (input.extensionIds ?? []).map((id) => id.toLowerCase());
-  const hasExt = (...needles: string[]) => ids.some((id) => needles.some((n) => id.includes(n)));
+  const term = (env.TERM_PROGRAM ?? '').toLowerCase();
+  const results: AgentEvidence[] = [];
+  for (const agent of AGENTS) {
+    const evidence: string[] = [];
+    for (const name of agent.evidence.envAny) {
+      if (env[name]) evidence.push(`${name} is set`);
+    }
+    for (const program of agent.evidence.termProgram) {
+      if (term === program.toLowerCase()) evidence.push(`TERM_PROGRAM=${program}`);
+    }
+    for (const needle of agent.evidence.extensions) {
+      const match = ids.find((id) => id === needle.toLowerCase() || id.includes(needle.toLowerCase()));
+      if (match) {
+        const label = needle.toLowerCase().includes('copilot') ? 'VS Code Copilot extension installed' : `${match} extension installed`;
+        if (!evidence.includes(label)) evidence.push(label);
+      }
+    }
+    for (const dir of agent.evidence.homeDirs) {
+      if (isDirectory(path.join(home, dir))) evidence.push(`~/${dir} exists`);
+    }
+    if (root) {
+      for (const dir of agent.evidence.repoDirs) {
+        if (isDirectory(path.join(root, dir))) evidence.push(`${dir}/ exists in this folder`);
+      }
+    }
+    results.push({ id: agent.id, harness: agent.harness, evidence });
+  }
+  return results;
+}
+
+/** Detected harness names based only on external evidence. */
+export function detectAgents(input: DetectAgentsInput): string[] {
   const detected: string[] = [];
-  const add = (name: string) => {
-    if (!detected.includes(name)) detected.push(name);
-  };
-
-  const claude =
-    Boolean(env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT || env.CLAUDE_CODE) ||
-    hasExt('anthropic.claude-code', 'claude-code') ||
-    (root !== undefined && (isDirectory(path.join(root, '.claude')) || isFile(path.join(root, 'CLAUDE.md')))) ||
-    isDirectory(path.join(home, '.claude'));
-  if (claude) add('claude');
-
-  const cursor =
-    Boolean(env.CURSOR_TRACE_ID || env.CURSOR_AGENT || env.TERM_PROGRAM === 'cursor') ||
-    hasExt('cursor') ||
-    (root !== undefined && isDirectory(path.join(root, '.cursor')));
-  if (cursor) add('cursor');
-
-  const codex =
-    Boolean(env.CODEX_HOME || env.CODEX_SANDBOX || env.CODEX_THREAD_ID) ||
-    hasExt('openai.chatgpt', 'codex') ||
-    (root !== undefined && isDirectory(path.join(root, '.codex'))) ||
-    isDirectory(path.join(home, '.codex'));
-  if (codex) add('codex');
-
-  const gemini =
-    Boolean(env.GEMINI_CLI || env.GEMINI_CLI_VERSION || env.GCLI_SESSION_ID) ||
-    hasExt('gemini') ||
-    (root !== undefined &&
-      (isFile(path.join(root, 'GEMINI.md')) || isDirectory(path.join(root, '.gemini')))) ||
-    isDirectory(path.join(home, '.gemini'));
-  if (gemini) add('gemini');
-
-  const vscode =
-    Boolean(
-      (env.TERM_PROGRAM ?? '').toLowerCase() === 'vscode' ||
-        env.VSCODE_PID ||
-        env.VSCODE_IPC_HOOK ||
-        env.VSCODE_CWD,
-    ) ||
-    hasExt('github.copilot') ||
-    (root !== undefined && isFile(path.join(root, '.github', 'copilot-instructions.md')));
-  if (vscode) add('vscode');
-
+  for (const item of detectAgentEvidence(input)) {
+    if (item.evidence.length > 0 && !detected.includes(item.harness)) detected.push(item.harness);
+  }
   return detected;
 }
 

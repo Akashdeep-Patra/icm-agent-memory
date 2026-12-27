@@ -2,7 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 
 export const MCP_PROTOCOL_VERSION = '2025-06-18';
 /** Must match package.json "version"; a test checks this. */
-export const MCP_CLIENT_VERSION = '0.5.1';
+export const MCP_CLIENT_VERSION = '0.6.0';
 /** Maximum buffered server output without a newline before the line is dropped. */
 export const MCP_MAX_BUFFER_CHARS = 4 * 1024 * 1024;
 
@@ -24,6 +24,7 @@ export interface McpInitializeResult {
   protocolVersion: string;
   serverName?: string;
   serverVersion?: string;
+  workspaceRoot?: string;
   tools: McpToolInfo[];
 }
 
@@ -32,6 +33,7 @@ export interface McpProbe {
   protocolVersion?: string;
   serverName?: string;
   serverVersion?: string;
+  workspaceRoot?: string;
   tools: McpToolInfo[];
   latencyMs: number;
   recallOk?: boolean;
@@ -87,7 +89,8 @@ export class McpClient {
     });
     const result = (init ?? {}) as {
       protocolVersion?: string;
-      serverInfo?: { name?: string; version?: string };
+      serverInfo?: { name?: string; version?: string; workspaceRoot?: string };
+      workspaceRoot?: string;
     };
     this.notify('notifications/initialized', {});
     const listed = await this.request('tools/list', {});
@@ -106,6 +109,7 @@ export class McpClient {
       protocolVersion: result.protocolVersion ?? MCP_PROTOCOL_VERSION,
       serverName: result.serverInfo?.name,
       serverVersion: result.serverInfo?.version,
+      workspaceRoot: result.workspaceRoot ?? result.serverInfo?.workspaceRoot,
       tools,
     };
   }
@@ -307,6 +311,7 @@ export async function probeMcpServer(options: McpClientOptions & { includeRecall
       protocolVersion: init.protocolVersion,
       serverName: init.serverName,
       serverVersion: init.serverVersion,
+      workspaceRoot: init.workspaceRoot,
       tools: init.tools,
       latencyMs: Date.now() - started,
     };

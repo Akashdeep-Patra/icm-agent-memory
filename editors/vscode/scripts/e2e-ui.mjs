@@ -37,6 +37,21 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function waitFor(fn, timeoutMs = 10000, stepMs = 100) {
+  const deadline = Date.now() + timeoutMs;
+  let last;
+  while (Date.now() < deadline) {
+    try {
+      last = await fn();
+      if (last) return last;
+    } catch {
+      // not ready yet
+    }
+    await sleep(stepMs);
+  }
+  return last;
+}
+
 async function waitForFile(file, needle, timeoutMs = 15000) {
   const deadline = Date.now() + timeoutMs;
   let last = '';
@@ -342,6 +357,15 @@ async function main() {
 
     const brand = await sidebar.locator('.brand-title').textContent();
     check('sidebar shows the ICM brand', brand?.trim() === 'ICM Agent Memory', String(brand));
+    const logo = await sidebar.locator('.brand-mark svg').first().evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return { width: Math.round(rect.width), height: Math.round(rect.height), viewBox: el.getAttribute('viewBox') };
+    });
+    check(
+      'sidebar brand icon fills its badge with the 16px viewBox',
+      logo.width === 18 && logo.height === 18 && logo.viewBox === '0 0 16 16',
+      JSON.stringify(logo),
+    );
     await win.screenshot({ path: path.join(artifacts, 'sidebar-stages.png') });
     check('five ICM stages are listed', (await sidebar.locator('.stage-list > li').count()) === 5);
     const health = await sidebar.locator('.health .pill').first().textContent();
@@ -404,11 +428,11 @@ async function main() {
     await sidebar.locator('.hint').filter({ hasText: '.github/copilot-instructions.md' }).waitFor({ timeout: 5000 });
     check('connect card explains the VS Code files', true);
 
-    // MCP tab: test the local stdio server, connect a project config, and remove it.
+    // MCP tab: honest states, provider, plan preview, apply, test, remove, and undo.
     await sidebar.locator('#tab-mcp').click();
     await sidebar.locator('.mcp-panel').waitFor({ timeout: 10000 });
-    const mcpPill = await sidebar.locator('.mcp-panel .card').first().locator('.panel-head .pill').textContent();
-    check('MCP server probe reports ready', mcpPill?.trim() === 'Ready', String(mcpPill));
+    const mcpSummary = (await sidebar.locator('.mcp-summary').innerText()).replace(/\s+/g, ' ');
+    check('MCP summary separates configured, verified, and needs attention', /configured, .*verified, .*needs attention/.test(mcpSummary), mcpSummary);
     const mcpChips = await sidebar.locator('.mcp-panel .tool-chips .chip').allTextContents();
     check(
       'MCP tab lists the server tools',
@@ -416,35 +440,55 @@ async function main() {
       mcpChips.join(','),
     );
     const idePill = await sidebar.locator('.mcp-ide .panel-head .pill').textContent();
-    check('editor MCP provider is registered', idePill?.trim() === 'Registered', String(idePill));
+    check('editor MCP provider is registered', idePill?.trim() === 'Provider registered', String(idePill));
     await sidebar.getByRole('button', { name: 'Test MCP server' }).click();
     const mcpResult = sidebar.locator('.result').filter({ hasText: 'MCP server:' });
     await mcpResult.filter({ hasText: 'recall_lessons' }).waitFor({ timeout: 15000 });
     const mcpResultText = (await mcpResult.innerText()).trim();
     check('Test MCP server runs the handshake and tools', mcpResultText.includes('3 tools') && mcpResultText.includes('recall_lessons ok'), mcpResultText.slice(0, 140));
 
-    const vscodeRow = sidebar.locator('.mcp-target[data-mcp-target="vscode"]');
-    await vscodeRow.locator('.mcp-connect').click();
-    await vscodeRow.locator('.mcp-disconnect').waitFor({ timeout: 10000 });
+    await sidebar.getByRole('button', { name: 'Write .vscode/mcp.json (shared)' }).click();
+    await sidebar.locator('.mcp-plan').waitFor({ timeout: 10000 });
+    const planText = await sidebar.locator('.mcp-plan').innerText();
+    check('MCP plan preview shows files and diff', planText.includes('.vscode/mcp.json') && planText.includes('--root'), planText.slice(0, 200));
+    await sidebar.locator('.mcp-apply-plan').click();
     const mcpConfigPath = path.join(workspace, '.vscode', 'mcp.json');
+    await waitFor(() => fs.existsSync(mcpConfigPath), 10000);
     const mcpConfig = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
     check(
-      'MCP connect writes .vscode/mcp.json',
-      Boolean(mcpConfig.servers?.icm) && mcpConfig.servers.icm.type === 'stdio' && mcpConfig.servers.icm.args?.[0] === 'mcp',
+      'MCP connect writes .vscode/mcp.json with --root',
+      Boolean(mcpConfig.servers?.icm) &&
+        mcpConfig.servers.icm.type === 'stdio' &&
+        mcpConfig.servers.icm.args?.[0] === 'mcp' &&
+        mcpConfig.servers.icm.args?.includes('--root') &&
+        mcpConfig.servers.icm.args?.includes(workspace),
       JSON.stringify(mcpConfig.servers?.icm),
     );
+    const vscodeRow = sidebar.locator('.mcp-agent[data-mcp-agent="vscode"]');
+    await vscodeRow.locator('.mcp-disconnect').waitFor({ timeout: 10000 });
     const rowPill = await vscodeRow.locator('.mcp-target-head .pill').last().textContent();
-    check('MCP row shows connected after connect', rowPill?.trim() === 'Connected', String(rowPill));
+    check('MCP duplicate provider and project config shows Needs attention', rowPill?.trim() === 'Needs attention', String(rowPill));
 
     await vscodeRow.locator('.mcp-disconnect').click();
-    await vscodeRow.locator('.mcp-connect').waitFor({ timeout: 10000 });
+    await waitFor(async () => {
+      const data = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+      return !data.servers?.icm;
+    }, 10000);
     const afterRemove = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
     check('MCP disconnect removes only the icm entry', !afterRemove.servers?.icm, JSON.stringify(afterRemove.servers));
 
-    await vscodeRow.locator('.mcp-connect').click();
-    await vscodeRow.locator('.mcp-disconnect').waitFor({ timeout: 10000 });
-    const reconnected = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
-    check('MCP connect can be repeated', Boolean(reconnected.servers?.icm));
+    await sidebar.locator('.mcp-undo').click();
+    await waitFor(async () => {
+      const data = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+      return Boolean(data.servers?.icm);
+    }, 10000);
+    const restored = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+    check('MCP undo restores the config entry', Boolean(restored.servers?.icm));
+    await vscodeRow.locator('.mcp-disconnect').click();
+    await waitFor(async () => {
+      const data = JSON.parse(fs.readFileSync(mcpConfigPath, 'utf8'));
+      return !data.servers?.icm;
+    }, 10000);
     await sidebar.evaluate(() => window.scrollTo(0, 0));
     await sleep(200);
     await win.screenshot({ path: path.join(artifacts, 'sidebar-mcp.png') });

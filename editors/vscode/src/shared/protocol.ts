@@ -79,6 +79,98 @@ export interface StageState extends StageDef {
 
 export type McpTargetId = 'vscode' | 'cursor' | 'claude' | 'gemini';
 
+export type ConnectionState =
+  | 'available'
+  | 'configured'
+  | 'verified'
+  | 'needs-attention'
+  | 'not-present'
+  | 'removed';
+
+export interface McpArtifactState {
+  id: string;
+  title: string;
+  path: string;
+  exists: boolean;
+  createdByIcm: boolean;
+  custom: boolean;
+  requiresOptIn: boolean;
+}
+
+export interface McpLastTest {
+  ok: boolean;
+  at: string;
+  ms?: number;
+  serverVersion?: string;
+  protocolVersion?: string;
+  tools?: string[];
+  recallOk?: boolean;
+  error?: string;
+}
+
+export interface McpAgentState {
+  id: string;
+  title: string;
+  state: ConnectionState;
+  stateLabel: string;
+  evidence: string[];
+  artifacts: McpArtifactState[];
+  configPath?: string;
+  configActive?: boolean;
+  configured: boolean;
+  providerActive?: boolean;
+  providerSupported?: boolean;
+  command?: string;
+  args?: string[];
+  issue?: string;
+  fix?: string;
+  lastTest?: McpLastTest;
+  canConnect?: boolean;
+  canRemove?: boolean;
+  manual?: boolean;
+}
+
+export interface McpRuleState {
+  path: string;
+  exists: boolean;
+  createdByIcm: boolean;
+  custom: boolean;
+}
+
+export interface McpPlanAgent {
+  id: string;
+  title: string;
+  evidence: string[];
+  requiresGlobalOptIn?: boolean;
+  selected?: boolean;
+}
+
+export interface McpPlanFile {
+  path: string;
+  displayPath: string;
+  agentId: string;
+  global: boolean;
+  requiresOptIn: boolean;
+  action: 'create' | 'update' | 'unchanged' | 'remove';
+  diff: string;
+  error?: string;
+}
+
+export interface McpPlan {
+  agents: McpPlanAgent[];
+  selectedAgents: string[];
+  includeGlobal: boolean;
+  files: McpPlanFile[];
+  errors: string[];
+}
+
+export interface McpUndoInfo {
+  at: string;
+  label: string;
+  files: number;
+}
+
+/** Legacy target shape kept for compatibility with older callers. */
 export interface McpTargetState {
   id: McpTargetId;
   title: string;
@@ -100,7 +192,13 @@ export interface McpInfo {
   probeError?: string;
   probeMs?: number;
   recallOk?: boolean;
+  serverVersion?: string;
   targets: McpTargetState[];
+  agents: McpAgentState[];
+  rules: McpRuleState[];
+  summary: { configured: number; verified: number; needsAttention: number };
+  plan: McpPlan | null;
+  undo?: McpUndoInfo;
 }
 
 export interface LastResult {
@@ -136,6 +234,7 @@ export type WebviewMessage =
   | { type: 'ready' }
   | { type: 'refresh' }
   | { type: 'installCli' }
+  | { type: 'fullSetup' }
   | { type: 'setupAll'; harness?: string }
   | { type: 'init'; harness?: string }
   | { type: 'connect'; harness: string }
@@ -148,9 +247,17 @@ export type WebviewMessage =
   | { type: 'updateGraph' }
   | { type: 'mcpTest' }
   | { type: 'mcpConnect'; target: McpTargetId }
-  | { type: 'mcpDisconnect'; target: McpTargetId }
-  | { type: 'mcpOpenConfig'; target: McpTargetId }
+  | { type: 'mcpDisconnect'; target: string }
+  | { type: 'mcpOpenConfig'; target: string }
   | { type: 'mcpRefresh' }
+  | { type: 'mcpTestAgent'; agent: string }
+  | { type: 'mcpPlan'; agents: string[]; includeGlobal?: boolean }
+  | { type: 'mcpApplyPlan'; agents?: string[]; includeGlobal?: boolean }
+  | { type: 'mcpCancelPlan' }
+  | { type: 'mcpUndo' }
+  | { type: 'mcpRepairAgent'; agent: string }
+  | { type: 'mcpRepairAll' }
+  | { type: 'mcpCopyCodexSnippet' }
   | { type: 'openSettings' };
 
 export interface StageContentMessage {

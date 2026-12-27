@@ -29,6 +29,12 @@ function localExecutable() {
 const local = localExecutable();
 // Keep the IPC socket path short on macOS and Linux.
 const testProfile = path.join(os.tmpdir(), `icm-vscode-test-${process.pid}`);
+// Do not show the full setup prompt in extension host tests.
+fs.mkdirSync(path.join(testProfile, 'User'), { recursive: true });
+fs.writeFileSync(
+  path.join(testProfile, 'User', 'settings.json'),
+  JSON.stringify({ 'icm.promptFullSetup': false }, null, 2),
+);
 
 export default defineConfig({
   files: 'out/vscode-test/**/*.test.js',

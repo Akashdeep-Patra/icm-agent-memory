@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -107,22 +108,52 @@ func mcpTools() []mcpTool {
 // cmdMCP runs an optional local MCP server on stdin/stdout. Messages are
 // newline-delimited JSON-RPC 2.0. It makes no network calls.
 func (a *app) cmdMCP(root string, args []string) int {
-	if len(args) > 0 {
-		if args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
-			fmt.Fprintln(a.stdout, "usage: icm mcp")
+	explicitRoot := ""
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		switch {
+		case arg == "help" || arg == "-h" || arg == "--help":
+			fmt.Fprintln(a.stdout, "usage: icm mcp [--root <workspace>]")
 			fmt.Fprintln(a.stdout)
 			fmt.Fprintln(a.stdout, "Run a local MCP server on stdin/stdout (newline-delimited JSON-RPC 2.0).")
+			fmt.Fprintln(a.stdout, "--root pins the workspace path instead of using the current folder.")
 			fmt.Fprintln(a.stdout, "Tools: recall_lessons, remember_lesson, graph_query. No network calls.")
 			return 0
+		case arg == "--root":
+			if i+1 >= len(args) {
+				fmt.Fprintln(a.stderr, "error: --root needs a path")
+				fmt.Fprintln(a.stderr, "usage: icm mcp [--root <workspace>]")
+				return 2
+			}
+			explicitRoot = args[i+1]
+			i++
+		case strings.HasPrefix(arg, "--root="):
+			explicitRoot = strings.TrimPrefix(arg, "--root=")
+		default:
+			fmt.Fprintf(a.stderr, "error: unknown argument: %s\n", arg)
+			fmt.Fprintln(a.stderr, "usage: icm mcp [--root <workspace>]")
+			return 2
 		}
-		fmt.Fprintf(a.stderr, "error: unknown argument: %s\n", args[0])
-		fmt.Fprintln(a.stderr, "usage: icm mcp")
-		return 2
+	}
+	if explicitRoot != "" {
+		abs, err := filepath.Abs(explicitRoot)
+		if err != nil {
+			fmt.Fprintln(a.stderr, "error: cannot resolve --root:", err)
+			return 2
+		}
+		st, err := a.fs.Stat(abs)
+		if err != nil || !st.IsDir() {
+			fmt.Fprintf(a.stderr, "error: --root is not a directory: %s\n", explicitRoot)
+			return 2
+		}
+		root = filepath.Clean(abs)
 	}
 	in := a.stdin
 	if in == nil {
 		in = strings.NewReader("")
 	}
+	a.mcpClientName = ""
+	a.mcpClientVersion = ""
 	scanner := bufio.NewScanner(in)
 	scanner.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	for scanner.Scan() {
@@ -167,14 +198,21 @@ func (a *app) mcpHandleLine(root, line string) *mcpResponse {
 		pv := mcpDefaultProtocolVersion
 		var params struct {
 			ProtocolVersion string `json:"protocolVersion"`
+			ClientInfo      struct {
+				Name    string `json:"name"`
+				Version string `json:"version"`
+			} `json:"clientInfo"`
 		}
 		if len(req.Params) > 0 && json.Unmarshal(req.Params, &params) == nil {
 			pv = negotiateMCPProtocolVersion(params.ProtocolVersion)
+			a.mcpClientName = params.ClientInfo.Name
+			a.mcpClientVersion = params.ClientInfo.Version
 		}
 		resp.Result = map[string]any{
 			"protocolVersion": pv,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "icm", "version": effectiveVersion()},
+			"workspaceRoot":   root,
 		}
 	case "ping":
 		resp.Result = map[string]any{}
@@ -252,7 +290,41 @@ func (a *app) mcpRemember(root string, raw json.RawMessage) (any, *mcpError) {
 	if err != nil {
 		return mcpTextResult("error: "+err.Error(), true), nil
 	}
+	a.recordMCPAudit(root, args.Text, args.Stage)
 	return mcpTextResult("Saved lesson to "+p, false), nil
+}
+
+// recordMCPAudit appends one line with the MCP client name and version to
+// graphify-out/mcp/audit.log. It helps trace which agent saved a lesson.
+func (a *app) recordMCPAudit(root, text, stage string) {
+	client := strings.TrimSpace(a.mcpClientName)
+	if client == "" {
+		client = "unknown"
+	}
+	version := strings.TrimSpace(a.mcpClientVersion)
+	if version == "" {
+		version = "unknown"
+	}
+	line := a.now().UTC().Format("2006-01-02T15:04:05Z") + " event=remember client=" + sanitizeLessonField(client) + " version=" + sanitizeLessonField(version)
+	if s := sanitizeLessonField(stage); s != "" {
+		line += " stage=" + s
+	}
+	line += " text=" + strings.ReplaceAll(sanitizeLessonField(text), "\n", " ") + "\n"
+	path := filepath.Join(root, "graphify-out", "mcp", "audit.log")
+	lock, err := a.acquireRepoMutationLock(root)
+	if err != nil {
+		return
+	}
+	defer a.releaseAutoLock(lock)
+	data, _ := a.fs.ReadFile(path)
+	content := string(data) + line
+	if len(content) > 128*1024 {
+		lines := strings.Split(content, "\n")
+		if len(lines) > 500 {
+			content = strings.Join(lines[len(lines)-500:], "\n")
+		}
+	}
+	_ = a.writeFileAtomic(path, []byte(content), 0o644)
 }
 
 func (a *app) mcpGraphQuery(root string, raw json.RawMessage) (any, *mcpError) {

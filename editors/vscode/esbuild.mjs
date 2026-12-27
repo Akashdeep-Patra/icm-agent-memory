@@ -13,6 +13,7 @@ const shared = {
   sourcemap: !production,
   logLevel: 'info',
   target: 'es2022',
+  loader: { '.md': 'text', '.mdc': 'text' },
 };
 
 const extension = await esbuild.context({

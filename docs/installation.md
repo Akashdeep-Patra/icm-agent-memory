@@ -2,6 +2,8 @@
 
 Install `icm` with a package manager, the curl installer, a release binary, `go install`, or a source build. Every install includes the built-in graph engine.
 
+If you install the **ICM Agent Memory** VS Code extension on a machine without `icm`, open a trusted project folder. The extension asks once per workspace to install the CLI and set up the repository. It downloads the CLI from GitHub Releases, verifies `SHA256SUMS`, and installs it in the extension storage folder. Choose **Install CLI Only** to skip repository setup. The general VSIX does this; platform VSIX files already include the CLI.
+
 ## Package managers
 
 | Method | Platform | Install | Upgrade | Remove |

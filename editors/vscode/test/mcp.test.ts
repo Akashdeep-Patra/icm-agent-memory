@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   MCP_SERVER_KEY,
+  parseMcpConfig,
   connectMcpConfig,
   disconnectMcpConfig,
   getMcpTarget,
@@ -27,24 +28,24 @@ function target(id: string) {
 
 test('connect writes the right config shape for each client', () => {
   const vscode = target('vscode');
-  const res = connectMcpConfig(vscode, undefined, '/abs/icm');
+  const res = connectMcpConfig(vscode, undefined, '/abs/icm', '/repo');
   assert.equal(res.ok, true);
   assert.equal(res.changed, true);
   const parsed = JSON.parse(res.content ?? '{}') as { servers?: Record<string, Record<string, unknown>> };
   assert.deepEqual(parsed.servers?.[MCP_SERVER_KEY], {
     type: 'stdio',
     command: '/abs/icm',
-    args: ['mcp'],
+    args: ['mcp', '--root', '/repo'],
   });
   assert.equal(isMcpConnected(vscode, res.content), true);
 
   for (const id of ['cursor', 'claude', 'gemini']) {
     const def = target(id);
-    const out = connectMcpConfig(def, undefined, 'icm');
+    const out = connectMcpConfig(def, undefined, 'icm', '/repo');
     assert.equal(out.ok, true, id);
     const data = JSON.parse(out.content ?? '{}') as Record<string, Record<string, Record<string, unknown>>>;
     assert.equal(data[def.key]?.[MCP_SERVER_KEY]?.command, 'icm', id);
-    assert.deepEqual(data[def.key]?.[MCP_SERVER_KEY]?.args, ['mcp'], id);
+    assert.deepEqual(data[def.key]?.[MCP_SERVER_KEY]?.args, ['mcp', '--root', '/repo'], id);
     if (id === 'claude') assert.equal(data[def.key]?.[MCP_SERVER_KEY]?.type, 'stdio');
     if (id === 'cursor' || id === 'gemini') assert.equal(data[def.key]?.[MCP_SERVER_KEY]?.type, undefined);
   }
@@ -60,23 +61,24 @@ test('connect preserves other servers, settings, comments, and is idempotent', (
   "inputs": [],
 }
 `;
-  const first = connectMcpConfig(def, existing, 'icm');
+  const first = connectMcpConfig(def, existing, 'icm', '/repo');
   assert.equal(first.ok, true);
   assert.equal(first.changed, true);
-  const data = JSON.parse(first.content ?? '{}') as {
+  const data = parseMcpConfig(first.content).data as {
     servers: Record<string, unknown>;
     inputs: unknown[];
   };
   assert.deepEqual(data.servers.other, { type: 'http', url: 'http://localhost:9000' });
-  assert.deepEqual(data.servers[MCP_SERVER_KEY], { type: 'stdio', command: 'icm', args: ['mcp'] });
+  assert.deepEqual(data.servers[MCP_SERVER_KEY], { type: 'stdio', command: 'icm', args: ['mcp', '--root', '/repo'] });
   assert.deepEqual(data.inputs, []);
+  assert.match(first.content ?? '', /\/\/ Team MCP settings/);
 
-  const second = connectMcpConfig(def, first.content, 'icm');
+  const second = connectMcpConfig(def, first.content, 'icm', '/repo');
   assert.equal(second.ok, true);
   assert.equal(second.changed, false);
   assert.equal(second.content, first.content);
 
-  const moved = connectMcpConfig(def, first.content, '/opt/icm/bin/icm');
+  const moved = connectMcpConfig(def, first.content, '/opt/icm/bin/icm', '/repo');
   assert.equal(moved.ok, true);
   assert.equal(moved.changed, true);
   assert.match(moved.content ?? '', /\/opt\/icm\/bin\/icm/);
@@ -85,19 +87,19 @@ test('connect preserves other servers, settings, comments, and is idempotent', (
 test('connect and disconnect refuse broken config files without losing them', () => {
   const def = target('claude');
   const broken = '{ "mcpServers": { "x": }';
-  const connect = connectMcpConfig(def, broken, 'icm');
+  const connect = connectMcpConfig(def, broken, 'icm', '/repo');
   assert.equal(connect.ok, false);
   assert.equal(connect.changed, false);
   assert.equal(connect.content, undefined);
   assert.match(connect.error ?? '', /not valid JSON/);
 
   const wrongShape = '{ "mcpServers": [] }';
-  const wrong = connectMcpConfig(def, wrongShape, 'icm');
+  const wrong = connectMcpConfig(def, wrongShape, 'icm', '/repo');
   assert.equal(wrong.ok, false);
   assert.match(wrong.error ?? '', /must be a JSON object/);
 
   const rootArray = '[]';
-  const arrayResult = connectMcpConfig(def, rootArray, 'icm');
+  const arrayResult = connectMcpConfig(def, rootArray, 'icm', '/repo');
   assert.equal(arrayResult.ok, false);
   assert.match(arrayResult.error ?? '', /must be a JSON object/);
 
