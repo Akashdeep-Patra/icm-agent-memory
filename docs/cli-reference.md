@@ -45,13 +45,17 @@ icm version
 
 Release builds stamp the version from the release tag. `go install ...@version` builds report the module version. A direct `go build` without ldflags prints `icm 0.0.0-dev`.
 
-### `icm init [--harness <name>]`
+### `icm init [--harness <name>] [--force]`
 
 Set up the current directory as an ICM repository.
 
 - `--harness auto` (default): detect the harness and fall back to `agents`.
 - `--harness claude|cursor|codex|gemini|vscode|agents`: connect a specific harness.
 - `--harness=name` is also accepted.
+- `--force`: rerun setup in an initialized repo to add missing files. Existing files are still not overwritten.
+- An unknown harness exits `2` before any files are created.
+
+If the current directory or any parent already contains ICM stage files or `ICM_RULES.md`, `init` prints the existing root and exits `0` without creating files. Run it from that root instead of a subfolder.
 
 What it creates if missing:
 
@@ -61,12 +65,13 @@ What it creates if missing:
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`
 - `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md`
 
-Existing files are never overwritten. If a file exists, it is left as-is.
+Existing files are never overwritten. If a file exists, it is left as-is. `init` also does not rewrite an unchanged managed hook or an existing `~/.claude/skills/icm-guide/SKILL.md`.
 
 ```bash
 cd my-project
 icm init
 icm init --harness cursor
+icm init --force
 ```
 
 ### `icm connect [harness]`
@@ -76,7 +81,7 @@ Connect the repository to a harness. Default target is `auto`.
 | Target | Action |
 |--------|--------|
 | `auto` | Detect harness, fall back to `agents` |
-| `claude` | Ensure `CLAUDE.md` exists; copy `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md` |
+| `claude` | Ensure `CLAUDE.md` exists; copy `SKILL.md` to `~/.claude/skills/icm-guide/SKILL.md` if that file is missing |
 | `cursor` | Ensure `.cursor/rules/icm-agent-memory.mdc` and `AGENTS.md` exist |
 | `codex` | Ensure `AGENTS.md` exists |
 | `gemini` | Ensure `GEMINI.md` exists |
@@ -86,7 +91,7 @@ Connect the repository to a harness. Default target is `auto`.
 Notes:
 
 - During `icm init`, `claude` only copies the skill if `~/.claude` already exists. Explicit `icm connect claude` creates the skill folder.
-- `connect` adds missing rule files and does not overwrite them.
+- `connect` adds missing rule files and does not overwrite them. An existing `~/.claude/skills/icm-guide/SKILL.md` is kept and the output says `existing file kept`.
 - Unknown harness names print an error and exit with code `2`.
 
 ```bash
@@ -161,14 +166,14 @@ icm mcp --help
 
 ### `icm guide`
 
-Run the built-in guided workflow:
+Run the built-in guided workflow. It requires an initialized repository; an uninitialized folder exits `1` and creates no files.
 
 1. List existing `icm/0*/CONTEXT.md` files.
 2. Save a lesson for stage `01-problem`.
 3. Save a lesson for stage `02-planning`.
 4. Run cleanup using the configured cleanup rules, unless `cleanup.enabled` is false.
 
-The two lessons are the same each run; exact duplicates at the same second are skipped.
+The two guide lessons use text deduplication, so repeated runs do not append them again.
 
 ```bash
 icm guide

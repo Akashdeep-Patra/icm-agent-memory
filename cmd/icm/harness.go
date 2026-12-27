@@ -166,6 +166,46 @@ func (a *app) ensureRuleFile(root, rel, asset string) (bool, error) {
 	return a.writeIfMissing(filepath.Join(root, filepath.FromSlash(rel)), data, 0o644)
 }
 
+func validHarnessTarget(target string) bool {
+	switch target {
+	case "auto", "claude", "cursor", "codex", "gemini", "vscode", "agents":
+		return true
+	default:
+		return false
+	}
+}
+
+// hasICMInitialization reports whether root already contains ICM stage files or
+// the shared ICM rule file. A folder that only has icm/auto.json (for example
+// before a test fixture runs init) is not treated as initialized.
+func (a *app) hasICMInitialization(root string) bool {
+	for _, f := range icmFolders {
+		if _, err := a.fs.Stat(filepath.Join(root, "icm", f.name, "CONTEXT.md")); err == nil {
+			return true
+		}
+	}
+	if _, err := a.fs.Stat(filepath.Join(root, "ICM_RULES.md")); err == nil {
+		return true
+	}
+	return false
+}
+
+// findInitializedRoot walks up from start and returns the nearest folder that
+// already has ICM stage files or ICM_RULES.md. It returns "" when none exists.
+func (a *app) findInitializedRoot(start string) string {
+	dir := filepath.Clean(start)
+	for {
+		if a.hasICMInitialization(dir) {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
+}
+
 func (a *app) ensureRuleFiles(root string) ([]string, error) {
 	var created []string
 	files := []struct{ rel, asset string }{
@@ -202,6 +242,7 @@ var icmFolders = []struct {
 
 func (a *app) cmdInit(root string, args []string) int {
 	harness := "auto"
+	force := false
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
@@ -210,10 +251,30 @@ func (a *app) cmdInit(root string, args []string) int {
 			i++
 		case strings.HasPrefix(arg, "--harness="):
 			harness = strings.TrimPrefix(arg, "--harness=")
+		case arg == "--force":
+			force = true
 		default:
 			fmt.Fprintf(a.stderr, "error: unknown argument: %s\n", arg)
-			fmt.Fprintln(a.stderr, "usage: icm init [--harness auto|claude|cursor|codex|gemini|vscode|agents]")
+			fmt.Fprintln(a.stderr, "usage: icm init [--harness auto|claude|cursor|codex|gemini|vscode|agents] [--force]")
 			return 2
+		}
+	}
+	if !validHarnessTarget(harness) {
+		fmt.Fprintf(a.stderr, "error: unknown harness: %s\n", harness)
+		fmt.Fprintln(a.stderr, "usage: icm init [--harness auto|claude|cursor|codex|gemini|vscode|agents] [--force]")
+		return 2
+	}
+
+	if !force {
+		root = filepath.Clean(root)
+		if existing := a.findInitializedRoot(root); existing != "" {
+			fmt.Fprintln(a.stdout, "Already initialized icm-agent-memory in", existing)
+			if filepath.Clean(existing) == root {
+				fmt.Fprintln(a.stdout, "  All files already exist. Nothing overwritten.")
+			} else {
+				fmt.Fprintf(a.stdout, "  Nothing created in %s. Run icm init from %s, or run icm connect there.\n", root, existing)
+			}
+			return 0
 		}
 	}
 
@@ -335,17 +396,18 @@ func (a *app) connectHarness(root, target string, fromInit bool) int {
 			return 1
 		}
 		dest := filepath.Join(claudeDir, "skills", "icm-guide", "SKILL.md")
-		if err := a.fs.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-			fmt.Fprintln(a.stderr, "error:", err)
-			return 1
-		}
-		if err := a.fs.WriteFile(dest, data, 0o644); err != nil {
+		created, err := a.writeIfMissing(dest, data, 0o644)
+		if err != nil {
 			fmt.Fprintln(a.stderr, "error:", err)
 			return 1
 		}
 		fmt.Fprintln(a.stdout, "connected: claude")
 		fmt.Fprintf(a.stdout, "  project rules: %s\n", filepath.Join(root, "CLAUDE.md"))
-		fmt.Fprintf(a.stdout, "  skill: %s\n", dest)
+		if created {
+			fmt.Fprintf(a.stdout, "  skill: %s\n", dest)
+		} else {
+			fmt.Fprintf(a.stdout, "  skill: %s (existing file kept)\n", dest)
+		}
 		return 0
 	case "cursor":
 		if _, err := a.ensureRuleFile(root, cursorRulePath, cursorRulePath); err != nil {

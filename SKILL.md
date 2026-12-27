@@ -99,7 +99,7 @@ Behavior:
 
 - Empty text is rejected.
 - Newlines in text or stage are replaced with spaces.
-- Manual `icm remember` skips only an identical formatted line (same timestamp, stage, and text). Automatic capture skips any existing lesson text regardless of timestamp or stage.
+- Manual `icm remember` skips only an identical formatted line (same timestamp, stage, and text). Automatic capture and the two guide lessons skip any existing lesson text regardless of timestamp or stage.
 - The file keeps its two header lines and is capped by `memory.max_lines` in `icm/auto.json` (default 100 total lines). When trimming, it keeps the highest local rule scores first: `[pinned]` adds 1000, each distinct important phrase adds 10, and equal scores keep newer lessons. Selected lessons stay in order.
 - `icm remember --pin` adds `[pinned]` to a lesson.
 - Manual saves, the guide, automatic runs, and `icm init` placeholder creation serialize lesson writes with `graphify-out/memory/LESSONS.lock`.

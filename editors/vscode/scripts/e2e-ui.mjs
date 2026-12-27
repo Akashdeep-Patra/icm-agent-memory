@@ -258,7 +258,7 @@ async function captureDocs({ executablePath, env, tmp, workspace, icmBin, theme 
       .locator('.mcp-panel .card')
       .first()
       .locator('.panel-head .pill')
-      .filter({ hasText: 'ready' })
+      .filter({ hasText: 'Ready' })
       .waitFor({ timeout: 15000 })
       .catch(() => {});
     await captureSidebar(win, sidebar, 'docs-mcp.png', { atTabs: true });
@@ -345,7 +345,7 @@ async function main() {
     await win.screenshot({ path: path.join(artifacts, 'sidebar-stages.png') });
     check('five ICM stages are listed', (await sidebar.locator('.stage-list > li').count()) === 5);
     const health = await sidebar.locator('.health .pill').first().textContent();
-    check('setup health is healthy after init', health?.trim() === 'healthy', String(health));
+    check('setup health is healthy after init', health?.trim() === 'Healthy', String(health));
     const statusBar = await win.locator('.statusbar').innerText();
     check('status bar shows ICM state', statusBar.includes('ICM:'), statusBar.slice(0, 80));
 
@@ -408,7 +408,7 @@ async function main() {
     await sidebar.locator('#tab-mcp').click();
     await sidebar.locator('.mcp-panel').waitFor({ timeout: 10000 });
     const mcpPill = await sidebar.locator('.mcp-panel .card').first().locator('.panel-head .pill').textContent();
-    check('MCP server probe reports ready', mcpPill?.trim() === 'ready', String(mcpPill));
+    check('MCP server probe reports ready', mcpPill?.trim() === 'Ready', String(mcpPill));
     const mcpChips = await sidebar.locator('.mcp-panel .tool-chips .chip').allTextContents();
     check(
       'MCP tab lists the server tools',
@@ -416,7 +416,7 @@ async function main() {
       mcpChips.join(','),
     );
     const idePill = await sidebar.locator('.mcp-ide .panel-head .pill').textContent();
-    check('editor MCP provider is registered', idePill?.trim() === 'registered', String(idePill));
+    check('editor MCP provider is registered', idePill?.trim() === 'Registered', String(idePill));
     await sidebar.getByRole('button', { name: 'Test MCP server' }).click();
     const mcpResult = sidebar.locator('.result').filter({ hasText: 'MCP server:' });
     await mcpResult.filter({ hasText: 'recall_lessons' }).waitFor({ timeout: 15000 });
@@ -434,7 +434,7 @@ async function main() {
       JSON.stringify(mcpConfig.servers?.icm),
     );
     const rowPill = await vscodeRow.locator('.mcp-target-head .pill').last().textContent();
-    check('MCP row shows connected after connect', rowPill?.trim() === 'connected', String(rowPill));
+    check('MCP row shows connected after connect', rowPill?.trim() === 'Connected', String(rowPill));
 
     await vscodeRow.locator('.mcp-disconnect').click();
     await vscodeRow.locator('.mcp-connect').waitFor({ timeout: 10000 });

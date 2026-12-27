@@ -239,11 +239,26 @@ func (a *app) ensureLessonsFile(root string) (bool, error) {
 }
 
 func (a *app) saveLesson(root, text, stage string) (string, error) {
+	return a.saveLessonWithDedup(root, text, stage, false)
+}
+
+// saveLessonUnique skips lessons whose text already exists. The guide uses it so
+// repeated runs do not append the same placeholder lesson again.
+func (a *app) saveLessonUnique(root, text, stage string) (string, error) {
+	return a.saveLessonWithDedup(root, text, stage, true)
+}
+
+func (a *app) saveLessonWithDedup(root, text, stage string, textDedup bool) (string, error) {
 	cfg, err := a.loadAutoConfig(root)
 	if err != nil {
 		return "", err
 	}
-	p, _, err := a.appendLessonMax(root, text, stage, cfg.Memory.MaxLines, cfg.Memory.DecayDays)
+	var p string
+	if textDedup {
+		p, _, err = a.appendAutoLessonMax(root, text, stage, cfg.Memory.MaxLines, cfg.Memory.DecayDays)
+	} else {
+		p, _, err = a.appendLessonMax(root, text, stage, cfg.Memory.MaxLines, cfg.Memory.DecayDays)
+	}
 	if err != nil {
 		return "", err
 	}
@@ -294,6 +309,10 @@ func (a *app) cmdRecall(root string) int {
 }
 
 func (a *app) cmdGuide(root string) int {
+	if a.findInitializedRoot(root) == "" {
+		fmt.Fprintln(a.stderr, "error: not initialized (run 'icm init' first)")
+		return 1
+	}
 	fmt.Fprintln(a.stdout, "=== ICM GUIDE: Normal workflow with auto-memory and auto-cleanup ===")
 	fmt.Fprintln(a.stdout)
 	fmt.Fprintln(a.stdout, "[1] Reading ICM folders...")
@@ -304,13 +323,13 @@ func (a *app) cmdGuide(root string) int {
 	}
 	fmt.Fprintln(a.stdout)
 	fmt.Fprintln(a.stdout, "[2] Auto-saving lesson for 01-problem stage...")
-	if _, err := a.saveLesson(root, "Read ICM 01-problem: defined goal and constraints", "01-problem"); err != nil {
+	if _, err := a.saveLessonUnique(root, "Read ICM 01-problem: defined goal and constraints", "01-problem"); err != nil {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}
 	fmt.Fprintln(a.stdout)
 	fmt.Fprintln(a.stdout, "[3] Auto-save lesson for 02-planning stage...")
-	if _, err := a.saveLesson(root, "Read ICM 02-planning: chose numbered folder approach", "02-planning"); err != nil {
+	if _, err := a.saveLessonUnique(root, "Read ICM 02-planning: chose numbered folder approach", "02-planning"); err != nil {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.1
+
+- Add a full UI controls E2E test (`npm run test:e2e:controls`) with 110 checks. It covers setup flows, every sidebar button, all 31 Tools rows, MCP actions, graph panel and dashboard controls, cancel dialogs, validation errors, and command palette prompts.
+- Show a short readable summary for JSON tool results from automation and graph benchmark commands instead of a raw `{`.
+- Show feedback for the sidebar Refresh button, MCP Refresh connection, and the command palette Refresh command.
+- Fix the graph dashboard Labels button so it updates `aria-pressed` when toggled, and add it to the graph controls test.
+- Finish the Paper & Clay sidebar polish: remove the active-stage bar, use flat native badges, fit all five stages without scrolling, keep metadata in the UI font, and refresh the docs screenshots.
+- Report client version `0.5.1` in the MCP handshake.
+
 ## 0.5.0
 
 - New **Paper & Clay** sidebar theme: a warm paper light palette and a warm charcoal dark palette with a clay accent, flat hairline surfaces, and no gradients. It follows VS Code light, dark, and high-contrast themes.

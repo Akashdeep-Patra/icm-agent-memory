@@ -67,7 +67,7 @@ icm graph update . ────► scan code/docs/notes/lessons
 
 ### Project root resolution
 
-`init` uses the current directory. All other commands call `resolveRoot`, which walks up until it finds a folder named `icm/`, or uses the current directory. This lets commands run from nested subfolders.
+`init` checks the current directory and its parents for ICM stage files or `ICM_RULES.md`. If it finds an initialized root, it reports that root and exits without creating files, so a nested folder never becomes a second ICM repo. With `--force`, or when no initialized root exists, `init` uses the current directory. All other commands call `resolveRoot`, which walks up until it finds a folder named `icm/`, or uses the current directory. This lets commands run from nested subfolders. `guide` requires an initialized root.
 
 ### Graph engine
 

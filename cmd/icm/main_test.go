@@ -75,7 +75,8 @@ func TestRunGetwdError(t *testing.T) {
 func TestRunDispatchesEachCommand(t *testing.T) {
 	te := newTestEnv(t)
 	te.mkdir(".")
-	te.write("icm/01-problem/CONTEXT.md", "ctx")
+	require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+	te.clearOutput()
 
 	cases := []struct {
 		name string

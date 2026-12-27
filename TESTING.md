@@ -82,11 +82,13 @@ npm run typecheck
 npm test                  # unit + real CLI integration tests
 npm run test:vscode       # extension host tests in a downloaded VS Code
 npm run test:e2e:ui       # real VS Code UI test with Playwright
+npm run test:e2e:controls # full controls test for buttons, tools, MCP, graph, and commands
 npm run test:perf         # bundle size and CLI latency budgets
 ```
 
 - `test:e2e:ui` launches VS Code with an isolated profile, clicks the ICM sidebar, saves a pinned lesson, checks `LESSONS.md`, searches lessons, runs a tool from the Tools tab, checks the Connect picker, opens the MCP tab, tests the MCP server, connects and disconnects `.vscode/mcp.json`, and opens the graph panel. It writes screenshots to `out/e2e/`. It needs `bin/icm` from `make build` and a VS Code install (or `VSCODE_EXECUTABLE`; CI downloads VS Code).
+- `test:e2e:controls` launches real VS Code windows and checks setup flows, every sidebar button, all 31 Tools rows, MCP actions, graph panel and dashboard controls, cancel dialogs, validation errors, and command palette prompts. It runs 110 checks and needs `bin/icm` from `make build`.
 - Update and hardening tests: `test/releases.test.ts` covers CLI version comparison, update checks, download size caps, checksum checks, and atomic binary install; `test/tools.test.ts` covers option validation and `--` placement; `test/workspace.test.ts` covers atomic config writes.
 - MCP tests: `test/mcp.test.ts` covers config merge and removal for each client plus the stdio MCP client (initialize, tools/list, tool calls, errors, timeouts, buffer cap), `test/integration.test.ts` runs the real `icm mcp` server, and the extension host test checks the MCP commands.
 - `test:perf` checks production bundle sizes, the latency of `detect`, `status`, `recall`, `remember`, and `graph update`, and the `icm mcp` handshake latency.
-- `.github/workflows/extension.yml` runs typecheck and tests on Linux, macOS, and Windows, extension host tests on Linux, the UI E2E test under `xvfb`, and performance checks.
+- `.github/workflows/extension.yml` runs typecheck and tests on Linux, macOS, and Windows, extension host tests on Linux, the UI E2E and full controls tests under `xvfb`, and performance checks.

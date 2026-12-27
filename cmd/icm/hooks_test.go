@@ -17,10 +17,10 @@ func TestCmdHookInstallAndUninstall(t *testing.T) {
 	assert.Contains(t, te.stdout.String(), "installed: "+te.path(".git/hooks/post-commit"))
 	assert.Equal(t, hookBody, te.read(".git/hooks/post-commit"))
 
-	// Re-running install over a managed hook is allowed.
+	// Re-running install over an unchanged managed hook is a no-op.
 	te.clearOutput()
 	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"install"}))
-	assert.Contains(t, te.stdout.String(), "installed:")
+	assert.Contains(t, te.stdout.String(), "up to date:")
 
 	te.clearOutput()
 	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"uninstall"}))
@@ -205,6 +205,16 @@ func TestCmdHookUpgradesOldManagedHook(t *testing.T) {
 
 	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"install"}))
 	assert.Equal(t, hookBody, te.read(".git/hooks/post-commit"))
+}
+
+func TestHookInstallDoesNotRewriteUnchangedHook(t *testing.T) {
+	te := newTestEnv(t)
+	te.mkdir(".git")
+	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"install"}))
+	te.clearOutput()
+	require.Equal(t, 0, te.app.cmdHook(te.root, []string{"install"}))
+	assert.Contains(t, te.stdout.String(), "up to date:")
+	assert.NotContains(t, te.stdout.String(), "installed:")
 }
 
 func TestInitCreatesAutoConfigAndInstallsHooks(t *testing.T) {

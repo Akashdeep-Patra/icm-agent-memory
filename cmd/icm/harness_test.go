@@ -404,6 +404,32 @@ func TestCmdInit(t *testing.T) {
 		te.mkdir(".")
 		require.Equal(t, 2, te.app.cmdInit(te.root, []string{"--harness", "bogus"}))
 		assert.Contains(t, te.stderr.String(), "unknown harness: bogus")
+		assert.False(t, te.exists("icm/01-problem/CONTEXT.md"), "invalid input must not create files")
+	})
+
+	t.Run("does not initialize a nested repo inside an initialized parent", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".")
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		te.mkdir("src/auth")
+		te.write("src/auth/README.md", "auth docs")
+		te.clearOutput()
+		require.Equal(t, 0, te.app.cmdInit(te.path("src/auth"), []string{"--harness", "vscode"}))
+		assert.Contains(t, te.stdout.String(), "Already initialized icm-agent-memory in")
+		assert.False(t, te.exists("src/auth/icm"), "must not create a nested icm folder")
+		assert.False(t, te.exists("src/auth/AGENTS.md"))
+		assert.False(t, te.exists("src/auth/.github/copilot-instructions.md"))
+	})
+
+	t.Run("force re-runs setup without overwriting existing files", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.mkdir(".")
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents"}))
+		te.write("AGENTS.md", "custom content")
+		te.clearOutput()
+		require.Equal(t, 0, te.app.cmdInit(te.root, []string{"--harness", "agents", "--force"}))
+		assert.Equal(t, "custom content", te.read("AGENTS.md"))
+		assert.Contains(t, te.stdout.String(), "All files already exist. Nothing overwritten.")
 	})
 
 	t.Run("write failure", func(t *testing.T) {
@@ -456,6 +482,15 @@ func TestCmdConnect(t *testing.T) {
 		assert.True(t, te.exists("CLAUDE.md"))
 		skill := te.path(filepath.Join(te.home, ".claude", "skills", "icm-guide", "SKILL.md"))
 		assert.True(t, te.exists(skill))
+	})
+
+	t.Run("claude keeps an existing global skill file", func(t *testing.T) {
+		te := newTestEnv(t)
+		te.write(filepath.Join(te.home, ".claude", "skills", "icm-guide", "SKILL.md"), "custom skill\n")
+		require.Equal(t, 0, te.app.cmdConnect(te.root, []string{"claude"}, false))
+		skill := te.path(filepath.Join(te.home, ".claude", "skills", "icm-guide", "SKILL.md"))
+		assert.Equal(t, "custom skill\n", te.read(skill))
+		assert.Contains(t, te.stdout.String(), "existing file kept")
 	})
 
 	t.Run("auto uses detected harness", func(t *testing.T) {

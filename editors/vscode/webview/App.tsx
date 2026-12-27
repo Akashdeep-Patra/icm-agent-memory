@@ -217,8 +217,8 @@ function StagesTab({ state }: { state: ViewModel }) {
                     <span className="stage-title">
                       <Icon name={STAGE_ICONS[stage.id] ?? 'layers'} size={14} className="stage-glyph" />
                       {stage.title}
-                      {active ? <span className="pill pill-accent">active</span> : null}
-                      {!stage.exists ? <span className="pill pill-muted">missing</span> : null}
+                      {active ? <span className="pill pill-accent">Active</span> : null}
+                      {!stage.exists ? <span className="pill pill-muted">Missing</span> : null}
                     </span>
                     <span className="stage-hint">{stage.hint}</span>
                     <span className="stage-file">{stage.file}</span>
@@ -444,7 +444,7 @@ function LessonsTab({ state }: { state: ViewModel }) {
                   {lesson.pinned ? (
                     <span className="pill pill-accent">
                       <Icon name="pin" size={10} />
-                      pinned
+                      Pinned
                     </span>
                   ) : null}
                   <span className="lesson-time">{lesson.timestamp}</span>
@@ -662,7 +662,7 @@ function McpTab({ state }: { state: ViewModel }) {
             Local MCP server
           </h2>
           <span className={`pill ${mcp.probeOk === true ? 'pill-ok' : mcp.probeOk === false ? 'pill-error' : 'pill-muted'}`}>
-            {mcp.probeOk === true ? 'ready' : mcp.probeOk === false ? 'failed' : 'not tested'}
+            {mcp.probeOk === true ? 'Ready' : mcp.probeOk === false ? 'Failed' : 'Not tested'}
           </span>
         </div>
         <p className="hint">
@@ -709,7 +709,7 @@ function McpTab({ state }: { state: ViewModel }) {
             Agent in this editor
           </h2>
           <span className={`pill ${mcp.ideProviderRegistered ? 'pill-ok' : 'pill-muted'}`}>
-            {mcp.ideProviderRegistered ? 'registered' : mcp.ideProviderSupported ? 'idle' : 'not supported'}
+            {mcp.ideProviderRegistered ? 'Registered' : mcp.ideProviderSupported ? 'Idle' : 'Not supported'}
           </span>
         </div>
         <p className="hint">
@@ -754,11 +754,11 @@ function McpTab({ state }: { state: ViewModel }) {
                 <div className="mcp-target-head">
                   <span className="mcp-target-title">
                     {target.title}
-                    {target.currentIde ? <span className="pill pill-accent">this IDE</span> : null}
-                    {target.detected ? <span className="pill">detected</span> : null}
+                    {target.currentIde ? <span className="pill pill-accent">This IDE</span> : null}
+                    {target.detected ? <span className="pill">Detected</span> : null}
                   </span>
                   <span className={`pill ${target.connected ? 'pill-ok' : 'pill-muted'}`}>
-                    {target.connected ? 'connected' : 'not connected'}
+                    {target.connected ? 'Connected' : 'Not connected'}
                   </span>
                 </div>
                 <div className="mcp-target-path">
@@ -871,7 +871,7 @@ function HealthStrip({ state }: { state: ViewModel }) {
           Setup health
         </h2>
         <span className={`pill ${ok ? 'pill-ok' : 'pill-error'}`}>
-          {ok ? 'healthy' : failed > 0 ? `${failed} failed` : 'unknown'}
+          {ok ? 'Healthy' : failed > 0 ? `${failed} failed` : 'Unknown'}
         </span>
       </div>
       <dl className="health-grid">

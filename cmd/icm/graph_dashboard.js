@@ -709,6 +709,7 @@
   $('toggleLabels').addEventListener('click', function (evt) {
     state.showLabels = !state.showLabels;
     evt.currentTarget.classList.toggle('active', state.showLabels);
+    evt.currentTarget.setAttribute('aria-pressed', state.showLabels ? 'true' : 'false');
     schedule();
   });
   $('zoomIn').addEventListener('click', function () { zoomAt(size.w / 2, size.h / 2, 1.18); });

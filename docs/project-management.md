@@ -21,11 +21,12 @@ Rules:
 
 | Extension | CLI | Notes |
 |-----------|-----|-------|
+| `0.5.1` | `1.5.2` | Final Paper & Clay sidebar polish, readable JSON tool results, Refresh feedback, graph dashboard Labels accessibility, and a 110-check UI controls E2E test. Works with CLI `1.5.2`, which fixes repeat `icm init` and `icm guide` behavior and managed hook updates. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.5.0` | `1.5.1` | New Paper & Clay theme and custom sidebar components, plus a matching graph dashboard theme for the CLI. Adds docs screenshots and fixes `icm.path` and `icm.releaseVersion` settings. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.4.0` | `1.5.0` | Adds **Check for CLI Updates** in the extension and `icm check-update` in the CLI. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.3.0` | `1.4.0` | MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 
-Update this table when either product ships a change that affects the other. The extension is `0.5.0` and the CLI is `v1.5.1`.
+Update this table when either product ships a change that affects the other. The extension is `0.5.1` and the CLI is `v1.5.2`.
 
 ## Documentation ownership
 
