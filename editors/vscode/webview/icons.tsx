@@ -33,16 +33,16 @@ const PATHS: Record<IconName, ReactNode> = {
   logo: (
     <>
       <path
-        strokeWidth="1.35"
-        d="M8 3 2.96 6.66 4.89 12.59h6.22l1.93-5.93L8 3zM8 3v5.3M8 8.3 2.96 6.66M8 8.3l5.04-1.64M8 8.3l-3.11 4.29M8 8.3l3.11 4.29"
+        strokeWidth="1.2"
+        d="M8 2.66 13.61 6.74 11.47 13.33H4.53L2.39 6.74L8 2.66z"
       />
       <g fill="currentColor" stroke="none">
-        <circle cx="8" cy="3" r="1.3" />
-        <circle cx="2.96" cy="6.66" r="1.2" />
-        <circle cx="13.04" cy="6.66" r="1.2" />
-        <circle cx="4.89" cy="12.59" r="1.2" />
-        <circle cx="11.11" cy="12.59" r="1.2" />
-        <circle cx="8" cy="8.3" r="1.85" />
+        <circle cx="8" cy="2.66" r="1.15" />
+        <circle cx="13.61" cy="6.74" r="1.15" />
+        <circle cx="11.47" cy="13.33" r="1.15" />
+        <circle cx="4.53" cy="13.33" r="1.15" />
+        <circle cx="2.39" cy="6.74" r="1.15" />
+        <circle cx="8" cy="8.56" r="2.1" />
       </g>
     </>
   ),
