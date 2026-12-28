@@ -328,7 +328,7 @@ func TestAISummarizeAssistApproveRejectUndo(t *testing.T) {
 	assert.Equal(t, 1, res.SkippedDup)
 	assert.NotEmpty(t, res.SessionID)
 	assert.NotEmpty(t, res.SessionFile)
-	assert.Contains(t, res.SessionFile, "graphify-out/sessions/")
+	assert.Contains(t, filepath.ToSlash(res.SessionFile), "graphify-out/sessions/")
 	assert.Len(t, te.app.listMemory(te.root, scopeAll, "", "", "", "active"), 1, "assist must not save records")
 
 	// Local conflict rule fired against the existing SQLite record.
@@ -714,8 +714,10 @@ func TestAIMCPToolsAndResources(t *testing.T) {
 	})
 	aiSetupCommand(t, te, "assist", "--reply", reply, "--save-prompt", stdinFile)
 	te.write("graphify-out/tx.txt", "user: use archive before delete")
+	txJSON, err := json.Marshal(te.path("graphify-out/tx.txt"))
+	require.NoError(t, err)
 	resps = mcpCallLines(t, te,
-		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ai_summarize","arguments":{"transcript_path":"`+te.path("graphify-out/tx.txt")+`","client":"test"}}}`,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"ai_summarize","arguments":{"transcript_path":`+string(txJSON)+`,"client":"test"}}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"ai_proposals","arguments":{}}}`,
 	)
 	text, isErr = mcpToolText(t, resps[0])

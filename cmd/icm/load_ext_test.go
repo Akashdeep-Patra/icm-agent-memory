@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -239,24 +240,51 @@ func TestLoadConcurrentMemoryWritesAndAudit(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make(chan error, writers*perWriter+auditWriters*auditPerWriter+2)
 
+	// The lesson lock waits about one second before it reports busy. Under a
+	// slow filesystem this test retries a busy operation like a user would.
+	retryBusy := func(fn func() error) error {
+		var err error
+		for attempt := 0; attempt < 100; attempt++ {
+			err = fn()
+			if !errors.Is(err, errLockBusy) {
+				return err
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		return err
+	}
 	for w := 0; w < writers; w++ {
 		wg.Add(1)
 		go func(w int) {
 			defer wg.Done()
 			for i := 0; i < perWriter; i++ {
 				text := fmt.Sprintf("Parallel lesson writer %02d item %02d", w, i)
-				rec, created, err := te.app.saveMemory(te.root, saveMemoryOpts{Text: text, Kind: "decision", Scope: "project", Topic: "parallel"})
-				if err != nil || !created {
-					errs <- fmt.Errorf("save %q: created=%v err=%v", text, created, err)
+				var rec memRecord
+				var created bool
+				if err := retryBusy(func() error {
+					var err error
+					rec, created, err = te.app.saveMemory(te.root, saveMemoryOpts{Text: text, Kind: "decision", Scope: "project", Topic: "parallel"})
+					if err == nil && !created {
+						err = fmt.Errorf("save %q was not created", text)
+					}
+					return err
+				}); err != nil {
+					errs <- fmt.Errorf("save %q: %w", text, err)
 					return
 				}
 				if i%3 == 0 {
-					if _, err := te.app.pinMemory(te.root, rec.ID, true); err != nil {
+					if err := retryBusy(func() error {
+						_, err := te.app.pinMemory(te.root, rec.ID, true)
+						return err
+					}); err != nil {
 						errs <- fmt.Errorf("pin %s: %w", rec.ID, err)
 						return
 					}
 				}
-				if _, err := te.app.editMemory(te.root, rec.ID, text+" (edited)"); err != nil {
+				if err := retryBusy(func() error {
+					_, err := te.app.editMemory(te.root, rec.ID, text+" (edited)")
+					return err
+				}); err != nil {
 					errs <- fmt.Errorf("edit %s: %w", rec.ID, err)
 					return
 				}

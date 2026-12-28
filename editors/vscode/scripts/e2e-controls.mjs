@@ -1315,7 +1315,24 @@ async function bundledUpdateFlow({ executablePath, tmp, env }) {
       check('independent CLI update is verified and selected over the bundled copy', stats.includes(`${latestCli} / ${extVersion}`), stats);
       const footer = (await sidebar.locator('.footer').innerText()).replace(/\s+/g, ' ');
       check('updated CLI comes from the extension-managed folder', footer.includes(`icm v${latestCli} · managed`), footer);
-      check('version card clears after the independent CLI update', (await sidebar.locator('.version-card').count()) === 0);
+      const pkg = JSON.parse(fs.readFileSync(path.join(extRoot, 'package.json'), 'utf8'));
+      const testedCli = String(pkg.icm?.cliVersion || '0.0.0');
+      const parts = (v) => String(v).replace(/^v/, '').split('.').map((n) => Number(n) || 0);
+      const cmp = (a, b) => {
+        const pa = parts(a);
+        const pb = parts(b);
+        for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] - pb[i];
+        return 0;
+      };
+      const cardCount = await sidebar.locator('.version-card').count();
+      if (cmp(latestCli, testedCli) >= 0) {
+        check('version card clears after the independent CLI update', cardCount === 0);
+      } else {
+        // Before the matching CLI release exists, the newest stable CLI is older
+        // than the tested CLI. The card must stay visible and explain that.
+        const text = cardCount > 0 ? (await sidebar.locator('.version-card').innerText()).replace(/\s+/g, ' ') : '';
+        check('version card explains a latest CLI that is older than tested', cardCount === 1 && text.includes(`v${latestCli}`), text);
+      }
       check('bundled copy is left untouched', fs.readFileSync(bundled.wrapper, 'utf8').includes('icm 1.7.0'));
     } finally {
       await app.close().catch(() => {});
