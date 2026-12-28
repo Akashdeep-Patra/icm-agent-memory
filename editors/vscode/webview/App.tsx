@@ -222,22 +222,37 @@ function SetupPanel({ state }: { state: ViewModel }) {
   return null;
 }
 
+function sameResult(a: ViewModel['lastResult'], b: ViewModel['lastResult'] | undefined): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.kind === b.kind && a.text === b.text && a.detail === b.detail;
+}
+
 function StagesTab({ state }: { state: ViewModel }) {
   const sessionBaseline = useRef<ViewModel['lastResult']>(undefined);
+  const sawBusy = useRef(false);
   const [sessionPending, setSessionPending] = useState(false);
   const [sessionResult, setSessionResult] = useState<ViewModel['lastResult']>(null);
 
   useEffect(() => {
-    if (!sessionPending) return;
-    const result = state.lastResult;
-    if (result && result !== sessionBaseline.current) {
-      setSessionPending(false);
-      setSessionResult(result);
+    if (!sessionPending) {
+      // Hide the inline result when a later action replaces it.
+      if (sessionResult && !sameResult(sessionResult, state.lastResult)) setSessionResult(null);
+      return;
     }
-  }, [sessionPending, state.lastResult]);
+    if (state.busy) sawBusy.current = true;
+    const result = state.lastResult;
+    const changed = Boolean(result) && !sameResult(result, sessionBaseline.current);
+    if (changed || (sawBusy.current && !state.busy)) {
+      sawBusy.current = false;
+      setSessionPending(false);
+      setSessionResult(result ?? null);
+    }
+  }, [sessionPending, sessionResult, state.lastResult, state.busy]);
 
   const runSession = () => {
     sessionBaseline.current = state.lastResult;
+    sawBusy.current = false;
     setSessionResult(null);
     setSessionPending(true);
     post({ type: 'runTool', tool: 'session' });
@@ -344,7 +359,7 @@ function StagesTab({ state }: { state: ViewModel }) {
             {sessionRunning ? 'Running icm session…' : 'Run icm session'}
           </button>
         </div>
-        {sessionResult && sessionResult === state.lastResult ? <InlineResult result={sessionResult} /> : null}
+        {sessionResult ? <InlineResult result={sessionResult} /> : null}
       </section>
     </div>
   );
