@@ -522,6 +522,42 @@ func (a *app) cmdSession(root string, args ...string) int {
 		}
 	}
 	fmt.Fprintln(a.stdout)
+	fmt.Fprintln(a.stdout, "--- global memory ---")
+	if globalRecs := a.listMemory(root, scopeGlobal, "", "", "", ""); len(globalRecs) > 0 {
+		for _, r := range globalRecs {
+			fmt.Fprintf(a.stdout, "- %s [global/%s] %s\n", r.ID, r.Kind, r.Text)
+		}
+	} else {
+		fmt.Fprintln(a.stdout, "(no global memory yet)")
+	}
+	fmt.Fprintln(a.stdout)
+	fmt.Fprintln(a.stdout, "--- active handoffs ---")
+	handoffShown := 0
+	for _, h := range a.listHandoffs(root, scopeAll, "") {
+		if h.Status == "closed" {
+			continue
+		}
+		fmt.Fprintf(a.stdout, "  %s [%s/%s] %s\n", h.ID, h.Scope, h.Status, h.Goal)
+		handoffShown++
+	}
+	if handoffShown == 0 {
+		fmt.Fprintln(a.stdout, "  (none)")
+	}
+	fmt.Fprintln(a.stdout)
+	fmt.Fprintln(a.stdout, "--- open conflicts ---")
+	conflictShown := 0
+	if findings, err := a.checkConflicts(root, false); err == nil {
+		for _, f := range findings {
+			if f.Type == "conflict" && !f.Resolved {
+				fmt.Fprintf(a.stdout, "  %s / %s: %s\n", f.A, f.B, f.Reason)
+				conflictShown++
+			}
+		}
+	}
+	if conflictShown == 0 {
+		fmt.Fprintln(a.stdout, "  (none)")
+	}
+	fmt.Fprintln(a.stdout)
 	fmt.Fprintln(a.stdout, "--- ICM stages ---")
 	for _, f := range icmFolders {
 		if _, err := a.fs.Stat(filepath.Join(root, "icm", f.name, "CONTEXT.md")); err == nil {

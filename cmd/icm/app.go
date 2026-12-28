@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 )
 
@@ -101,6 +102,17 @@ func (a *app) writeFileAtomic(path string, data []byte, perm os.FileMode) error 
 	return nil
 }
 
+// appNow is the default clock. ICM_NOW (RFC 3339) pins the time for
+// deterministic tests and screenshots. Invalid values are ignored.
+func appNow() time.Time {
+	if v := strings.TrimSpace(os.Getenv("ICM_NOW")); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			return t
+		}
+	}
+	return time.Now()
+}
+
 func newApp() *app {
 	return &app{
 		fs:       osFS{},
@@ -114,7 +126,7 @@ func newApp() *app {
 		},
 		processAlive: isProcessAlive,
 		homeDir:      os.UserHomeDir,
-		now:          time.Now,
+		now:          appNow,
 		getwd:        os.Getwd,
 		getppid:      os.Getppid,
 		goos:         runtime.GOOS,

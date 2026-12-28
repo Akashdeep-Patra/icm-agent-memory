@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Add **ICM: Open Workspace (Memory, Graph, Handoffs)** (`icm.openWorkspace`). It starts the local `icm ui` server for the workspace and shows that UI in a sandboxed editor panel. The panel reuses its server until it closes. This needs CLI `1.9.0` or newer, which adds `icm ui`.
+- Update the MCP probe expectation to the 41 tools exposed by CLI `1.9.0`: memory, handoffs, knowledge topics, skills, stage context, graph queries, doctor summary, and AI summaries and proposals.
+- Report client version `0.9.0` in the MCP handshake. Tested with CLI `1.9.0` and any CLI `1.3.3` or newer.
+
 ## 0.8.2
 
 - Replace the brand mark with a clean pentagon ring of five nodes and the clay core in open space. The old mark crossed its lines through the center dot.

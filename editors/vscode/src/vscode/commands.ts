@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { IcmController } from './controller';
 import type { SidebarProvider } from './sidebar';
+import { openIcmWorkspace } from './workspacePanel';
 
 const TOOL_COMMANDS: Record<string, string> = {
   'icm.session': 'session',
@@ -44,6 +45,7 @@ export function registerCommands(controller: IcmController, provider: SidebarPro
   register('icm.openStage', () => controller.promptOpenStage());
   register('icm.openLessons', () => controller.openLessons());
   register('icm.searchLessons', () => controller.searchLessons());
+  register('icm.openWorkspace', () => openIcmWorkspace(controller));
   register('icm.graphOpen', () => controller.openGraph());
   register('icm.graphLive', () => controller.openGraphLive());
   register('icm.graphUpdate', () => controller.runToolWithUi('graph-update'));

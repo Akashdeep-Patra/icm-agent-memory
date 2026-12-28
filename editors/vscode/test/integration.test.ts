@@ -126,7 +126,21 @@ test('real icm CLI: setup, lessons, graph, and cleanup in a new repository', { s
       assert.equal(probe.protocolVersion, '2025-06-18');
       assert.deepEqual(
         probe.tools.map((t) => t.name).sort(),
-        ['graph_query', 'recall_lessons', 'remember_lesson'],
+        [
+          'ai_proposals', 'ai_review_proposal', 'ai_status', 'ai_summarize', 'ai_undo',
+          'doctor_summary',
+          'graph_affected', 'graph_explain', 'graph_path', 'graph_query', 'graph_update',
+          'handoff_claim', 'handoff_close', 'handoff_create', 'handoff_get', 'handoff_list',
+          'handoff_reopen', 'handoff_update',
+          'knowledge_topics', 'memory_check_conflicts',
+          'memory_edit', 'memory_forget', 'memory_get', 'memory_history', 'memory_link',
+          'memory_list', 'memory_merge', 'memory_pin', 'memory_restore', 'memory_restore_record',
+          'memory_review', 'memory_save', 'memory_search', 'memory_unlink',
+          'recall_lessons', 'remember_lesson',
+          'session_brief', 'session_save',
+          'stage_get', 'stage_update',
+          'status',
+        ],
       );
       assert.equal(probe.recallOk, true, probe.recallError);
       assert.ok((probe.recallChars ?? 0) > 0, 'recall_lessons should return the lessons file');

@@ -1,0 +1,10 @@
+{
+  "name": "icm-workspace-ui",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local React workspace UI embedded in the icm binary",
+  "scripts": {
+    "build": "node build.mjs",
+    "test:e2e": "node e2e/run.mjs"
+  }
+}

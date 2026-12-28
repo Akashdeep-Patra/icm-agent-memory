@@ -17,6 +17,7 @@ import (
 )
 
 var testBinary string
+var testFakeProvider string
 
 func TestMain(m *testing.M) {
 	os.Exit(runTestMain(m))
@@ -47,6 +48,19 @@ func runTestMain(m *testing.M) int {
 		return 1
 	}
 	testBinary = bin
+
+	// Small cross-platform fake AI provider used by unit and integration tests.
+	fakeName := "fakeprovider"
+	if runtime.GOOS == "windows" {
+		fakeName += ".exe"
+	}
+	fakeBin := filepath.Join(dir, fakeName)
+	fakeCmd := exec.Command(goBin, "build", "-trimpath", "-o", fakeBin, "./testdata/fakeprovider")
+	if out, err := fakeCmd.CombinedOutput(); err != nil {
+		fmt.Fprintf(os.Stderr, "build fake provider binary: %v\n%s", err, out)
+		return 1
+	}
+	testFakeProvider = fakeBin
 	return m.Run()
 }
 

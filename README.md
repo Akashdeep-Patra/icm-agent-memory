@@ -45,6 +45,12 @@ More media, embed snippets, and post text are in the [media kit](marketing/READM
 ## Features
 
 - **Plain-file memory**: `icm remember` appends a one-line lesson to `graphify-out/memory/LESSONS.md`; `icm session` and `icm recall` read it back. `icm recall --query` ranks matching lessons inside a token budget.
+- **Project and global memory**: keep repo lessons in the repo, and lasting preferences in `~/.icm/memory/LESSONS.md` with `--global`. Records can carry a kind (`decision`, `fact`, `preference`, `failed`, `question`), a topic, a source, links, and a full change history in `HISTORY.md`. See [Memory, Scopes, and Markdown Format](docs/memory-format.md).
+- **Local conflict checks**: `icm memory check` flags opposite advice, different versions, setting mismatches, duplicates, and failed-approach warnings with local rules only. A person or an agent resolves each flag; nothing is auto-deleted.
+- **Handoffs**: `icm handoff` and MCP handoff tools pass unfinished work to another agent with Goal, Done, Blockers, Decisions, and Verify sections.
+- **Local workspace UI**: `icm ui` serves a React workspace on `127.0.0.1` for memory, conflicts, handoffs, stages, knowledge topics, graph, skills, sessions, AI summaries, and health. The VS Code command **Open Workspace** shows the same UI in a panel. See [Local Workspace UI](docs/workspace.md).
+- **Optional AI summaries**: `icm ai setup` turns on opt-in session summaries with your own provider (Claude Code, Codex, Anthropic, OpenAI, Google, or a local command). It is off by default, keys come only from environment variables, proposals wait for approval, and every batch can be undone. See [AI Summaries and Memory Proposals](docs/ai-integration.md).
+- **Skills inventory**: `icm skills list|show|diff|sync` reads installed skills across Claude Code, Codex, and `.agents` folders and copies one only with an explicit `--write`.
 - **Five stage folders**: `icm/01-problem` through `icm/05-reflection` guide work from goal to reflection.
 - **Built-in graph engine**: index code, docs, notes, and lessons; query, explain, trace impact, cluster, and export without an external tool. Queries respect token budgets, rank code over tests and docs, and skip ignored or generated files.
 - **Local dashboard**: `icm graph serve .` opens a live browser view with search, filters, and a node inspector.
@@ -52,7 +58,7 @@ More media, embed snippets, and post text are in the [media kit](marketing/READM
 - **Safe cleanup**: removes only artifacts selected by config; protects `.git`, memory files, and dangerous paths, and skips tracked files when `git` works.
 - **Health checks and repair**: `icm doctor` reports stale, polluted, or mismatched graph state, placeholder lessons, and untouched stage templates. `icm doctor --fix` repairs safe items. `icm metrics` shows local value counts without code or lesson text.
 - **Any agent**: Claude Code, Cursor, Codex, Gemini CLI, or any tool that reads files or runs shell commands.
-- **Optional MCP server**: `icm mcp` exposes recall, remember, and graph query as local MCP tools over stdio. Core commands never need it.
+- **Optional MCP server**: `icm mcp` exposes recall, remember, graph query, memory search/save/link/history/review, handoffs, stages, graph actions, and session briefs as local MCP tools over stdio, plus read-only resources. Core commands never need it. See [MCP Tools](docs/mcp-tools.md).
 - **VS Code extension**: sidebar for stages, lessons, search, and the graph; one-click setup; a MCP tab; and every CLI command in one place. Works in VS Code and other VS Code based editors.
 - **Every major OS**: macOS, Linux, and Windows on `amd64` and `arm64`.
 
@@ -126,7 +132,7 @@ The extension is the human-side view of ICM. Agents keep using the CLI or the lo
 - **Every `icm` command**: a Tools tab covers session, recall, guide, clean, status, doctor, detect, init, connect, graph, auto, hooks, MCP info, and version.
 - **MCP control**: one connection registry for VS Code/Copilot, Cursor, Claude Code, Gemini CLI, Codex, and shared rule files. States are honest: Available, Configured — not tested, Verified, Needs attention, Removed, and Not present. Evidence comes from env vars, installed extensions, and user config folders, never from files ICM writes. **Connect agents** shows a plan with checkboxes, files, and diffs; writes preserve JSONC comments and key order, use a workspace lock with conflict checks, and can be undone. Each agent row has Test (runs its real config command with `icm mcp --root <workspace>`, initialize, tools, recall, version, root, latency), Open file, Repair, and Remove. VS Code uses the editor provider by default; `.vscode/mcp.json` is an explicit opt-in and duplicates show Needs attention. Claude's global skill is opt-in, and a custom file is never overwritten. Codex gets a copyable snippet; the extension does not edit `~/.codex/config.toml`.
 
-Extension `0.8.2` is tested with CLI `v1.8.0` and works with any CLI `v1.3.3` or newer. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
+Extension `0.9.0` is tested with CLI `v1.9.0` and works with any CLI `v1.3.3` or newer. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
 
 ## Quick start
 
@@ -137,6 +143,10 @@ icm doctor                  # check setup, guardrails, and health
 icm doctor --fix            # repair safe health issues
 icm session                 # load harness, rule file, health, lessons, and stages
 icm remember "Run migrations before integration tests" 03-implementation
+icm remember --global --kind preference "Prefer small commits"
+icm memory check            # find conflicts with local rules
+icm handoff create --goal "Finish the release notes"
+icm ui                      # local workspace at http://127.0.0.1:8765
 icm clean                   # remove stale artifacts
 ```
 
@@ -279,6 +289,7 @@ No plugin or API key is needed. `icm mcp` is optional. The VS Code extension reg
 | `icm detect` / `icm connect [harness] [--with-global]` | Detect or connect an agent harness; global paths are explicit opt-in |
 | `icm auto run\|status\|enable\|disable` | Automatic memory and cleanup |
 | `icm hook install\|uninstall` | Manage git hooks |
+| `icm ai status\|setup\|enable\|disable\|test\|queue\|approve\|reject\|undo\|run\|capture\|import\|hook` / `icm summarize <file>` | Optional AI summaries and memory proposals (off by default) |
 | `icm check-update [--json]` | Check GitHub Releases for a newer stable CLI release |
 | `icm graph update [path]` | Build the graph and HTML view |
 | `icm graph query\|explain\|path\|affected\|god-nodes` | Query, inspect, and trace the graph |
@@ -308,6 +319,9 @@ Start at the [documentation index](docs/README.md).
 | [Installation](docs/installation.md) | Package managers, release binaries, checksums, Go install, upgrades |
 | [Operating Systems](docs/operating-systems.md) | macOS, Linux, Windows, WSL, containers, CI, PATH |
 | [Concepts](docs/concepts.md) | Stage folders, lessons, graph engine, cleanup, harness detection |
+| [Memory, Scopes, and Markdown Format](docs/memory-format.md) | Global and project scopes, tags, links, history, conflicts, handoffs, skills |
+| [MCP Tools](docs/mcp-tools.md) | Every MCP tool and resource, arguments, examples, safety |
+| [Local Workspace UI](docs/workspace.md) | `icm ui`, views, API, loopback safety, extension panel |
 | [Built-in Graph Engine](docs/graphify.md) | Extraction, queries, dashboard, clustering, exports |
 | [Automatic Memory and Cleanup](docs/auto.md) | Config, rules, hooks, audit log |
 | [CLI Reference](docs/cli-reference.md) | Every command, flag, exit code, variable, and file |
