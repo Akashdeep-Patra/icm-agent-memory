@@ -82,6 +82,9 @@ async function launchVSCode({ executablePath, env, userDataDir, extensionsDir, w
     '--disable-gpu',
     '--no-sandbox',
     '--disable-dev-shm-usage',
+    '--use-mock-keychain',
+    '--password-store=basic',
+    '--use-inmemory-secretstorage',
     `--user-data-dir=${userDataDir}`,
     `--extensions-dir=${extensionsDir}`,
     ...extraArgs,
@@ -1256,6 +1259,9 @@ async function bundledUpdateFlow({ executablePath, tmp, env }) {
   const bundled = stageBundledExtension(tmp, '1.7.0');
   const bundledHome = path.join(tmp, 'bundled-home');
   fs.mkdirSync(bundledHome, { recursive: true });
+  // Hide ~/.local/bin, ~/go/bin, and ~/bin so the bundled CLI is selected.
+  // launchVSCode passes mock-keychain/in-memory secret flags so macOS does not
+  // prompt for a missing login keychain inside this temporary HOME.
   const cleanEnv = { ...envWithoutLocalCli(env), HOME: bundledHome };
   const userDataDir = path.join(tmp, 'ud-bundled');
   const extensionsDir = path.join(tmp, 'ext-bundled');
