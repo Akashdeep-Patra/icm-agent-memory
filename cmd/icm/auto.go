@@ -778,6 +778,8 @@ func (a *app) acquireLessonLock(root string) (autoLock, error) {
 }
 
 // releaseAutoLock removes the lock only when it still holds this run's token.
+// On Windows a concurrent reader can briefly block removal, so retry a few
+// times instead of leaving a live lock behind.
 func (a *app) releaseAutoLock(lock autoLock) {
 	data, err := a.fs.ReadFile(lock.path)
 	if err != nil {
@@ -787,7 +789,16 @@ func (a *app) releaseAutoLock(lock autoLock) {
 	if !ok || owner.token != lock.token {
 		return
 	}
-	_ = a.fs.Remove(lock.path)
+	for attempt := 0; attempt < 50; attempt++ {
+		err = a.fs.Remove(lock.path)
+		if err == nil || os.IsNotExist(err) {
+			return
+		}
+		if _, statErr := a.fs.Stat(lock.path); os.IsNotExist(statErr) {
+			return
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
 }
 
 func (a *app) rotateAuditLog(path string) error {

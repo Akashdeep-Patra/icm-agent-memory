@@ -42,6 +42,9 @@ export default defineConfig({
   extensionDevelopmentPath: '.',
   launchArgs: [
     '--disable-extensions',
+    '--use-mock-keychain',
+    '--password-store=basic',
+    '--use-inmemory-secretstorage',
     `--user-data-dir=${testProfile}`,
     `--extensions-dir=${testProfile}-extensions`,
   ],

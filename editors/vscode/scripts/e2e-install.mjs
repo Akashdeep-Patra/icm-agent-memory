@@ -219,6 +219,8 @@ async function launchInstalled({ executablePath, env, userDataDir, extensionsDir
     '--disable-gpu',
     '--no-sandbox',
     '--use-mock-keychain',
+    '--password-store=basic',
+    '--use-inmemory-secretstorage',
     '--disable-dev-shm-usage',
     `--user-data-dir=${userDataDir}`,
     `--extensions-dir=${extensionsDir}`,

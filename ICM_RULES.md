@@ -20,6 +20,16 @@ icm mcp [--root <workspace>]                        # optional local MCP server 
 icm guide                                           # run the ICM workflow
 icm remember "lesson text" 05-reflection            # save a lesson
 icm remember --pin "lesson text" 05-reflection     # save a critical lesson
+icm remember --global --kind preference "text"      # save a lasting user preference in ~/.icm
+icm remember --kind failed "text"                    # save a failed approach and why
+icm recall --scope all --kind decision              # recall with scope and kind filters
+icm memory list|show|edit|pin|archive|restore|history|link|merge  # manage records
+icm memory check [--dry-run]                        # local conflict scan (adds links unless dry-run)
+icm memory review <keep> <other> <keep|keep_other|merge|dismiss>
+icm handoff create|list|show|claim|update|close|reopen
+icm skills list|show|diff|sync                      # read-only inventory; sync needs --write
+icm knowledge                                       # memory grouped by topic
+icm ui [--port 8765] [--no-open] [--read-only]      # local workspace UI on 127.0.0.1
 icm clean                                           # remove stale artifacts
 icm status                                          # show setup state
 icm doctor                                          # check guardrails and health
@@ -38,14 +48,15 @@ icm hook install                                    # optional git post-commit c
 
 ## Guardrails
 
-1. **Plain files are the source of truth.** Lessons live in `graphify-out/memory/LESSONS.md`. Stage context lives in `icm/*/CONTEXT.md`. The graph lives in `graphify-out/graph.json`. Do not add a database. Core commands must not require MCP; `icm mcp` is an optional local stdio server only.
-2. **Recall first.** Run `icm session` or `icm recall` before starting work. Use `icm recall --query "task words"` to get ranked lessons inside a token budget.
-3. **Save after each stage.** Run `icm remember "text" <stage>` after finishing an ICM stage, or `icm remember --pin "text" <stage>` for critical lessons. Automatic capture saves only commit-message lines matching `memory.patterns` in `icm/auto.json`.
-4. **Cleanup is limited.** `clean`, `guide`, and `auto run` remove only paths selected by `cleanup.patterns` in `icm/auto.json` (defaults: `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`), plus empty directories when `remove_empty_dirs` is true. `cleanup.enabled: false` skips cleanup in all three. They never touch `.git`. They refuse `/`, the Windows root, and the home directory.
-5. **Do not delete source-of-truth files.** Never delete `icm/`, `graphify-out/memory/LESSONS.md`, `graphify-out/graph.json`, `SKILL.md`, or any tracked file.
-6. **Project files only.** Do not edit shell profiles (`~/.bashrc`, `~/.zshrc`, PowerShell profiles) or global agent config. Only `connect claude --with-global` (or the extension plan's explicit opt-in) copies `SKILL.md` to `~/.claude/skills/icm-guide/`.
-7. **Local-first.** Core commands need no network, API key, or external graph tool. `icm graph clone` uses git only when you run it explicitly. Do not install anything without user consent.
-8. **Report real results.** Only say a lesson was saved, cleanup ran, or a graph was built when the command exited 0.
+1. **Plain files are the source of truth.** Lessons live in `graphify-out/memory/LESSONS.md`. Stage context lives in `icm/*/CONTEXT.md`. The graph lives in `graphify-out/graph.json`. Links, history, and archives live beside lessons in `LINKS.md`, `HISTORY.md`, and `ARCHIVE.md`. Global memory uses the same layout under `$ICM_HOME` (default `~/.icm`). Do not add a database. Core commands must not require MCP; `icm mcp` is an optional local stdio server only. `icm ui` is an optional local server on `127.0.0.1` with a per-run write token.
+2. **Scope rule.** Read project memory first, then global memory. Save to project memory unless the record is a lasting user preference that applies across repositories. Nothing is deleted for good: archive keeps the record and its history. Conflict checks only flag and link; a person or an explicit review call resolves them.
+3. **Recall first.** Run `icm session` or `icm recall` before starting work. Use `icm recall --query "task words"` to get ranked lessons inside a token budget.
+4. **Save after each stage.** Run `icm remember "text" <stage>` after finishing an ICM stage, or `icm remember --pin "text" <stage>` for critical lessons. Automatic capture saves only commit-message lines matching `memory.patterns` in `icm/auto.json`.
+5. **Cleanup is limited.** `clean`, `guide`, and `auto run` remove only paths selected by `cleanup.patterns` in `icm/auto.json` (defaults: `__pycache__`, `*.pyc`, `*.pyo`, `*.bak`, `.DS_Store`), plus empty directories when `remove_empty_dirs` is true. `cleanup.enabled: false` skips cleanup in all three. They never touch `.git`. They refuse `/`, the Windows root, and the home directory.
+6. **Do not delete source-of-truth files.** Never delete `icm/`, `graphify-out/memory/LESSONS.md`, `graphify-out/graph.json`, `SKILL.md`, or any tracked file.
+7. **Project files only.** Do not edit shell profiles (`~/.bashrc`, `~/.zshrc`, PowerShell profiles) or global agent config. Only `connect claude --with-global` (or the extension plan's explicit opt-in) copies `SKILL.md` to `~/.claude/skills/icm-guide/`.
+8. **Local-first.** Core commands need no network, API key, or external graph tool. `icm graph clone` uses git only when you run it explicitly. Do not install anything without user consent.
+9. **Report real results.** Only say a lesson was saved, cleanup ran, or a graph was built when the command exited 0.
 
 ## ICM stages
 

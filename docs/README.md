@@ -12,6 +12,10 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [Installation](installation.md) | Homebrew, Scoop, winget, curl installer, release binaries, Go, source, upgrades |
 | [Operating Systems](operating-systems.md) | macOS, Linux, Windows, WSL, containers, CI, PATH setup |
 | [Concepts](concepts.md) | Stage folders, lessons, graph engine, cleanup, harness detection |
+| [Memory, Scopes, and Markdown Format](memory-format.md) | Project and global scopes, tags, links, history, conflict rules, handoffs, skills |
+| [MCP Tools](mcp-tools.md) | Full tool and resource list, arguments, examples, safety |
+| [Local Workspace UI](workspace.md) | `icm ui`, views, API, loopback safety, extension panel, UI build |
+| [AI Summaries and Memory Proposals](ai-integration.md) | Opt-in AI summaries, providers, proposals, privacy rules, and implementation plan |
 | [Automatic Memory and Cleanup](auto.md) | Config, lesson capture, cleanup rules, hooks, audit log |
 | [CLI Reference](cli-reference.md) | Every command, flag, exit code, environment variable, and output file |
 | [Workflows](workflows.md) | Daily loop, stage work, teams, multi-agent handoffs, CI, hooks |
@@ -45,7 +49,7 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [Extension Changelog](../editors/vscode/CHANGELOG.md) | Extension releases and changes |
 | [Releasing: VS Code extension](../RELEASING.md#vs-code-extension-releases) | Versioning, tags, Marketplace and Open VSX publishing, and checklists |
 
-The extension and the CLI have separate versions and release tags, and each updates independently. The extension is `0.8.2` (tested with CLI `v1.8.0`; any CLI `v1.3.3` or newer is supported). MCP control needs CLI `v1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer.
+The extension and the CLI have separate versions and release tags, and each updates independently. The extension is `0.9.0` (tested with CLI `v1.9.0`; any CLI `v1.3.3` or newer is supported). MCP control needs CLI `v1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer.
 
 ## Reference
 
@@ -55,6 +59,7 @@ The extension and the CLI have separate versions and release tags, and each upda
 | [Security and Privacy](security-privacy.md) | Local-only design, cleanup safety, sensitive lessons |
 | [Security Review Register](security-review.md) | Review findings, fixes, tests, and real-project validation status |
 | [Security Validation Plan](superpowers/plans/2026-12-27-security-and-real-project-validation.md) | Implementation plan and checklist for the security review fixes |
+| [Memento Parity and Local Workspace Plan](superpowers/plans/2026-12-28-memento-parity-and-local-workspace.md) | Plan for global and project memory scopes, richer MCP tools, handoffs, and the local React workspace |
 | [Comparison](comparison.md) | How this project compares with other memory and graph tools |
 | [FAQ](faq.md) | Scope, data, agents, platforms, limits |
 | [Troubleshooting](troubleshooting.md) | Fix setup, PATH, detection, cleanup, and graph issues |

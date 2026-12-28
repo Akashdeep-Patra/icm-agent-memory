@@ -24,5 +24,8 @@ Thumbs.db
 # Local MCP client config (machine-specific)
 mcp.json
 
+# Workspace UI E2E artifacts (screenshots and report)
+/ui/e2e/out/
+
 # Extension host test profile output
 editors/vscode/test/fixture/workspace/.vscode/

@@ -133,6 +133,9 @@ async function launchVSCode({ executablePath, env, userDataDir, extensionsDir, w
       '--disable-gpu',
       '--no-sandbox',
       '--disable-dev-shm-usage',
+      '--use-mock-keychain',
+      '--password-store=basic',
+      '--use-inmemory-secretstorage',
       `--user-data-dir=${userDataDir}`,
       `--extensions-dir=${extensionsDir}`,
       workspace,
@@ -447,7 +450,7 @@ async function main() {
     const mcpResult = sidebar.locator('.result').filter({ hasText: 'MCP server:' });
     await mcpResult.filter({ hasText: 'recall_lessons' }).waitFor({ timeout: 15000 });
     const mcpResultText = (await mcpResult.innerText()).trim();
-    check('Test MCP server runs the handshake and tools', mcpResultText.includes('3 tools') && mcpResultText.includes('recall_lessons ok'), mcpResultText.slice(0, 140));
+    check('Test MCP server runs the handshake and tools', mcpResultText.includes('41 tools') && mcpResultText.includes('recall_lessons ok'), mcpResultText.slice(0, 140));
 
     await sidebar.getByRole('button', { name: 'Write .vscode/mcp.json (shared)' }).click();
     await sidebar.locator('.mcp-plan').waitFor({ timeout: 10000 });

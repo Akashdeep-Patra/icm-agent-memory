@@ -494,3 +494,34 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md` | `init`/`connect` (only if missing) |
 | `~/.claude/skills/icm-guide/SKILL.md` | `connect claude --with-global` or extension plan opt-in only |
 | `.git/hooks/post-commit`, `post-merge`, `pre-push` | `hook install`, `init` (managed block only) |
+
+## Memory, handoff, skills, and workspace commands
+
+These commands use the extended Markdown store described in [Memory, Scopes, and Markdown Format](memory-format.md).
+
+| Command | Purpose |
+|---------|---------|
+| `remember [--pin] [--global] [--kind K] [--topic T] [--source S] "<text>" [stage]` | Save project memory (or global memory with `--global`). Kinds: lesson, decision, fact, preference, failed, question, handoff |
+| `recall [query] [--limit N] [--budget N] [--scope all\|project\|global] [--kind K] [--json]` | Classic recall without the new flags; with them, reads both scopes and marks each hit |
+| `memory list [--scope S] [--query Q] [--kind K] [--topic T] [--status active\|archived\|all\|pinned] [--json]` | List records |
+| `memory show <id> [--json]` | Record, links, history |
+| `memory edit <id> <text>` | Replace text; old text stays in `HISTORY.md` |
+| `memory pin <id>` / `memory unpin <id>` | Pin or unpin |
+| `memory archive <id>` / `memory restore <id>` | Move to or from `ARCHIVE.md` |
+| `memory history <id> [--json]` | Change log |
+| `memory restore-version <id> <n>` | Restore the n-th text version |
+| `memory link <from> <kind> <to> [--note N]` / `memory unlink <from> <kind> <to>` | Manage links |
+| `memory merge <keep> <other> [--text T]` | Merge text, archive other, add `supersedes` |
+| `memory check [--dry-run] [--json]` | Local conflict scan; adds `conflicts_with` links unless `--dry-run` |
+| `memory review <keep> <other> <keep\|keep_other\|merge\|dismiss> [--text T]` | Resolve a flagged conflict |
+| `memory topics [--json]` / `knowledge [--json]` | Memory grouped by topic |
+| `handoff create [--global] [--title T] --goal G` | Open a handoff |
+| `handoff list [--scope S] [--status open\|claimed\|closed] [--json]` / `handoff show <id> [--json\|--prompt]` | Read handoffs |
+| `handoff claim <id> [--owner name]` / `handoff update <id> <done\|blockers\|decisions\|verify> <text>` / `handoff close <id>` / `handoff reopen <id>` | Change handoff state |
+| `skills list [--json] [--source S]` / `skills show <name> [--source S]` | Read-only skill inventory |
+| `skills diff <name> --from S --to S` / `skills sync <name> --from S --to S [--write]` | Compare and copy skills (`--write` keeps a `.bak`) |
+| `ui [--port 8765] [--root PATH] [--read-only] [--no-open] [--token TOKEN]` | Local workspace UI on `127.0.0.1` (alias `serve`) |
+| `ai status \| setup \| enable \| disable \| test \| queue \| approve \| reject \| undo \| run \| capture \| import \| hook` | Optional AI summaries and proposals; off by default; `icm ai help` lists flags |
+| `summarize <file> [--client C] [--dry-run] [--keep-transcript] [--json]` | Summarize one transcript file with the chosen provider and save or queue records |
+
+New files written: `LINKS.md`, `HISTORY.md`, `ARCHIVE.md` beside `LESSONS.md`; `icm/handoffs/<id>.md`; global files under `$ICM_HOME` (default `~/.icm`). AI files: `graphify-out/ai/` (`audit.log`, `proposals.json`, `queue.json`, `batches.json`), `graphify-out/sessions/`, and user settings in `$ICM_HOME/config.json`. See [Local Workspace UI](workspace.md) for the HTTP API.

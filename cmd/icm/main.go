@@ -49,10 +49,17 @@ Commands:
   init [--harness auto|claude|cursor|codex|gemini|vscode|agents] [--force]
                               Set up ICM folders, rule files, and lessons file in this repo
   guide                       Run the ICM workflow (read folders, save lessons, clean)
-  remember [--pin] "<text>" [stage]
-                              Save a lesson to graphify-out/memory/LESSONS.md
-  recall ["query" | --query Q] [--limit N] [--budget N]
+  remember [--pin] [--global] [--kind K] [--topic T] "<text>" [stage]
+                              Save a lesson to project memory (or global memory with --global)
+  recall ["query" | --query Q] [--limit N] [--budget N] [--scope S] [--kind K] [--json]
                               Show saved lessons, or rank relevant lessons for a query
+  memory <command>            List, edit, pin, archive, link, review, and check memory (no argument shows help)
+  handoff <command>           Create, list, claim, update, and close handoffs (no argument shows help)
+  skills <command>            Read-only skill inventory, diff, and explicit copy (no argument shows help)
+  knowledge                   Show memory grouped by topic
+  ai <command>                Opt-in AI summaries and memory proposals (no argument shows help)
+  summarize <file>            Summarize a transcript with the chosen AI provider
+  ui [--port 8765] [--no-open] Workspace UI on 127.0.0.1 (memory, graph, handoffs, stages, skills, sessions)
   mcp                         Run an optional local MCP server on stdin/stdout (no network)
   clean [--yes]              Remove artifacts selected by cleanup.patterns (defaults: %s; empty dirs); custom patterns need --yes
   status                      Show project, harness, built-in graph, and lesson state
@@ -113,6 +120,20 @@ func (a *app) run(args []string) int {
 		return a.cmdRemember(root, rest)
 	case "recall":
 		return a.cmdRecall(root, rest...)
+	case "memory":
+		return a.cmdMemory(root, rest)
+	case "handoff":
+		return a.cmdHandoff(root, rest)
+	case "skills":
+		return a.cmdSkills(root, rest)
+	case "knowledge":
+		return a.cmdKnowledge(root, rest)
+	case "ai":
+		return a.cmdAI(root, rest)
+	case "summarize":
+		return a.cmdSummarize(root, rest)
+	case "ui", "serve":
+		return a.cmdUI(root, rest)
 	case "mcp":
 		return a.cmdMCP(root, rest)
 	case "clean":

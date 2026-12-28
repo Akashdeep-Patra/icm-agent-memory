@@ -63,8 +63,13 @@ func parseLessonLine(line string) (text, stage string, ok bool) {
 		if end < 0 {
 			return "", "", false
 		}
-		stage = rest[1:end]
-		rest = rest[end+2:]
+		// Extended memory tags such as [id:ab12cd] can appear before any stage
+		// (for example a global record without a stage slot). They are not a
+		// stage; leave them in the text for the tag parser.
+		if !reMemTagKey.MatchString(rest[1:end]) {
+			stage = rest[1:end]
+			rest = rest[end+2:]
+		}
 	}
 	return rest, stage, true
 }
@@ -276,23 +281,69 @@ func (a *app) saveLessonWithDedup(root, text, stage string, textDedup bool) (str
 
 func (a *app) cmdRemember(root string, args []string) int {
 	pin := false
+	useExt := false
+	kind, topic, source, scope := "", "", "", scopeProject
 	pos := make([]string, 0, len(args))
-	for _, arg := range args {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
 		if arg == "--pin" {
 			pin = true
 			continue
 		}
-		pos = append(pos, arg)
+		if arg == "--global" {
+			scope, useExt = scopeGlobal, true
+			continue
+		}
+		handled := true
+		if v, ni, ok, err := flagValue(args, i, "kind"); ok {
+			if err != nil {
+				fmt.Fprintln(a.stderr, "error:", err)
+				return 2
+			}
+			kind, i, useExt = v, ni, true
+		} else if v, ni, ok, err := flagValue(args, i, "topic"); ok {
+			if err != nil {
+				fmt.Fprintln(a.stderr, "error:", err)
+				return 2
+			}
+			topic, i, useExt = v, ni, true
+		} else if v, ni, ok, err := flagValue(args, i, "source"); ok {
+			if err != nil {
+				fmt.Fprintln(a.stderr, "error:", err)
+				return 2
+			}
+			source, i, useExt = v, ni, true
+		} else {
+			handled = false
+		}
+		if !handled {
+			pos = append(pos, arg)
+		}
 	}
 	if len(pos) < 1 || strings.TrimSpace(pos[0]) == "" {
 		fmt.Fprintln(a.stderr, "error: lesson text is required")
-		fmt.Fprintln(a.stderr, "usage: icm remember [--pin] \"lesson text\" [stage]")
+		fmt.Fprintln(a.stderr, "usage: icm remember [--pin] [--global] [--kind K] [--topic T] [--source S] \"lesson text\" [stage]")
 		return 2
 	}
 	text := pos[0]
 	stage := ""
 	if len(pos) > 1 {
 		stage = pos[1]
+	}
+	if useExt {
+		rec, _, err := a.saveMemory(root, saveMemoryOpts{Text: text, Stage: stage, Kind: kind, Topic: topic, Source: source, Scope: scope, Pin: pin})
+		if err != nil {
+			fmt.Fprintln(a.stderr, "error:", err)
+			return 1
+		}
+		p := scopeLessonsPath(a, rec.Scope, root)
+		if rec.Scope == scopeProject {
+			a.refreshGraph(root)
+		}
+		a.recordCommand(root, "remember")
+		a.recordRememberMetric(root, "manual")
+		fmt.Fprintf(a.stdout, "Auto-saved lesson to %s\n", p)
+		return 0
 	}
 	if pin {
 		text = pinLessonText(text)
@@ -309,6 +360,36 @@ func (a *app) cmdRemember(root string, args []string) int {
 }
 
 func (a *app) cmdRecall(root string, args ...string) int {
+	// Extended flags: --scope, --kind, --json. With none of them, the classic
+	// recall path below runs unchanged.
+	scope, kind, wantJSON, ext := "", "", false, false
+	var classic []string
+	for i := 0; i < len(args); i++ {
+		if v, ni, ok, err := flagValue(args, i, "scope"); ok {
+			if err != nil {
+				fmt.Fprintln(a.stderr, "error:", err)
+				return 2
+			}
+			scope, i, ext = v, ni, true
+			continue
+		}
+		if v, ni, ok, err := flagValue(args, i, "kind"); ok {
+			if err != nil {
+				fmt.Fprintln(a.stderr, "error:", err)
+				return 2
+			}
+			kind, i, ext = v, ni, true
+			continue
+		}
+		if args[i] == "--json" {
+			wantJSON, ext = true, true
+			continue
+		}
+		classic = append(classic, args[i])
+	}
+	if ext {
+		return a.cmdRecallExt(root, classic, scope, kind, wantJSON)
+	}
 	query, limit, budget, err := parseRecallArgs(args)
 	if err != nil {
 		if err.Error() == "help" {

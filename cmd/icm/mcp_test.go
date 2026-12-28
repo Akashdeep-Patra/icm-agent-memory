@@ -80,7 +80,17 @@ func TestMCPProtocolAndTools(t *testing.T) {
 	for _, tool := range listResult.Tools {
 		names = append(names, tool.Name)
 	}
-	assert.Equal(t, []string{"recall_lessons", "remember_lesson", "graph_query"}, names)
+	require.GreaterOrEqual(t, len(names), 3)
+	assert.Equal(t, []string{"recall_lessons", "remember_lesson", "graph_query"}, names[:3])
+	assert.Contains(t, names, "memory_search")
+	assert.Contains(t, names, "memory_save")
+	assert.Contains(t, names, "handoff_create")
+	assert.Contains(t, names, "session_brief")
+	seenNames := map[string]bool{}
+	for _, n := range names {
+		assert.False(t, seenNames[n], "duplicate tool name: %s", n)
+		seenNames[n] = true
+	}
 
 	var recallResult struct {
 		Content []struct {

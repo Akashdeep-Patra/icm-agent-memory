@@ -1,4 +1,4 @@
-.PHONY: build test test-short test-cover docs-check vet release graph bench-compare icm clean help
+.PHONY: build ui-build test test-short test-cover test-e2e test-load test-ui-e2e bench docs-check vet release graph bench-compare icm clean help
 
 GRAPHIFY ?= graphify
 BENCH_PACKAGES ?= 64
@@ -12,6 +12,9 @@ LDFLAGS := -s -w -X main.version=$(VERSION)
 build: ## Build the self-contained icm binary for this OS
 	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/icm ./cmd/icm
 
+ui-build: ## Rebuild the embedded workspace UI (needs Node and editors/vscode/node_modules)
+	node ui/build.mjs
+
 test: ## Run all unit and integration tests with the race detector
 	go test -race ./...
 
@@ -21,6 +24,18 @@ test-short: ## Run unit tests only (skip integration tests)
 test-cover: ## Run all tests with coverage (writes coverage.out)
 	go test -race -coverprofile=coverage.out -covermode=atomic ./...
 	@go tool cover -func=coverage.out | tail -1
+
+test-e2e: ## Run compiled-binary end-to-end tests (memory, handoffs, skills, UI HTTP, AI, MCP)
+	go test -count=1 -run 'TestE2E' ./cmd/icm
+
+test-load: ## Run load tests (memory store, conflicts, concurrent UI API, audit, processes)
+	go test -count=1 -run 'TestLoad' ./cmd/icm
+
+bench: ## Run Go microbenchmarks for memory, conflicts, UI status, and handoffs
+	go test -run '^$$' -bench 'Benchmark(Memory|Conflict|UIStatus|Handoff)' -benchmem ./cmd/icm
+
+test-ui-e2e: build ## Run the deterministic UI E2E and visual test with Playwright
+	node ui/e2e/run.mjs
 
 docs-check: ## Check Markdown links, anchors, and the docs index
 	go test -run 'TestDocs' .

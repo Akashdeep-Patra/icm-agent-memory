@@ -127,7 +127,7 @@ The `main` branch uses the `main-pr-only` ruleset. The rule is simple: change `m
 
 - Direct pushes, force pushes, and deletion of `main` are blocked for everyone, including maintainers.
 - Pull requests are squash-merged only. Merge commits and rebase merges are disabled.
-- A pull request must pass the `test (ubuntu-latest)`, `test (macos-latest)`, `test (windows-latest)`, and `race detector` checks before merge.
+- A pull request must pass the `test (ubuntu-latest)`, `test (windows-latest)`, and `race detector` checks before merge. macOS is validated locally because GitHub-hosted macOS runners are not available on the free plan.
 - All review conversations must be resolved before merge.
 - The head branch is deleted automatically after merge.
 - Required approvals are set to `0` so a maintainer can merge their own pull request after checks pass. Contributors should still request review when the change is substantial.
