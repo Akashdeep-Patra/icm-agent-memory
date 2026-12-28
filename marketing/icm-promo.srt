@@ -1,0 +1,64 @@
+1
+00:00:00,500 --> 00:00:03,980
+Your coding agent forgets everything between sessions.
+
+2
+00:00:04,140 --> 00:00:08,260
+ICM keeps the memory in your repo, as plain files.
+
+3
+00:00:09,860 --> 00:00:14,380
+Install one static binary, then run icm init.
+
+4
+00:00:14,540 --> 00:00:19,220
+It creates five stage folders and loads your agent rules automatically.
+
+5
+00:00:21,220 --> 00:00:23,980
+Save a lesson with icm remember.
+
+6
+00:00:24,140 --> 00:00:29,860
+Next session, icm recall brings it back, ranked inside a token budget.
+
+7
+00:00:30,020 --> 00:00:34,940
+The lessons file is Markdown. Read it, diff it, commit it.
+
+8
+00:00:36,690 --> 00:00:43,370
+Use it from the CLI, or from the VS Code extension. Same memory, same files.
+
+9
+00:00:44,970 --> 00:00:52,130
+The VS Code extension shows stages, lessons, the graph, and MCP setup in one place.
+
+10
+00:00:53,880 --> 00:00:58,080
+Your existing agents can use the same memory over MCP.
+
+11
+00:00:58,240 --> 00:01:06,200
+Connect Claude Code, Cursor, Codex, Gemini CLI, or VS Code from the MCP tab.
+
+12
+00:01:06,360 --> 00:01:11,600
+ICM serves recall, remember, and graph queries as local tools.
+
+13
+00:01:13,600 --> 00:01:18,920
+ICM also builds a local code graph of your code, docs, and lessons.
+
+14
+00:01:19,080 --> 00:01:23,360
+Query it inside a token budget, or open the live dashboard.
+
+15
+00:01:25,160 --> 00:01:29,440
+No database. No API key. No network.
+
+16
+00:01:29,600 --> 00:01:33,560
+ICM Agent Memory is free, and open source.
+
