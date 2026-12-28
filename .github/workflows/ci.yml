@@ -19,7 +19,9 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-          - os: macos-15
+          # macOS arm64 hosted runners often stay queued and cancel at 15 minutes.
+          # The Intel image starts fast and still covers macOS behavior.
+          - os: macos-15-intel
             name: macos-latest
           - os: windows-latest
     steps:
