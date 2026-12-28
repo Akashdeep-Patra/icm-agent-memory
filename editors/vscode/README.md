@@ -57,7 +57,7 @@ cursor --install-extension AkashdeepPatra.icm-agent-memory    # Cursor
 
 The same package works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. It runs as a workspace extension, so it works over SSH, WSL, Dev Containers, and Codespaces.
 
-Extension `0.8.1` is tested with CLI `v1.8.0` and works with any CLI `v1.3.3` or newer. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
+Extension `0.8.2` is tested with CLI `v1.8.0` and works with any CLI `v1.3.3` or newer. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
 
 Choose one CLI path:
 

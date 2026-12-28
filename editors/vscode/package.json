@@ -2,7 +2,7 @@
   "name": "icm-agent-memory",
   "displayName": "ICM Agent Memory",
   "description": "Repo-native memory and a local code graph for every coding agent. Human-side view for the icm CLI.",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "icm": {
     "cliVersion": "1.8.0"
   },

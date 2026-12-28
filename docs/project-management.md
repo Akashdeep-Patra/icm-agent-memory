@@ -21,6 +21,7 @@ Rules:
 
 | Extension | CLI | Notes |
 |-----------|-----|-------|
+| `0.8.2` | `1.8.0` (tested; `1.3.3`+ supported) | Clean pentagon brand mark with the clay core in open space. Redraws the icon, banner, activity-bar icon, and sidebar header logo, and regenerates the eight README screenshots. Tested with CLI `1.8.0`; any CLI `1.3.3` or newer is supported. |
 | `0.8.1` | `1.8.0` (tested; `1.3.3`+ supported) | Paper & Clay brand refresh across the README banner, icons, and diagrams. Shows inline feedback for **Run icm session** with a spinner and a result below the button. Adds doc guardrails for the brand palette, version strings, and unused assets. Tested with CLI `1.8.0`; any CLI `1.3.3` or newer is supported. |
 | `0.8.0` | `1.8.0` (tested; `1.3.3`+ supported) | Independent extension and CLI updates. CLI selection order is `icm.path`, managed, `PATH`, common folders, then bundled fallback. Bundled, `PATH`, and common CLIs update into the managed folder; newer CLIs stay compatible and never ask for an extension update. Bundles and is tested with CLI `1.8.0`. Includes CLI `1.8.0` graph ignore rules, ranked budgeted queries with `--json`, ranked lesson recall, `icm doctor` health checks with `--fix`, and local aggregate `icm metrics`. |
 | `0.7.0` | `1.7.0` | Extension/CLI version-discrepancy detection, `icm.updatePolicy` prompts or auto-updates, security review fixes, cleanup review with `--yes` for custom patterns, explicit hook install, and Cursor rule doctor check. Connection Test and Repair with a pinned workspace need CLI `1.6.0` or newer; core MCP needs `1.3.3` or newer. |
@@ -30,7 +31,7 @@ Rules:
 | `0.4.0` | `1.5.0` | Adds **Check for CLI Updates** in the extension and `icm check-update` in the CLI. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.3.0` | `1.4.0` | MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 
-Update this table when either product ships a change that affects the other. The extension is `0.8.1` and the CLI is `v1.8.0`.
+Update this table when either product ships a change that affects the other. The extension is `0.8.2` and the CLI is `v1.8.0`.
 
 ## Documentation ownership
 
