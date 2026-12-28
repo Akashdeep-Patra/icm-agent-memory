@@ -39,6 +39,12 @@ Blogs that accept HTML can embed the MP4 with the poster and captions:
 
 For places that take a file, upload the MP4 directly and attach `icm-promo.srt`. For quick clips, paste `demo.gif` or `mcp.gif`.
 
+## Publishing
+
+- [publishing-plan.md](publishing-plan.md): who does what, posting rules, reply templates, schedule, and daily scan queries.
+- [reddit-targets.md](reddit-targets.md): open threads and recurring showcase threads, with angle and asset per thread.
+- [outreach-log.md](outreach-log.md): tracking table for posted replies.
+
 ## Short text for posts
 
 - One line: "ICM keeps your coding agent's memory in your repo, as plain files. Free and open source."
