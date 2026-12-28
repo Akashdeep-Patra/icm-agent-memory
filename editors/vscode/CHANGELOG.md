@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.2
+
+- Replace the brand mark with a clean pentagon ring of five nodes and the clay core in open space. The old mark crossed its lines through the center dot.
+- Redraw the brand icon, banner, activity-bar icon, and sidebar header logo to match, and regenerate the eight README screenshots with the new mark.
+- Report client version `0.8.2` in the MCP handshake. Still tested with CLI `1.8.0` and any CLI `1.3.3` or newer.
+
 ## 0.8.1
 
 - Refresh all brand and README assets to the Paper & Clay look: the README banner, extension icon, activity-bar icon, and eight README diagrams use warm paper, ink, and clay tones. The Marketplace banner color is ink `#1f1d1a`.
