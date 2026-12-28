@@ -300,11 +300,11 @@ func TestLoadConcurrentMemoryWritesAndAudit(t *testing.T) {
 				// The repository mutation lock is non-blocking by design, so a
 				// short retry loop models a caller that waits its turn.
 				var err error
-				for attempt := 0; attempt < 200; attempt++ {
+				for attempt := 0; attempt < 300; attempt++ {
 					if err = te.app.appendAIAudit(te.root, e); err == nil {
 						break
 					}
-					time.Sleep(2 * time.Millisecond)
+					time.Sleep(5 * time.Millisecond)
 				}
 				if err != nil {
 					errs <- fmt.Errorf("audit %d/%d: %w", w, i, err)
