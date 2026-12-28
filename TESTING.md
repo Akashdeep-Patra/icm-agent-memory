@@ -32,7 +32,7 @@ go test -fuzz=FuzzSaveLesson -fuzztime=10s ./cmd/icm
 | Integration | `cmd/icm/integration_test.go`, `cmd/icm/load_integration_test.go` | Compiled binary run in temp repos with an isolated environment, including graph workflow with empty `PATH`, `check-update` against a local HTTP test server, and `graph serve` on an OS-assigned port with an unknown-Host 403 check |
 | Fuzz | `FuzzSaveLesson` | Newline/stage injection, line cap, and empty input handling |
 | Embedded assets | `TestEmbeddedAssetsPresent` | Every required template, doc, and rule file is embedded and non-empty |
-| Documentation | `docs_test.go` | Required docs exist, `docs/README.md` links every doc, relative links and anchors resolve, no internal brand names |
+| Documentation | `docs_test.go` | Required docs exist, `docs/README.md` links every doc, relative links and anchors resolve, no internal brand names, Paper & Clay brand palette and icon files, current extension version in docs, and no unused image assets |
 
 ## Mocking OS features
 

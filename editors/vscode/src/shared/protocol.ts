@@ -287,6 +287,7 @@ export type WebviewMessage =
   | { type: 'mcpRepairAgent'; agent: string }
   | { type: 'mcpRepairAll' }
   | { type: 'mcpCopyCodexSnippet' }
+  | { type: 'showOutput' }
   | { type: 'openSettings' };
 
 export interface StageContentMessage {

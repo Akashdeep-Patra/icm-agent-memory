@@ -1,9 +1,9 @@
 # ICM Agent Memory for VS Code
 
-[![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-4338ca?labelColor=1e1b4b)](https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory)
-[![Open VSX](https://img.shields.io/open-vsx/v/AkashdeepPatra/icm-agent-memory?labelColor=1e1b4b&color=4338ca)](https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory)
-[![Open VSX downloads](https://img.shields.io/open-vsx/dt/AkashdeepPatra/icm-agent-memory?labelColor=1e1b4b&color=4338ca)](https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory)
-[![Extension release](https://img.shields.io/github/v/release/Akashdeep-Patra/icm-agent-memory?filter=extension-v%2A&display_name=tag&label=release&labelColor=1e1b4b&color=4338ca)](https://github.com/Akashdeep-Patra/icm-agent-memory/releases?q=extension-v&expanded=true)
+[![VS Code Marketplace](https://img.shields.io/badge/VS%20Code-Marketplace-b0563a?labelColor=1f1d1a)](https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory)
+[![Open VSX](https://img.shields.io/open-vsx/v/AkashdeepPatra/icm-agent-memory?labelColor=1f1d1a&color=b0563a)](https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory)
+[![Open VSX downloads](https://img.shields.io/open-vsx/dt/AkashdeepPatra/icm-agent-memory?labelColor=1f1d1a&color=b0563a)](https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory)
+[![Extension release](https://img.shields.io/github/v/release/Akashdeep-Patra/icm-agent-memory?filter=extension-v%2A&display_name=tag&label=release&labelColor=1f1d1a&color=b0563a)](https://github.com/Akashdeep-Patra/icm-agent-memory/releases?q=extension-v&expanded=true)
 
 The human-side view of [ICM Agent Memory](https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/README.md). See your stages and lessons, save lessons from code or a failing command, open the local code graph inside the editor, test and control MCP from the sidebar, and set up the `icm` CLI without leaving VS Code.
 
@@ -37,7 +37,7 @@ The sidebar uses its own theme system, called **Paper & Clay**. It does not use 
 ## What you get
 
 - **Full setup from the sidebar.** When the `icm` CLI is missing, a one-time prompt asks before downloading it. It can install the CLI, initialize the repository, connect an agent, and run `icm doctor` in one path. You can also install only the CLI.
-- **Sidebar with stages and lessons.** Five stages with the active one marked. Search lessons, filter by stage, save a lesson with a stage and pin. Every lesson opens its line in `LESSONS.md`.
+- **Sidebar with stages and lessons.** Five stages with the active one marked. Search lessons, filter by stage, save a lesson with a stage and pin. Every lesson opens its line in `LESSONS.md`. Running **Session brief** shows a spinner on the button and the result below it.
 - **Remember from the editor.** Select code, right-click, and choose **ICM: Remember Selection as Lesson**.
 - **Graph inside the editor.** Open `graphify-out/graph.html` as a snapshot, or start a live view with `icm graph serve --port 0`. Right-click a symbol for **Explain** and **Show impact**.
 - **Status bar.** Setup health, lesson count, and graph age at a glance. Click to open the sidebar or fix setup.
@@ -57,7 +57,7 @@ cursor --install-extension AkashdeepPatra.icm-agent-memory    # Cursor
 
 The same package works in VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors. It runs as a workspace extension, so it works over SSH, WSL, Dev Containers, and Codespaces.
 
-Extension `0.8.0` is tested with CLI `v1.8.0` and works with any CLI `v1.3.3` or newer. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
+Extension `0.8.1` is tested with CLI `v1.8.0` and works with any CLI `v1.3.3` or newer. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. The extension and the CLI have separate versions and release tags. See [CHANGELOG.md](CHANGELOG.md) for extension history and [RELEASING.md](../../RELEASING.md#vs-code-extension-releases) for release steps.
 
 Choose one CLI path:
 

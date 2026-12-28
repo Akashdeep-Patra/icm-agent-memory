@@ -1,6 +1,8 @@
 package icmassets
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -328,6 +330,268 @@ func TestDocsHaveNoLegacyRuntimeReferences(t *testing.T) {
 			if strings.Contains(lower, word) {
 				t.Errorf("%s contains legacy runtime reference %q", file, word)
 			}
+		}
+	}
+}
+
+var legacyPalette = []string{
+	"#4338ca", "#1e1b4b", "#6366f1", "#7c3aed", "#8b5cf6", "#a78bfa", "#4f46e5", "#3730a3",
+}
+
+// brandTextFiles lists tracked-style text files that can hold colors, version
+// strings, or asset references. Generated, hidden, and dependency folders are skipped.
+func brandTextFiles(t *testing.T) []string {
+	t.Helper()
+	skipDirs := map[string]bool{
+		"bin": true, "dist": true, "dist-vsix": true, "graphify-out": true,
+		"node_modules": true, "vendor": true, "out": true,
+	}
+	exts := map[string]bool{
+		".md": true, ".mdc": true, ".svg": true, ".css": true, ".html": true,
+		".json": true, ".webmanifest": true, ".ts": true, ".tsx": true,
+		".mjs": true, ".js": true, ".go": true, ".yml": true, ".yaml": true,
+	}
+	var files []string
+	err := filepath.WalkDir(".", func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if path != "." && ((strings.HasPrefix(name, ".") && name != ".cursor" && name != ".github") || skipDirs[name]) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if exts[strings.ToLower(filepath.Ext(path))] {
+			files = append(files, filepath.ToSlash(path))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(files)
+	return files
+}
+
+func TestDocsBrandAssetsUsePaperAndClay(t *testing.T) {
+	required := []string{
+		"docs/brand/banner.svg",
+		"docs/brand/banner.png",
+		"docs/brand/icon.svg",
+		"docs/brand/icon-400.png",
+		"editors/vscode/media/icon.png",
+		"editors/vscode/media/activity.svg",
+	}
+	for _, rel := range required {
+		data, err := os.ReadFile(rel)
+		if err != nil {
+			t.Errorf("brand asset missing: %s: %v", rel, err)
+			continue
+		}
+		if len(data) == 0 {
+			t.Errorf("brand asset is empty: %s", rel)
+			continue
+		}
+		if strings.HasSuffix(rel, ".png") && !strings.HasPrefix(string(data), "\x89PNG\r\n\x1a\n") {
+			t.Errorf("%s is not a PNG file", rel)
+		}
+	}
+
+	for rel, colors := range map[string][]string{
+		"docs/brand/banner.svg": {"#f6f4ef", "#1f1d1a", "#b0563a"},
+		"docs/brand/icon.svg":   {"#f6f4ef", "#1f1d1a", "#b0563a"},
+	} {
+		data, err := os.ReadFile(rel)
+		if err != nil {
+			t.Errorf("read %s: %v", rel, err)
+			continue
+		}
+		lower := strings.ToLower(string(data))
+		for _, color := range colors {
+			if !strings.Contains(lower, color) {
+				t.Errorf("%s is missing Paper & Clay color %s", rel, color)
+			}
+		}
+	}
+	if activity, err := os.ReadFile("editors/vscode/media/activity.svg"); err == nil && !strings.Contains(string(activity), "currentColor") {
+		t.Error("editors/vscode/media/activity.svg must use currentColor so it follows the editor theme")
+	}
+
+	var pkg struct {
+		Icon          string `json:"icon"`
+		GalleryBanner struct {
+			Color string `json:"color"`
+		} `json:"galleryBanner"`
+		Contributes struct {
+			ViewsContainers struct {
+				Activitybar []struct {
+					Icon string `json:"icon"`
+				} `json:"activitybar"`
+			} `json:"viewsContainers"`
+		} `json:"contributes"`
+	}
+	pkgData, err := os.ReadFile("editors/vscode/package.json")
+	if err != nil {
+		t.Fatalf("read editors/vscode/package.json: %v", err)
+	}
+	if err := json.Unmarshal(pkgData, &pkg); err != nil {
+		t.Fatalf("parse editors/vscode/package.json: %v", err)
+	}
+	if pkg.Icon != "media/icon.png" {
+		t.Errorf("editors/vscode/package.json icon = %q, want media/icon.png", pkg.Icon)
+	}
+	if pkg.GalleryBanner.Color != "#1f1d1a" {
+		t.Errorf("editors/vscode/package.json galleryBanner.color = %q, want #1f1d1a", pkg.GalleryBanner.Color)
+	}
+	if len(pkg.Contributes.ViewsContainers.Activitybar) == 0 || pkg.Contributes.ViewsContainers.Activitybar[0].Icon != "media/activity.svg" {
+		t.Error("editors/vscode/package.json activity bar icon must be media/activity.svg")
+	}
+
+	for _, rel := range []string{"README.md", "editors/vscode/README.md"} {
+		data, err := os.ReadFile(rel)
+		if err != nil {
+			t.Errorf("read %s: %v", rel, err)
+			continue
+		}
+		lower := strings.ToLower(string(data))
+		for _, want := range []string{"labelcolor=1f1d1a", "color=b0563a"} {
+			if !strings.Contains(lower, want) {
+				t.Errorf("%s badges must use Paper & Clay colors (%s)", rel, want)
+			}
+		}
+	}
+
+	for _, file := range brandTextFiles(t) {
+		if file == "docs_test.go" {
+			continue
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lower := strings.ToLower(string(data))
+		for _, color := range legacyPalette {
+			if strings.Contains(lower, color) {
+				t.Errorf("%s contains legacy violet color %s; use Paper & Clay colors", file, color)
+			}
+		}
+	}
+}
+
+func TestDocsVersionsMatchPackage(t *testing.T) {
+	var pkg struct {
+		Version string `json:"version"`
+		Icm     struct {
+			CliVersion string `json:"cliVersion"`
+		} `json:"icm"`
+	}
+	data, err := os.ReadFile("editors/vscode/package.json")
+	if err != nil {
+		t.Fatalf("read editors/vscode/package.json: %v", err)
+	}
+	if err := json.Unmarshal(data, &pkg); err != nil {
+		t.Fatalf("parse editors/vscode/package.json: %v", err)
+	}
+	if !regexp.MustCompile(`^\d+\.\d+\.\d+$`).MatchString(pkg.Version) {
+		t.Fatalf("editors/vscode/package.json version %q is not plain x.y.z", pkg.Version)
+	}
+	if pkg.Icm.CliVersion == "" {
+		t.Fatal("editors/vscode/package.json must declare icm.cliVersion")
+	}
+
+	var lock struct {
+		Version  string `json:"version"`
+		Packages map[string]struct {
+			Version string `json:"version"`
+		} `json:"packages"`
+	}
+	lockData, err := os.ReadFile("editors/vscode/package-lock.json")
+	if err != nil {
+		t.Fatalf("read editors/vscode/package-lock.json: %v", err)
+	}
+	if err := json.Unmarshal(lockData, &lock); err != nil {
+		t.Fatalf("parse editors/vscode/package-lock.json: %v", err)
+	}
+	if lock.Version != pkg.Version || lock.Packages[""].Version != pkg.Version {
+		t.Errorf("editors/vscode/package-lock.json version (%q, %q) does not match package.json %s", lock.Version, lock.Packages[""].Version, pkg.Version)
+	}
+
+	changelog, err := os.ReadFile("editors/vscode/CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstHeading := regexp.MustCompile(`(?m)^##\s+(\S+)\s*$`).FindStringSubmatch(string(changelog))
+	if firstHeading == nil || firstHeading[1] != pkg.Version {
+		t.Errorf("editors/vscode/CHANGELOG.md top entry must be ## %s", pkg.Version)
+	}
+
+	wantSubstrings := map[string][]string{
+		"README.md": {
+			fmt.Sprintf("Extension `%s` is tested with CLI `v%s`", pkg.Version, pkg.Icm.CliVersion),
+		},
+		"editors/vscode/README.md": {
+			fmt.Sprintf("Extension `%s` is tested with CLI `v%s`", pkg.Version, pkg.Icm.CliVersion),
+		},
+		"RELEASING.md": {
+			fmt.Sprintf("extension `%s` (tested with CLI `v%s`", pkg.Version, pkg.Icm.CliVersion),
+		},
+		"docs/README.md": {
+			fmt.Sprintf("The extension is `%s` (tested with CLI `v%s`", pkg.Version, pkg.Icm.CliVersion),
+		},
+		"docs/project-management.md": {
+			fmt.Sprintf("| `%s` | `%s` (tested; `1.3.3`+ supported) |", pkg.Version, pkg.Icm.CliVersion),
+			fmt.Sprintf("The extension is `%s` and the CLI is `v%s`.", pkg.Version, pkg.Icm.CliVersion),
+		},
+		"docs/distribution.md": {
+			fmt.Sprintf("icm-agent-memory@%s", pkg.Version),
+		},
+	}
+	for rel, wants := range wantSubstrings {
+		body, err := os.ReadFile(rel)
+		if err != nil {
+			t.Errorf("read %s: %v", rel, err)
+			continue
+		}
+		for _, want := range wants {
+			if !strings.Contains(string(body), want) {
+				t.Errorf("%s must contain %q; update the version docs with package.json version %s", rel, want, pkg.Version)
+			}
+		}
+	}
+}
+
+func TestDocsAssetsAreReferenced(t *testing.T) {
+	var assets []string
+	for _, dir := range []string{"docs/assets", "docs/brand", "editors/vscode/media"} {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("read %s: %v", dir, err)
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				assets = append(assets, filepath.ToSlash(filepath.Join(dir, entry.Name())))
+			}
+		}
+	}
+
+	var corpus strings.Builder
+	for _, file := range brandTextFiles(t) {
+		if file == "docs_test.go" {
+			continue
+		}
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		corpus.Write(data)
+		corpus.WriteByte('\n')
+	}
+	text := corpus.String()
+	for _, asset := range assets {
+		if !strings.Contains(text, filepath.Base(asset)) {
+			t.Errorf("asset %s is not referenced by any doc, config, or source file; remove it or link it", asset)
 		}
 	}
 }

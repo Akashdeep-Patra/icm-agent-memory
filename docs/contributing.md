@@ -86,6 +86,8 @@ Keep embedded rule files self-contained. They are copied into user projects, so 
 - Keep the documentation ownership map in [Project Management](project-management.md#documentation-ownership) current.
 - Keep commands accurate for macOS, Linux, and Windows.
 - Do not add internal brand names or private paths to tracked files.
+- Keep brand assets on the Paper & Clay palette. `make docs-check` fails if old violet colors or unused images appear.
+- When the extension version changes, update the version lines listed in `docs_test.go`. `make docs-check` fails when they do not match `editors/vscode/package.json`.
 
 ## Adding a command or option
 

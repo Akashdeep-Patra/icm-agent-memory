@@ -21,6 +21,7 @@ Rules:
 
 | Extension | CLI | Notes |
 |-----------|-----|-------|
+| `0.8.1` | `1.8.0` (tested; `1.3.3`+ supported) | Paper & Clay brand refresh across the README banner, icons, and diagrams. Shows inline feedback for **Run icm session** with a spinner and a result below the button. Adds doc guardrails for the brand palette, version strings, and unused assets. Tested with CLI `1.8.0`; any CLI `1.3.3` or newer is supported. |
 | `0.8.0` | `1.8.0` (tested; `1.3.3`+ supported) | Independent extension and CLI updates. CLI selection order is `icm.path`, managed, `PATH`, common folders, then bundled fallback. Bundled, `PATH`, and common CLIs update into the managed folder; newer CLIs stay compatible and never ask for an extension update. Bundles and is tested with CLI `1.8.0`. Includes CLI `1.8.0` graph ignore rules, ranked budgeted queries with `--json`, ranked lesson recall, `icm doctor` health checks with `--fix`, and local aggregate `icm metrics`. |
 | `0.7.0` | `1.7.0` | Extension/CLI version-discrepancy detection, `icm.updatePolicy` prompts or auto-updates, security review fixes, cleanup review with `--yes` for custom patterns, explicit hook install, and Cursor rule doctor check. Connection Test and Repair with a pinned workspace need CLI `1.6.0` or newer; core MCP needs `1.3.3` or newer. |
 | `0.6.0` | `1.6.0` | Shared agent adapter registry, honest connection states, plan/preview/apply/undo, format-preserving JSONC edits, workspace lock and MCP audit log, per-agent Test/Repair/Remove, `icm mcp --root`, full setup for a missing CLI, and the sidebar logo fix. Connection Test and Repair with a pinned workspace need CLI `1.6.0` or newer; core MCP needs `1.3.3` or newer. |
@@ -29,7 +30,7 @@ Rules:
 | `0.4.0` | `1.5.0` | Adds **Check for CLI Updates** in the extension and `icm check-update` in the CLI. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.3.0` | `1.4.0` | MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 
-Update this table when either product ships a change that affects the other. The extension is `0.8.0` and the CLI is `v1.8.0`.
+Update this table when either product ships a change that affects the other. The extension is `0.8.1` and the CLI is `v1.8.0`.
 
 ## Documentation ownership
 
@@ -44,6 +45,7 @@ Update this table when either product ships a change that affects the other. The
 | [RELEASING.md](../RELEASING.md) | Release steps for both products | A workflow, tag rule, or checklist changes |
 | [TESTING.md](../TESTING.md) | Test layers and how to run them | A test layer or CI job changes |
 | `docs/assets/extension-*.png` | Extension screenshots for README pages | The sidebar layout or MCP tab changes |
+| `docs/brand/` (`banner.svg`, `banner.png`, `icon.svg`, `icon-400.png`) | README banner and brand icon sources and PNG exports | The brand mark, palette, or tagline changes |
 
 Keep one source of truth per file. Do not copy the extension guide into `docs/`. Link to the extension README instead.
 
