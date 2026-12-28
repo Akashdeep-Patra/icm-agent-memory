@@ -51,7 +51,7 @@ export class StatusBar implements vscode.Disposable {
     );
     const version = state.versionStatus;
     tooltip.appendMarkdown(
-      `- Extension: v${version.extensionVersion} · expected CLI v${version.expectedCliVersion}\n`,
+      `- Extension: v${version.extensionVersion} · tested with CLI v${version.testedCliVersion} · minimum CLI v${version.minCliVersion}\n`,
     );
     for (const message of version.messages) {
       tooltip.appendMarkdown(`- ${message}\n`);
@@ -81,8 +81,8 @@ export class StatusBar implements vscode.Disposable {
       return;
     }
 
-    if (version.relation === 'newer' || version.incompatible) {
-      this.item.text = version.incompatible ? '$(warning) ICM: CLI too old' : '$(warning) ICM: update extension';
+    if (version.incompatible) {
+      this.item.text = '$(warning) ICM: CLI too old';
       this.item.command = 'icm.updateCli';
       this.item.tooltip = tooltip;
       return;

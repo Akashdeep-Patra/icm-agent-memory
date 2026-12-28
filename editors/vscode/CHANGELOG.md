@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- Make extension and CLI releases independent. The extension is tested with CLI `1.8.0` (`icm.cliVersion`) and works with any CLI `1.3.3` or newer. A newer CLI is supported and never asks for an extension update.
+- Change CLI selection order to `icm.path`, extension-managed CLI, `PATH`, common install folders, then the bundled CLI as a fallback. Installing a CLI update into the managed folder now takes priority over the bundled copy without changing the bundled file.
+- Let bundled, `PATH`, and common-folder CLIs update to the newest stable CLI release from the extension. Only an explicit `icm.path` still points to its own file. Extension updates are offered only when a newer extension release exists.
+- Update the Version check card, health strip, footer, status bar, and update prompts to show tested and minimum CLI versions instead of treating a newer CLI as a mismatch.
+- Bundle and test with CLI `1.8.0`. Include its graph ignore rules, ranked budgeted queries with `--json`, ranked lesson recall, `icm doctor` health checks with `--fix`, and local aggregate `icm metrics`.
+- Add boundary tests for compatible CLI ranges and locator precedence, plus an E2E flow that updates a bundled CLI independently into the managed folder.
+- Report client version `0.8.0` in the MCP handshake.
+
 ## 0.7.0
 
 - Add extension/CLI version-discrepancy detection. The extension declares the CLI it expects (`icm.cliVersion`, `1.7.0`) and compares it with the selected CLI and the newest CLI and extension releases (`extension-vX.Y.Z` and `vX.Y.Z` tags). The sidebar health strip, footer, status bar, and **Version check** card distinguish missing, older, newer, unknown, below-minimum (`1.3.3`), and matching CLIs.

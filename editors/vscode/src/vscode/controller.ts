@@ -20,7 +20,7 @@ import {
   type WebviewMessage,
 } from '../shared/protocol';
 import { DEFAULT_MCP_TOOLS, getAgent, MIN_MCP_CLI_VERSION, type AgentDef } from '../shared/agents';
-import { CLI_COMPATIBLE_VERSION, EXTENSION_ID, EXTENSION_VERSION } from '../shared/version';
+import { CLI_TESTED_VERSION, EXTENSION_ID, EXTENSION_VERSION } from '../shared/version';
 import { getTool, buildToolArgs } from '../shared/tools';
 import { installCliBinary, latestReleaseTags } from '../core/install';
 import { extensionVersionFromTag } from '../core/releases';
@@ -218,7 +218,7 @@ export class IcmController implements vscode.Disposable {
   private computeVersionStatus(): VersionStatus {
     return evaluateVersionStatus({
       extensionVersion: EXTENSION_VERSION,
-      expectedCliVersion: CLI_COMPATIBLE_VERSION,
+      testedCliVersion: CLI_TESTED_VERSION,
       minCliVersion: MIN_MCP_CLI_VERSION,
       cliFound: this.baseState.cli.found,
       cliVersion: this.baseState.cli.version,
@@ -630,8 +630,10 @@ export class IcmController implements vscode.Disposable {
       this.lastUpdateCheckedIso = new Date(this.lastUpdateCheckAt).toISOString();
       const status = this.computeVersionStatus();
       this.output.appendLine(
-        `Update check: extension ${status.extensionVersion}, CLI ${status.cliVersion ?? 'unknown'} (expected ${status.expectedCliVersion}), ` +
-          `latest CLI ${status.latestCliVersion ?? 'unknown'}, latest extension ${status.latestExtensionVersion ?? 'unknown'}`,
+        `Update check: extension ${status.extensionVersion}, CLI ${status.cliVersion ?? 'unknown'} ` +
+          `(tested ${status.testedCliVersion}, minimum ${status.minCliVersion}), ` +
+          `latest CLI ${status.latestCliVersion ?? 'unknown'}, latest extension ${status.latestExtensionVersion ?? 'unknown'}, ` +
+          `sources are updated independently`,
       );
       this.emit();
       await this.handleUpdateResult(status, mode, located);
@@ -671,18 +673,13 @@ export class IcmController implements vscode.Disposable {
   ): Promise<void> {
     const policy = this.updatePolicy();
     const prompted = this.context.globalState.get<Record<string, string>>(GLOBAL_UPDATE_PROMPTED, {});
-    const needsExtensionPrompt = status.extensionUpdateAvailable || status.relation === 'newer';
-    const extensionPromptKey = status.latestExtensionVersion ?? status.cliVersion ?? 'newer';
-    if (needsExtensionPrompt && (mode === 'manual' || prompted.extension !== extensionPromptKey)) {
+
+    // Extension updates depend only on extension releases. A newer CLI is
+    // compatible and never triggers an extension update prompt.
+    const extensionPromptKey = status.latestExtensionVersion ?? 'extension';
+    if (status.extensionUpdateAvailable && (mode === 'manual' || prompted.extension !== extensionPromptKey)) {
       await this.rememberUpdatePrompt('extension', extensionPromptKey);
-      let message: string;
-      if (status.extensionUpdateAvailable && status.relation === 'newer') {
-        message = `Extension v${status.latestExtensionVersion} is available (you have v${status.extensionVersion}). CLI v${status.cliVersion} is newer than this extension expects (v${status.expectedCliVersion}).`;
-      } else if (status.extensionUpdateAvailable) {
-        message = `Extension v${status.latestExtensionVersion} is available (you have v${status.extensionVersion}).`;
-      } else {
-        message = `CLI v${status.cliVersion} is newer than this extension expects (v${status.expectedCliVersion}). Update the extension.`;
-      }
+      const message = `Extension v${status.latestExtensionVersion} is available (you have v${status.extensionVersion}).`;
       this.notifyWithActions(
         () => vscode.window.showInformationMessage(message, 'Show Extension'),
         async (pick) => {
@@ -691,29 +688,14 @@ export class IcmController implements vscode.Disposable {
       );
     }
 
+    // CLI updates depend only on CLI releases. Bundled, PATH, and common CLI
+    // copies update into the managed folder, which takes priority over the
+    // bundled fallback. Only an explicit icm.path is edited by the user.
     const target = status.cliUpdateTarget;
-    const skipCliForNewer =
-      status.relation === 'newer' || (status.extensionUpdateAvailable && policy === 'auto' && mode === 'startup');
-    if (status.cliUpdateAvailable && target && !skipCliForNewer) {
+    if (status.cliUpdateAvailable && target) {
       const targetClean = cleanVersion(target);
       const source = located.source ?? this.baseState.cli.source ?? 'auto';
-      if (source === 'bundled') {
-        if (mode === 'manual' || prompted.cli !== targetClean) {
-          await this.rememberUpdatePrompt('cli', targetClean);
-          this.notifyWithActions(
-            () =>
-              vscode.window.showInformationMessage(
-                `The bundled CLI is v${status.cliVersion}. Update the extension to get CLI v${targetClean}.`,
-                'Show Extension',
-                'Open Install Docs',
-              ),
-            async (pick) => {
-              if (pick === 'Show Extension') await this.openExtensionPage();
-              else if (pick === 'Open Install Docs') await vscode.env.openExternal(vscode.Uri.parse(INSTALL_DOCS_URL));
-            },
-          );
-        }
-      } else if (source === 'config') {
+      if (source === 'config') {
         if (mode === 'manual' || prompted.cli !== targetClean) {
           await this.rememberUpdatePrompt('cli', targetClean);
           this.notifyWithActions(
@@ -729,13 +711,13 @@ export class IcmController implements vscode.Disposable {
             },
           );
         }
-      } else if (policy === 'auto' && mode === 'startup') {
+      } else if (policy === 'auto' && mode === 'startup' && status.canAutoUpdateCli) {
         const res = await this.installManagedCliUpdate(target, 'Updating icm CLI');
         void vscode.window.showInformationMessage(`Updated icm CLI to v${cleanVersion(res.version)}.`);
       } else if (mode === 'manual' || prompted.cli !== targetClean) {
         await this.rememberUpdatePrompt('cli', targetClean);
         const note =
-          source === 'path' || source === 'common'
+          source === 'path' || source === 'common' || source === 'bundled'
             ? 'The update installs into the extension-managed folder; your existing copy stays untouched.'
             : 'The download is checked against SHA256SUMS and installed to the extension-managed folder.';
         this.notifyWithActions(
@@ -758,7 +740,9 @@ export class IcmController implements vscode.Disposable {
       const available: string[] = [];
       if (status.cliUpdateAvailable && target) available.push(`CLI v${status.cliVersion} -> v${cleanVersion(target)}`);
       if (status.extensionUpdateAvailable) available.push(`extension v${status.extensionVersion} -> v${status.latestExtensionVersion}`);
-      if (status.relation === 'newer') available.push(`CLI v${status.cliVersion} is newer than expected v${status.expectedCliVersion}`);
+      if (status.incompatible && !status.cliUpdateAvailable) {
+        available.push(`CLI v${status.cliVersion} is below the minimum supported v${status.minCliVersion}`);
+      }
       if (available.length === 0) {
         const message = `ICM is up to date (extension v${status.extensionVersion}, CLI v${status.cliVersion ?? 'unknown'}).`;
         this.setResult({ kind: 'success', text: message });

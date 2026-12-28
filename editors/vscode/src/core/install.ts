@@ -148,10 +148,18 @@ async function fetchBytes(url: string, fetchImpl: typeof fetch, timeoutMs: numbe
   return bytes;
 }
 
-async function fetchJson(url: string, fetchImpl: typeof fetch, timeoutMs: number): Promise<unknown> {
-  const { res, bytes } = await fetchCapped(url, fetchImpl, timeoutMs, MAX_JSON_BYTES, {
+function githubApiHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
     Accept: 'application/vnd.github+json',
-  });
+    'User-Agent': 'icm-vscode-extension',
+  };
+  const token = (process.env.ICM_GITHUB_TOKEN ?? process.env.GITHUB_TOKEN ?? '').trim();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  return headers;
+}
+
+async function fetchJson(url: string, fetchImpl: typeof fetch, timeoutMs: number): Promise<unknown> {
+  const { res, bytes } = await fetchCapped(url, fetchImpl, timeoutMs, MAX_JSON_BYTES, githubApiHeaders());
   if (bytes && bytes.byteLength > 0) return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
   return (await res.json()) as unknown;
 }

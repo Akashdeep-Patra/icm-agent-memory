@@ -66,11 +66,11 @@ async function findVSCode() {
   return downloadAndUnzipVSCode('stable');
 }
 
-async function launchVSCode({ executablePath, env, userDataDir, extensionsDir, workspace, settings, extraArgs = [] }) {
+async function launchVSCode({ executablePath, env, userDataDir, extensionsDir, workspace, settings, extraArgs = [], extensionPath = extRoot }) {
   fs.mkdirSync(path.join(userDataDir, 'User'), { recursive: true });
   fs.writeFileSync(path.join(userDataDir, 'User', 'settings.json'), JSON.stringify(settings, null, 2));
   const args = [
-    `--extensionDevelopmentPath=${extRoot}`,
+    `--extensionDevelopmentPath=${extensionPath}`,
     '--disable-extensions',
     '--disable-updates',
     '--disable-telemetry',
@@ -1081,7 +1081,59 @@ function writeVersionWrapper(dir, version) {
   return file;
 }
 
+function compareVersions(a, b) {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+  }
+  return 0;
+}
+
+async function latestStableCliVersion() {
+  const token = (process.env.ICM_GITHUB_TOKEN || process.env.GITHUB_TOKEN || '').trim();
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'icm-e2e' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch('https://api.github.com/repos/Akashdeep-Patra/icm-agent-memory/releases?per_page=30', {
+    headers,
+  });
+  if (!res.ok) throw new Error(`release lookup failed: HTTP ${res.status}`);
+  const releases = await res.json();
+  const versions = releases
+    .filter((release) => !release.draft && !release.prerelease)
+    .map((release) => String(release.tag_name ?? ''))
+    .filter((tag) => /^v\d+\.\d+\.\d+$/.test(tag))
+    .map((tag) => tag.slice(1))
+    .sort((a, b) => compareVersions(b, a));
+  if (versions.length === 0) throw new Error('no stable CLI release found');
+  return versions[0];
+}
+
+function stageBundledExtension(tmp, version) {
+  const dir = path.join(tmp, 'bundled-ext');
+  fs.mkdirSync(dir, { recursive: true });
+  for (const entry of ['package.json', 'dist', 'media', 'webview']) {
+    const source = path.join(extRoot, entry);
+    if (!fs.existsSync(source)) throw new Error(`missing extension file for bundled test: ${source}`);
+    fs.cpSync(source, path.join(dir, entry), { recursive: true });
+  }
+  const goos = process.platform === 'win32' ? 'windows' : process.platform;
+  const goarch = process.arch === 'x64' ? 'amd64' : process.arch;
+  const binDir = path.join(dir, 'bin', `${goos}-${goarch}`);
+  fs.mkdirSync(binDir, { recursive: true });
+  const wrapper = writeVersionWrapper(binDir, version);
+  return { dir, wrapper };
+}
+
+function envWithoutLocalCli(env) {
+  const dirs = String(env.PATH ?? '')
+    .split(path.delimiter)
+    .filter((dir) => dir && !fs.existsSync(path.join(dir, icmName)));
+  return { ...env, PATH: dirs.join(path.delimiter) };
+}
+
 async function versionCheckFlow({ executablePath, tmp, env }) {
+  const latestCli = await latestStableCliVersion();
   const workspace = path.join(tmp, 'version-workspace');
   fs.mkdirSync(workspace);
   fs.writeFileSync(path.join(workspace, 'main.go'), 'package main\n\nfunc main() {}\n');
@@ -1114,35 +1166,37 @@ async function versionCheckFlow({ executablePath, tmp, env }) {
       const card = sidebar.locator('.version-card');
       await card.waitFor({ state: 'visible', timeout: 15000 });
       const cardText = (await card.innerText()).replace(/\s+/g, ' ').trim();
-      check('older CLI shows a Version check card with both versions', cardText.includes('Extension v0.7.0 expects CLI v1.7.0') && cardText.includes('Selected CLI: v1.5.2'), cardText);
-      check('older CLI card labels the CLI update', (await card.locator('.pill').innerText()).includes('Update available'));
-      check('older CLI card shows Update CLI and Check updates, not Show Extension', (await card.getByRole('button', { name: 'Update CLI' }).count()) === 1 && (await card.getByRole('button', { name: 'Check updates' }).count()) === 1 && (await card.getByRole('button', { name: 'Show Extension' }).count()) === 0);
+      check('older CLI shows tested and minimum versions plus the selected CLI', cardText.includes('Extension v0.8.0 is tested with CLI v1.8.0; minimum CLI v1.3.3.') && cardText.includes('Selected CLI: v1.5.2'), cardText);
+      check('older supported CLI says it is still supported', cardText.includes('It is still supported.'), cardText);
+      check('older CLI card labels the older CLI', (await card.locator('.pill').innerText()).includes('Older CLI'));
+      check('older CLI card shows Check updates before a release check, not Update CLI or Show Extension', (await card.getByRole('button', { name: 'Update CLI' }).count()) === 0 && (await card.getByRole('button', { name: 'Check updates' }).count()) === 1 && (await card.getByRole('button', { name: 'Show Extension' }).count()) === 0);
       const stats = (await sidebar.locator('.health-grid').innerText()).replace(/\s+/g, ' ');
-      check('health strip shows CLI and extension versions together', stats.includes('1.5.2 / 0.7.0'), stats);
+      check('health strip shows CLI and extension versions together', stats.includes('1.5.2 / 0.8.0'), stats);
       const footer = (await sidebar.locator('.footer').innerText()).replace(/\s+/g, ' ');
-      check('footer flags the older CLI', footer.includes('CLI update needed'), footer);
+      check('footer flags the older CLI', footer.includes('older CLI'), footer);
 
       let previous = await resultText(sidebar);
-      await card.getByRole('button', { name: 'Update CLI', exact: true }).click();
-      const updateToast = win.locator('.notifications-toasts .notification-list-item').filter({ hasText: 'CLI v1.5.2 is at' }).first();
-      await updateToast.waitFor({ state: 'visible', timeout: 20000 });
-      check('Update CLI checks releases and explains the icm.path copy', (await updateToast.innerText()).includes('Open Install Docs'));
-      await dismissToasts(win);
-      await waitForResult(sidebar, { label: 'Update check', kind: 'info', contains: 'CLI v1.5.2 -> v1.7.0', previous });
-
       await card.getByRole('button', { name: 'Check updates', exact: true }).click();
       const checkToast = win.locator('.notifications-toasts .notification-list-item').filter({ hasText: 'CLI v1.5.2 is at' }).first();
       await checkToast.waitFor({ state: 'visible', timeout: 20000 });
-      check('Check updates runs a manual update check', true);
+      check('Check updates explains the icm.path copy', (await checkToast.innerText()).includes('Open Install Docs'));
+      await dismissToasts(win);
+      await waitForResult(sidebar, { label: 'Update check', kind: 'info', contains: `CLI v1.5.2 -> v${latestCli}`, previous });
+      check('older CLI card shows Update CLI after the release check', (await card.getByRole('button', { name: 'Update CLI' }).count()) === 1);
+
+      await card.getByRole('button', { name: 'Update CLI', exact: true }).click();
+      const updateToast = win.locator('.notifications-toasts .notification-list-item').filter({ hasText: 'CLI v1.5.2 is at' }).first();
+      await updateToast.waitFor({ state: 'visible', timeout: 20000 });
+      check('Update CLI keeps the icm.path copy explicit', (await updateToast.innerText()).includes('Open Install Docs'));
       await dismissToasts(win);
     } finally {
       await app.close().catch(() => {});
     }
   }
 
-  // Newer CLI: the card points to an extension update and the status bar warns.
+  // Newer CLI: it is compatible on its own and never asks for an extension update.
   {
-    const wrapper = writeVersionWrapper(path.join(tmp, 'version-newer'), '1.9.0');
+    const wrapper = writeVersionWrapper(path.join(tmp, 'version-newer'), '99.0.0');
     const { app, win } = await launchVSCode({
       executablePath,
       env,
@@ -1167,22 +1221,96 @@ async function versionCheckFlow({ executablePath, tmp, env }) {
       const card = sidebar.locator('.version-card');
       await card.waitFor({ state: 'visible', timeout: 15000 });
       const cardText = (await card.innerText()).replace(/\s+/g, ' ').trim();
-      check('newer CLI card says to update the extension', cardText.includes('Selected CLI: v1.9.0') && cardText.includes('Update the extension.'), cardText);
-      check('newer CLI card labels the extension update', (await card.locator('.pill').innerText()).includes('Update extension'));
-      check('newer CLI card shows Show Extension, not Update CLI', (await card.getByRole('button', { name: 'Show Extension' }).count()) === 1 && (await card.getByRole('button', { name: 'Update CLI' }).count()) === 0);
-      const statusItem = win.locator('.statusbar-item').filter({ hasText: 'ICM: update extension' }).first();
-      await statusItem.waitFor({ state: 'visible', timeout: 10000 });
-      check('status bar warns when the CLI is newer than expected', true);
+      check('newer CLI card says it is tested and still supported', cardText.includes('Extension v0.8.0 is tested with CLI v1.8.0; minimum CLI v1.3.3.') && cardText.includes('Selected CLI: v99.0.0') && cardText.includes('It is still supported.'), cardText);
+      check('newer CLI card never asks for an extension update', !cardText.includes('Update the extension'), cardText);
+      check('newer CLI card labels the newer CLI', (await card.locator('.pill').innerText()).includes('Newer CLI'));
+      check('newer CLI card hides Show Extension and Update CLI', (await card.getByRole('button', { name: 'Show Extension' }).count()) === 0 && (await card.getByRole('button', { name: 'Update CLI' }).count()) === 0);
+      check('status bar does not warn for a newer CLI', (await win.locator('.statusbar-item').filter({ hasText: 'ICM: update extension' }).count()) === 0);
       const footer = (await sidebar.locator('.footer').innerText()).replace(/\s+/g, ' ');
-      check('footer flags the newer CLI', footer.includes('update extension'), footer);
+      check('footer shows the newer CLI without asking for an extension update', footer.includes('newer CLI') && !footer.includes('update extension'), footer);
 
-      await card.getByRole('button', { name: 'Show Extension', exact: true }).click();
-      const tab = await waitFor(async () => {
-        const label = await activeTabLabel(win);
-        return label.includes('ICM Agent Memory') || label.toLowerCase().includes('extension') ? label : null;
-      }, 10000, 150);
-      check('Show Extension opens the extension page', Boolean(tab), String(tab));
-      await closeActiveEditor(win);
+      let previous = await resultText(sidebar);
+      await card.getByRole('button', { name: 'Check updates', exact: true }).click();
+      await waitForResult(sidebar, { label: 'ICM is up to date', kind: 'success', contains: 'CLI v99.0.0', previous });
+      await dismissToasts(win);
+      check('manual check leaves a newer CLI compatible with no extension prompt', (await card.locator('.pill').innerText()).includes('Newer CLI') && (await card.getByRole('button', { name: 'Show Extension' }).count()) === 0);
+    } finally {
+      await app.close().catch(() => {});
+    }
+  }
+}
+
+async function bundledUpdateFlow({ executablePath, tmp, env }) {
+  if (process.platform === 'win32') return;
+  const latestCli = await latestStableCliVersion();
+  const workspace = path.join(tmp, 'bundled-workspace');
+  fs.mkdirSync(workspace);
+  fs.writeFileSync(path.join(workspace, 'main.go'), 'package main\n\nfunc main() {}\n');
+  execFileSync(icmBin, ['init', '--harness', 'auto'], { cwd: workspace, env, encoding: 'utf8' });
+  const bundled = stageBundledExtension(tmp, '1.7.0');
+  const bundledHome = path.join(tmp, 'bundled-home');
+  fs.mkdirSync(bundledHome, { recursive: true });
+  const cleanEnv = { ...envWithoutLocalCli(env), HOME: bundledHome };
+  const userDataDir = path.join(tmp, 'ud-bundled');
+  const extensionsDir = path.join(tmp, 'ext-bundled');
+  const baseSettings = {
+    'icm.autoRefresh': false,
+    'window.dialogStyle': 'custom',
+    'workbench.colorTheme': 'Default Dark Modern',
+    'workbench.startupEditor': 'none',
+    'security.workspace.trust.enabled': false,
+  };
+
+  // First launch: the bundled CLI is a fallback when no other CLI exists.
+  {
+    const { app, win } = await launchVSCode({
+      executablePath,
+      env: cleanEnv,
+      extensionPath: bundled.dir,
+      userDataDir,
+      extensionsDir,
+      workspace,
+      settings: { ...baseSettings, 'icm.updatePolicy': 'off' },
+    });
+    activeWin = win;
+    try {
+      await resizeWindow(app, 1440, 1060);
+      const sidebar = await openSidebar(win);
+      await dismissToasts(win);
+      const card = sidebar.locator('.version-card');
+      await card.waitFor({ state: 'visible', timeout: 15000 });
+      const cardText = (await card.innerText()).replace(/\s+/g, ' ').trim();
+      check('bundled CLI is detected as a fallback', cardText.includes('Selected CLI: v1.7.0') && !cardText.includes('Update the extension'), cardText);
+      const footer = (await sidebar.locator('.footer').innerText()).replace(/\s+/g, ' ');
+      check('bundled CLI is the selected source', footer.includes('icm v1.7.0 · bundled'), footer);
+    } finally {
+      await app.close().catch(() => {});
+    }
+  }
+
+  // Second launch: auto policy downloads the newest CLI into the managed folder
+  // and selects it over the bundled fallback, without an extension update.
+  {
+    const { app, win } = await launchVSCode({
+      executablePath,
+      env: cleanEnv,
+      extensionPath: bundled.dir,
+      userDataDir: path.join(tmp, 'ud-bundled-auto'),
+      extensionsDir: path.join(tmp, 'ext-bundled-auto'),
+      workspace,
+      settings: { ...baseSettings, 'icm.updatePolicy': 'auto' },
+    });
+    activeWin = win;
+    try {
+      await resizeWindow(app, 1440, 1060);
+      const sidebar = await openSidebar(win);
+      await waitForResult(sidebar, { label: `Updated icm CLI to v${latestCli}`, kind: 'success', timeoutMs: 120000 });
+      const stats = (await sidebar.locator('.health-grid').innerText()).replace(/\s+/g, ' ');
+      check('independent CLI update is verified and selected over the bundled copy', stats.includes(`${latestCli} / 0.8.0`), stats);
+      const footer = (await sidebar.locator('.footer').innerText()).replace(/\s+/g, ' ');
+      check('updated CLI comes from the extension-managed folder', footer.includes(`icm v${latestCli} · managed`), footer);
+      check('version card clears after the independent CLI update', (await sidebar.locator('.version-card').count()) === 0);
+      check('bundled copy is left untouched', fs.readFileSync(bundled.wrapper, 'utf8').includes('icm 1.7.0'));
     } finally {
       await app.close().catch(() => {});
     }
@@ -1284,6 +1412,7 @@ async function main() {
     await setupFlow({ executablePath, tmp, env });
     await invalidCliFlow({ executablePath, tmp, env });
     await versionCheckFlow({ executablePath, tmp, env });
+    await bundledUpdateFlow({ executablePath, tmp, env });
     await mainControls({ executablePath, tmp, env });
   } finally {
     await activeApp?.close().catch(() => {});

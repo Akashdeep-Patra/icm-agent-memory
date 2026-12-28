@@ -30,7 +30,7 @@ test('a missing configured path does not silently fall back', () => {
   assert.deepEqual(result, { found: false, source: 'config' });
 });
 
-test('bundled binary beats managed, PATH, and common folders', () => {
+test('managed binary beats PATH, common folders, and the bundled fallback', () => {
   const result = locator(
     [
       '/ext/bin/darwin-arm64/icm',
@@ -44,7 +44,85 @@ test('bundled binary beats managed, PATH, and common folders', () => {
       envPath: '/usr/bin:/usr/local/bin',
     },
   );
+  assert.deepEqual(result, { found: true, path: '/managed/icm', source: 'managed' });
+});
+
+test('configured path beats managed and bundled binaries', () => {
+  const result = locator(
+    [
+      '/custom/icm',
+      '/managed/icm',
+      '/ext/bin/darwin-arm64/icm',
+    ],
+    {
+      configured: '/custom/icm',
+      bundledDir: '/ext/bin',
+      managedDir: '/managed',
+    },
+  );
+  assert.deepEqual(result, { found: true, path: '/custom/icm', source: 'config' });
+});
+
+test('PATH and common folders beat the bundled fallback', () => {
+  const fromPath = locator(['/ext/bin/darwin-arm64/icm', '/usr/bin/icm'], {
+    bundledDir: '/ext/bin',
+    envPath: '/usr/bin',
+  });
+  assert.deepEqual(fromPath, { found: true, path: '/usr/bin/icm', source: 'path' });
+
+  const fromCommon = locator(['/ext/bin/darwin-arm64/icm', '/opt/homebrew/bin/icm'], {
+    bundledDir: '/ext/bin',
+    envPath: '/nowhere',
+  });
+  assert.deepEqual(fromCommon, { found: true, path: '/opt/homebrew/bin/icm', source: 'common' });
+});
+
+test('bundled binary is used only when nothing else is available', () => {
+  const result = locator(['/ext/bin/darwin-arm64/icm'], {
+    bundledDir: '/ext/bin',
+    managedDir: '/managed',
+    envPath: '/usr/bin',
+  });
   assert.deepEqual(result, { found: true, path: '/ext/bin/darwin-arm64/icm', source: 'bundled' });
+});
+
+test('full locator precedence: config > managed > PATH > common > bundled', () => {
+  const all = [
+    '/custom/icm',
+    '/managed/icm',
+    '/path/icm',
+    '/opt/homebrew/bin/icm',
+    '/ext/bin/darwin-arm64/icm',
+  ];
+  const base = {
+    platform: 'darwin',
+    arch: 'arm64',
+    home: '/home/tester',
+    configured: '/custom/icm',
+    bundledDir: '/ext/bin',
+    managedDir: '/managed',
+    envPath: '/path',
+    exists: (p: string) => all.includes(p),
+  };
+  assert.deepEqual(locateIcm(base), { found: true, path: '/custom/icm', source: 'config' });
+  assert.deepEqual(locateIcm({ ...base, configured: '' }), { found: true, path: '/managed/icm', source: 'managed' });
+  assert.deepEqual(locateIcm({ ...base, configured: '', managedDir: '' }), { found: true, path: '/path/icm', source: 'path' });
+  assert.deepEqual(locateIcm({ ...base, configured: '', managedDir: '', envPath: '' }), {
+    found: true,
+    path: '/opt/homebrew/bin/icm',
+    source: 'common',
+  });
+  assert.deepEqual(
+    locateIcm({
+      ...base,
+      configured: '',
+      managedDir: '',
+      envPath: '',
+      home: '',
+      exists: (p: string) => p === '/ext/bin/darwin-arm64/icm',
+    }),
+    { found: true, path: '/ext/bin/darwin-arm64/icm', source: 'bundled' },
+  );
 });
 
 test('bundled lookup uses the Windows target folder and icm.exe', () => {

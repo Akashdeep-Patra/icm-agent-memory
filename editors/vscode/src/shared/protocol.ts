@@ -36,7 +36,8 @@ export type CliVersionRelation = 'missing' | 'unknown' | 'match' | 'older' | 'ne
 
 export interface VersionStatus {
   extensionVersion: string;
-  expectedCliVersion: string;
+  /** CLI release this extension was tested with; newer CLIs are still compatible. */
+  testedCliVersion: string;
   minCliVersion: string;
   cliVersion?: string;
   latestCliVersion?: string;
