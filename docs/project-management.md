@@ -47,6 +47,7 @@ Update this table when either product ships a change that affects the other. The
 | [TESTING.md](../TESTING.md) | Test layers and how to run them | A test layer or CI job changes |
 | `docs/assets/extension-*.png` | Extension screenshots for README pages | The sidebar layout or MCP tab changes |
 | `docs/brand/` (`banner.svg`, `banner.png`, `icon.svg`, `icon-400.png`) | README banner and brand icon sources and PNG exports | The brand mark, palette, or tagline changes |
+| [`marketing/`](../marketing/README.md) | Promo video, captions, poster, blog GIFs, and the media kit README | The video, screenshots, or launch assets change |
 
 Keep one source of truth per file. Do not copy the extension guide into `docs/`. Link to the extension README instead.
 

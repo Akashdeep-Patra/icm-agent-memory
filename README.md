@@ -30,6 +30,18 @@ Lessons, stage context, and graph data live in plain files inside your repositor
 
 One static Go binary with embedded templates and a built-in graph engine. No database, no API key, no network calls. Use it from the terminal with the `icm` CLI, or from VS Code, Cursor, Windsurf, VSCodium, and other VS Code based editors with the **ICM Agent Memory** extension. An optional `icm mcp` command serves the same files over local stdio MCP.
 
+## See it in action
+
+[![Play the ICM promo video](marketing/poster.jpg)](marketing/icm-promo.mp4)
+
+Watch the 96-second promo above, or play [`marketing/icm-promo.mp4`](marketing/icm-promo.mp4). Captions are in [`marketing/icm-promo.srt`](marketing/icm-promo.srt).
+
+| Remember and recall from the CLI | Connect your agents over MCP |
+|---|---|
+| ![icm remember and icm recall in the terminal](marketing/demo.gif) | ![MCP tab connects Claude Code, Cursor, Codex, Gemini CLI, and VS Code to the ICM MCP server](marketing/mcp.gif) |
+
+More media, embed snippets, and post text are in the [media kit](marketing/README.md).
+
 ## Features
 
 - **Plain-file memory**: `icm remember` appends a one-line lesson to `graphify-out/memory/LESSONS.md`; `icm session` and `icm recall` read it back. `icm recall --query` ranks matching lessons inside a token budget.
