@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.1
+
+- Refresh all brand and README assets to the Paper & Clay look: the README banner, extension icon, activity-bar icon, and eight README diagrams use warm paper, ink, and clay tones. The Marketplace banner color is ink `#1f1d1a`.
+- Add visible feedback to **Run icm session** in the Stages tab. The button shows a spinner and "Running icm session…" while the command runs, then the result appears below the button with the first part of the output and a **Show full output** link.
+- Remove unused web manifest, favicon, and duplicate icon files. Add docs guardrails for the brand palette, icon files, current version strings, and unused image assets.
+- Report client version `0.8.1` in the MCP handshake. Still tested with CLI `1.8.0` and any CLI `1.3.3` or newer.
+
 ## 0.8.0
 
 - Make extension and CLI releases independent. The extension is tested with CLI `1.8.0` (`icm.cliVersion`) and works with any CLI `1.3.3` or newer. A newer CLI is supported and never asks for an extension update.

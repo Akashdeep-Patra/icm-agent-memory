@@ -2234,6 +2234,9 @@ export class IcmController implements vscode.Disposable {
         case 'openExtension':
           await this.openExtensionPage();
           break;
+        case 'showOutput':
+          this.showOutput();
+          break;
         case 'mcpTest':
           await this.testMcp();
           break;

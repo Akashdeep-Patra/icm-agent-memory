@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none">
-  <path d="M12 5 4.96 10.11 7.65 18.39h8.7l2.69-8.28L12 5zM12 5v7.4M12 12.4 4.96 10.11M12 12.4l7.04-2.29M12 12.4l-4.35 5.99M12 12.4l4.35 5.99" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 4.5 4.44 9.99 7.335 18.885h9.33l2.895-8.895L12 4.5zM12 4.5v7.95M12 12.45 4.44 9.99M12 12.45l7.56-2.46M12 12.45l-4.665 6.435M12 12.45l4.665 6.435" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
   <g fill="currentColor">
-    <circle cx="12" cy="5" r="1.5"/>
-    <circle cx="4.96" cy="10.11" r="1.4"/>
-    <circle cx="19.04" cy="10.11" r="1.4"/>
-    <circle cx="7.65" cy="18.39" r="1.4"/>
-    <circle cx="16.35" cy="18.39" r="1.4"/>
-    <circle cx="12" cy="12.4" r="2.1"/>
+    <circle cx="12" cy="4.5" r="1.65"/>
+    <circle cx="4.44" cy="9.99" r="1.55"/>
+    <circle cx="19.56" cy="9.99" r="1.55"/>
+    <circle cx="7.335" cy="18.885" r="1.55"/>
+    <circle cx="16.665" cy="18.885" r="1.55"/>
+    <circle cx="12" cy="12.45" r="2.35"/>
   </g>
 </svg>

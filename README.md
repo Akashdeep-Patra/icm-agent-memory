@@ -8,19 +8,19 @@ Lessons, stage context, and graph data live in plain files inside your repositor
 
 <br/>
 
-<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/releases?q=v&expanded=true"><img alt="Latest CLI release" src="https://img.shields.io/github/v/release/Akashdeep-Patra/icm-agent-memory?filter=v%2A&display_name=tag&label=CLI&labelColor=1e1b4b&color=4338ca&style=for-the-badge" /></a>
-<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/releases?q=extension-v&expanded=true"><img alt="Latest extension release" src="https://img.shields.io/github/v/release/Akashdeep-Patra/icm-agent-memory?filter=extension-v%2A&display_name=tag&label=VS%20Code&labelColor=1e1b4b&color=4338ca&style=for-the-badge" /></a>
-<a href="https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory"><img alt="Install from VS Code Marketplace" src="https://img.shields.io/badge/Marketplace-Install-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
-<a href="https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory"><img alt="Open VSX version" src="https://img.shields.io/open-vsx/v/AkashdeepPatra/icm-agent-memory?style=for-the-badge&labelColor=1e1b4b&color=4338ca" /></a>
-<a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/LICENSE-MIT-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
-<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/issues"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-WELCOME-4338ca?style=for-the-badge&labelColor=1e1b4b" /></a>
+<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/releases?q=v&expanded=true"><img alt="Latest CLI release" src="https://img.shields.io/github/v/release/Akashdeep-Patra/icm-agent-memory?filter=v%2A&display_name=tag&label=CLI&labelColor=1f1d1a&color=b0563a&style=for-the-badge" /></a>
+<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/releases?q=extension-v&expanded=true"><img alt="Latest extension release" src="https://img.shields.io/github/v/release/Akashdeep-Patra/icm-agent-memory?filter=extension-v%2A&display_name=tag&label=VS%20Code&labelColor=1f1d1a&color=b0563a&style=for-the-badge" /></a>
+<a href="https://marketplace.visualstudio.com/items?itemName=AkashdeepPatra.icm-agent-memory"><img alt="Install from VS Code Marketplace" src="https://img.shields.io/badge/Marketplace-Install-b0563a?style=for-the-badge&labelColor=1f1d1a" /></a>
+<a href="https://open-vsx.org/extension/AkashdeepPatra/icm-agent-memory"><img alt="Open VSX version" src="https://img.shields.io/open-vsx/v/AkashdeepPatra/icm-agent-memory?style=for-the-badge&labelColor=1f1d1a&color=b0563a" /></a>
+<a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/LICENSE-MIT-b0563a?style=for-the-badge&labelColor=1f1d1a" /></a>
+<a href="https://github.com/Akashdeep-Patra/icm-agent-memory/issues"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-WELCOME-b0563a?style=for-the-badge&labelColor=1f1d1a" /></a>
 <a href="https://mcpservers.org/servers/akashdeep-patra/icm-agent-memory"><img alt="Listed on mcpservers.org" src="https://mcpservers.org/badge.svg" /></a>
 
 <br/>
 
 <img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
-<img alt="Platform" src="https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-4338ca?style=flat-square" />
-<img alt="Single binary" src="https://img.shields.io/badge/Binary-single%20static-1e1b4b?style=flat-square" />
+<img alt="Platform" src="https://img.shields.io/badge/Platform-macOS%20%7C%20Linux%20%7C%20Windows-b0563a?style=flat-square" />
+<img alt="Single binary" src="https://img.shields.io/badge/Binary-single%20static-1f1d1a?style=flat-square" />
 
 </div>
 
@@ -107,14 +107,14 @@ The extension is the human-side view of ICM. Agents keep using the CLI or the lo
 | ![ICM sidebar in a light VS Code theme](docs/assets/extension-stages-light.png) | ![Graph panel in a light VS Code theme](docs/assets/extension-graph-light.png) |
 
 - **Guided setup**: install the CLI, initialize the repository, connect an agent, and run `icm doctor` from the sidebar.
-- **Stages and lessons**: see the five stages and the active one, save a lesson with a stage and pin, search lessons, and jump to the exact line in `LESSONS.md`. Right-click selected code to save it as a lesson.
+- **Stages and lessons**: see the five stages and the active one, save a lesson with a stage and pin, search lessons, and jump to the exact line in `LESSONS.md`. Right-click selected code to save it as a lesson. Running **Session brief** shows a spinner on the button and the result below it.
 - **Graph inside the editor**: open the graph snapshot or live view, explain a symbol, or show its impact. The graph dashboard uses the same theme and follows the system or editor light and dark mode.
 - **Custom theme and components**: a warm paper and ink palette with a clay accent, system fonts, and flat hairline surfaces. It follows VS Code light, dark, and high-contrast themes and uses no gradients.
 - **Status bar and terminal help**: see setup health, lesson count, and graph age. When a terminal command fails and shell integration is active, the extension offers to save a lesson; it never saves without your click.
 - **Every `icm` command**: a Tools tab covers session, recall, guide, clean, status, doctor, detect, init, connect, graph, auto, hooks, MCP info, and version.
 - **MCP control**: one connection registry for VS Code/Copilot, Cursor, Claude Code, Gemini CLI, Codex, and shared rule files. States are honest: Available, Configured — not tested, Verified, Needs attention, Removed, and Not present. Evidence comes from env vars, installed extensions, and user config folders, never from files ICM writes. **Connect agents** shows a plan with checkboxes, files, and diffs; writes preserve JSONC comments and key order, use a workspace lock with conflict checks, and can be undone. Each agent row has Test (runs its real config command with `icm mcp --root <workspace>`, initialize, tools, recall, version, root, latency), Open file, Repair, and Remove. VS Code uses the editor provider by default; `.vscode/mcp.json` is an explicit opt-in and duplicates show Needs attention. Claude's global skill is opt-in, and a custom file is never overwritten. Codex gets a copyable snippet; the extension does not edit `~/.codex/config.toml`.
 
-Extension `0.8.0` is tested with CLI `v1.8.0` and works with any CLI `v1.3.3` or newer. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
+Extension `0.8.1` is tested with CLI `v1.8.0` and works with any CLI `v1.3.3` or newer. MCP features need CLI `1.3.3` or newer (`icm mcp`). Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. See the [extension guide](editors/vscode/README.md), [changelog](editors/vscode/CHANGELOG.md), and [release process](RELEASING.md#vs-code-extension-releases).
 
 ## Quick start
 

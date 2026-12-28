@@ -73,6 +73,28 @@ function ResultBanner({ state }: { state: ViewModel }) {
   );
 }
 
+function InlineResult({ result }: { result: NonNullable<ViewModel['lastResult']> }) {
+  const icon: IconName = result.kind === 'error' ? 'alert' : result.kind === 'success' ? 'check' : 'info';
+  return (
+    <div
+      className={`inline-result inline-result-${result.kind}`}
+      role={result.kind === 'error' ? 'alert' : 'status'}
+      aria-live={result.kind === 'error' ? 'assertive' : 'polite'}
+    >
+      <span className="inline-result-icon">
+        <Icon name={icon} size={14} />
+      </span>
+      <div className="inline-result-body">
+        <div className="inline-result-text">{result.text}</div>
+        {result.detail ? <pre className="inline-result-output">{result.detail}</pre> : null}
+        <button type="button" className="link" onClick={() => post({ type: 'showOutput' })}>
+          Show full output
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SetupPanel({ state }: { state: ViewModel }) {
   if (!state.trusted) {
     return (
@@ -201,6 +223,28 @@ function SetupPanel({ state }: { state: ViewModel }) {
 }
 
 function StagesTab({ state }: { state: ViewModel }) {
+  const sessionBaseline = useRef<ViewModel['lastResult']>(undefined);
+  const [sessionPending, setSessionPending] = useState(false);
+  const [sessionResult, setSessionResult] = useState<ViewModel['lastResult']>(null);
+
+  useEffect(() => {
+    if (!sessionPending) return;
+    const result = state.lastResult;
+    if (result && result !== sessionBaseline.current) {
+      setSessionPending(false);
+      setSessionResult(result);
+    }
+  }, [sessionPending, state.lastResult]);
+
+  const runSession = () => {
+    sessionBaseline.current = state.lastResult;
+    setSessionResult(null);
+    setSessionPending(true);
+    post({ type: 'runTool', tool: 'session' });
+  };
+
+  const sessionRunning = sessionPending || state.busy === 'Session brief';
+
   return (
     <div role="tabpanel" id="panel-stages" aria-labelledby="tab-stages" className="panel">
       <section className="card section-card" aria-labelledby="stages-title">
@@ -289,11 +333,18 @@ function StagesTab({ state }: { state: ViewModel }) {
         </div>
         <p className="hint">Show the harness, rule file, recent lessons, and stages that agents load at session start.</p>
         <div className="actions">
-          <button type="button" className="secondary" onClick={() => post({ type: 'runTool', tool: 'session' })}>
-            <Icon name="play" size={13} />
-            Run icm session
+          <button
+            type="button"
+            className="secondary"
+            disabled={Boolean(state.busy) || sessionPending}
+            aria-busy={sessionRunning}
+            onClick={runSession}
+          >
+            {sessionRunning ? <span className="spinner" aria-hidden="true" /> : <Icon name="play" size={13} />}
+            {sessionRunning ? 'Running icm session…' : 'Run icm session'}
           </button>
         </div>
+        {sessionResult && sessionResult === state.lastResult ? <InlineResult result={sessionResult} /> : null}
       </section>
     </div>
   );

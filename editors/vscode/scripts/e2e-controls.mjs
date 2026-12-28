@@ -17,6 +17,9 @@ const repoRoot = path.resolve(extRoot, '..', '..');
 const icmName = process.platform === 'win32' ? 'icm.exe' : 'icm';
 const icmBin = process.env.ICM_BIN || path.join(repoRoot, 'bin', icmName);
 const artifacts = path.join(extRoot, 'out', 'e2e');
+const pkg = JSON.parse(fs.readFileSync(path.join(extRoot, 'package.json'), 'utf8'));
+const extVersion = pkg.version;
+const cliTested = pkg.icm?.cliVersion ?? '';
 
 let passed = 0;
 function check(name, condition, detail = '') {
@@ -472,6 +475,9 @@ async function mainControls({ executablePath, tmp, env, theme = 'Default Dark Mo
   const sessionResult = await waitForResult(sidebar, { label: 'Session brief', kind: 'success', previous });
   const sessionDetail = await expandDetails(sidebar);
   check('Run icm session shows brief output in details', sessionResult.text.includes('icm session') || sessionDetail.includes('saved lessons'), `${sessionResult.text} :: ${sessionDetail.slice(0, 120)}`);
+  const inlineResult = sidebar.locator('.inline-result').filter({ hasText: 'Session brief' });
+  await inlineResult.waitFor({ state: 'visible', timeout: 10000 });
+  check('Run icm session shows feedback next to the button', (await inlineResult.innerText()).includes('icm session'), await inlineResult.innerText());
 
   // Health strip buttons.
   previous = await resultText(sidebar);
@@ -1166,12 +1172,12 @@ async function versionCheckFlow({ executablePath, tmp, env }) {
       const card = sidebar.locator('.version-card');
       await card.waitFor({ state: 'visible', timeout: 15000 });
       const cardText = (await card.innerText()).replace(/\s+/g, ' ').trim();
-      check('older CLI shows tested and minimum versions plus the selected CLI', cardText.includes('Extension v0.8.0 is tested with CLI v1.8.0; minimum CLI v1.3.3.') && cardText.includes('Selected CLI: v1.5.2'), cardText);
+      check('older CLI shows tested and minimum versions plus the selected CLI', cardText.includes(`Extension v${extVersion} is tested with CLI v${cliTested}; minimum CLI v1.3.3.`) && cardText.includes('Selected CLI: v1.5.2'), cardText);
       check('older supported CLI says it is still supported', cardText.includes('It is still supported.'), cardText);
       check('older CLI card labels the older CLI', (await card.locator('.pill').innerText()).includes('Older CLI'));
       check('older CLI card shows Check updates before a release check, not Update CLI or Show Extension', (await card.getByRole('button', { name: 'Update CLI' }).count()) === 0 && (await card.getByRole('button', { name: 'Check updates' }).count()) === 1 && (await card.getByRole('button', { name: 'Show Extension' }).count()) === 0);
       const stats = (await sidebar.locator('.health-grid').innerText()).replace(/\s+/g, ' ');
-      check('health strip shows CLI and extension versions together', stats.includes('1.5.2 / 0.8.0'), stats);
+      check('health strip shows CLI and extension versions together', stats.includes(`1.5.2 / ${extVersion}`), stats);
       const footer = (await sidebar.locator('.footer').innerText()).replace(/\s+/g, ' ');
       check('footer flags the older CLI', footer.includes('older CLI'), footer);
 
@@ -1221,7 +1227,7 @@ async function versionCheckFlow({ executablePath, tmp, env }) {
       const card = sidebar.locator('.version-card');
       await card.waitFor({ state: 'visible', timeout: 15000 });
       const cardText = (await card.innerText()).replace(/\s+/g, ' ').trim();
-      check('newer CLI card says it is tested and still supported', cardText.includes('Extension v0.8.0 is tested with CLI v1.8.0; minimum CLI v1.3.3.') && cardText.includes('Selected CLI: v99.0.0') && cardText.includes('It is still supported.'), cardText);
+      check('newer CLI card says it is tested and still supported', cardText.includes(`Extension v${extVersion} is tested with CLI v${cliTested}; minimum CLI v1.3.3.`) && cardText.includes('Selected CLI: v99.0.0') && cardText.includes('It is still supported.'), cardText);
       check('newer CLI card never asks for an extension update', !cardText.includes('Update the extension'), cardText);
       check('newer CLI card labels the newer CLI', (await card.locator('.pill').innerText()).includes('Newer CLI'));
       check('newer CLI card hides Show Extension and Update CLI', (await card.getByRole('button', { name: 'Show Extension' }).count()) === 0 && (await card.getByRole('button', { name: 'Update CLI' }).count()) === 0);
@@ -1306,7 +1312,7 @@ async function bundledUpdateFlow({ executablePath, tmp, env }) {
       const sidebar = await openSidebar(win);
       await waitForResult(sidebar, { label: `Updated icm CLI to v${latestCli}`, kind: 'success', timeoutMs: 120000 });
       const stats = (await sidebar.locator('.health-grid').innerText()).replace(/\s+/g, ' ');
-      check('independent CLI update is verified and selected over the bundled copy', stats.includes(`${latestCli} / 0.8.0`), stats);
+      check('independent CLI update is verified and selected over the bundled copy', stats.includes(`${latestCli} / ${extVersion}`), stats);
       const footer = (await sidebar.locator('.footer').innerText()).replace(/\s+/g, ' ');
       check('updated CLI comes from the extension-managed folder', footer.includes(`icm v${latestCli} · managed`), footer);
       check('version card clears after the independent CLI update', (await sidebar.locator('.version-card').count()) === 0);
