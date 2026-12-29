@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -520,7 +521,7 @@ func TestCaptureQueueFileModeAndNoSecrets(t *testing.T) {
 	require.Len(t, items, 1)
 	item := items[0].(map[string]any)
 	// Transcript path is absolute and stable, content hash is 64 hex chars.
-	assert.True(t, strings.HasPrefix(item["transcript"].(string), "/"))
+	assert.True(t, filepath.IsAbs(item["transcript"].(string)))
 	assert.Len(t, item["transcript_sha256"].(string), 64)
 	assert.Regexp(t, `^[0-9a-f]{64}$`, item["transcript_sha256"].(string))
 	// No transcript body leaks into the queue.
