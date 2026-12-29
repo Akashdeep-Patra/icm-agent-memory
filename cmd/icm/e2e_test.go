@@ -872,8 +872,8 @@ func TestE2ECaptureHookAndQueueBinaryFlow(t *testing.T) {
 	for _, it := range listed.Items {
 		assert.Equal(t, "done", it.Status, "item %s must be done", it.ID)
 	}
-	_, err := os.Stat(filepath.Join(c.repo, "graphify-out", "ai", "capture.lock"))
-	assert.True(t, os.IsNotExist(err), "lock file must be removed after drain")
+	_, statErr := os.Stat(filepath.Join(c.repo, "graphify-out", "ai", "capture.lock"))
+	assert.True(t, os.IsNotExist(statErr), "lock file must be removed after drain")
 
 	// Assist mode queues proposals instead of saving them.
 	res = c.run(c.repo, env, "ai", "queue", "--json")
