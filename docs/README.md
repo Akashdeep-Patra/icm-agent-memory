@@ -9,25 +9,23 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | Guide | What it covers |
 |-------|----------------|
 | [Getting Started](getting-started.md) | Install, initialize a repo, build a graph, run your first session |
-| [Installation](installation.md) | Homebrew, Scoop, winget, curl installer, release binaries, Go, source, upgrades |
+| [Installation](installation.md) | Package managers, release binaries, Go install, upgrades |
 | [Operating Systems](operating-systems.md) | macOS, Linux, Windows, WSL, containers, CI, PATH setup |
 | [Concepts](concepts.md) | Stage folders, lessons, graph engine, cleanup, harness detection |
-| [Memory, Scopes, and Markdown Format](memory-format.md) | Project and global scopes, tags, links, history, conflict rules, handoffs, skills |
-| [MCP Tools](mcp-tools.md) | Full tool and resource list, arguments, examples, safety |
-| [Local Workspace UI](workspace.md) | `icm ui`, views, API, loopback safety, extension panel, UI build |
-| [AI Summaries and Memory Proposals](ai-integration.md) | Opt-in AI summaries, providers, proposals, privacy rules, and implementation plan |
+| [Memory, Scopes, and Markdown Format](memory-format.md) | Project and global scopes, tags, links, history, conflicts, handoffs, skills |
+| [MCP Tools](mcp-tools.md) | Tool and resource list, arguments, examples, safety |
+| [Local Workspace UI](workspace.md) | `icm ui`, views, API, loopback safety, extension panel |
+| [AI Summaries and Memory Proposals](ai-integration.md) | Opt-in AI capture, providers, proposals, privacy rules |
 | [Automatic Memory and Cleanup](auto.md) | Config, lesson capture, cleanup rules, hooks, audit log |
-| [CLI Reference](cli-reference.md) | Every command, flag, exit code, environment variable, and output file |
+| [CLI Reference](cli-reference.md) | Every command, flag, exit code, variable, and file |
 | [Workflows](workflows.md) | Daily loop, stage work, teams, multi-agent handoffs, CI, hooks |
 
 ## Built-in graph engine
 
 | Guide | What it covers |
 |-------|----------------|
-| [Built-in Graph Engine](graphify.md) | Extraction, queries, dashboard, clustering, exports, work memory |
-| [Benchmarks](benchmarks.md) | Graphify comparison, methodology, results, engine optimization |
-
-![icm vs Graphify comparison](assets/comparison.jpg)
+| [Built-in Graph Engine](graphify.md) | Extraction, queries, dashboard, clustering, exports |
+| [Benchmarks](benchmarks.md) | Graphify comparison, methodology, results |
 
 ## Agent setup
 
@@ -38,16 +36,16 @@ Guides for `icm-agent-memory`: portable memory, a local code graph, and safe cle
 | [Cursor](agents/cursor.md) | Cursor rules and terminal workflow |
 | [Codex](agents/codex.md) | `AGENTS.md` and headless use |
 | [Gemini CLI](agents/gemini-cli.md) | `GEMINI.md` and context files |
-| [VS Code](agents/vscode.md) | Copilot instructions, `AGENTS.md`, extension, MCP setup, and detection in the VS Code terminal |
+| [VS Code](agents/vscode.md) | Copilot instructions, `AGENTS.md`, extension, MCP setup |
 | [Any Other Agent](agents/generic-agents.md) | Generic instructions and integration patterns |
 
 ## Editor extension
 
 | Guide | What it covers |
 |-------|----------------|
-| [VS Code Extension](../editors/vscode/README.md) | Install, sidebar, MCP tab, commands, settings, safety, and development |
+| [VS Code Extension](../editors/vscode/README.md) | Install, sidebar, MCP tab, commands, settings, safety, development |
 | [Extension Changelog](../editors/vscode/CHANGELOG.md) | Extension releases and changes |
-| [Releasing: VS Code extension](../RELEASING.md#vs-code-extension-releases) | Versioning, tags, Marketplace and Open VSX publishing, and checklists |
+| [Releasing: VS Code extension](../RELEASING.md#vs-code-extension-releases) | Versioning, tags, Marketplace and Open VSX publishing |
 
 The extension and the CLI have separate versions and release tags, and each updates independently. The extension is `0.9.0` (tested with CLI `v1.9.0`; any CLI `v1.3.3` or newer is supported). MCP control needs CLI `v1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer.
 
@@ -57,14 +55,11 @@ The extension and the CLI have separate versions and release tags, and each upda
 |-------|----------------|
 | [Architecture](architecture.md) | Tech stack, components, data flow, extension points |
 | [Security and Privacy](security-privacy.md) | Local-only design, cleanup safety, sensitive lessons |
-| [Security Review Register](security-review.md) | Review findings, fixes, tests, and real-project validation status |
-| [Security Validation Plan](superpowers/plans/2026-12-27-security-and-real-project-validation.md) | Implementation plan and checklist for the security review fixes |
-| [Memento Parity and Local Workspace Plan](superpowers/plans/2026-12-28-memento-parity-and-local-workspace.md) | Plan for global and project memory scopes, richer MCP tools, handoffs, and the local React workspace |
 | [Comparison](comparison.md) | How this project compares with other memory and graph tools |
 | [FAQ](faq.md) | Scope, data, agents, platforms, limits |
 | [Troubleshooting](troubleshooting.md) | Fix setup, PATH, detection, cleanup, and graph issues |
-| [Distribution](distribution.md) | Where ICM is listed, how to submit, and listing copy |
-| [Project Management](project-management.md) | Product scope, docs ownership, labels, PR flow, compatibility, and release checklists |
+| [Distribution](distribution.md) | Where ICM is listed and how to submit |
+| [Project Management](project-management.md) | Product scope, labels, PR flow, compatibility, release checklists |
 | [Contributing](contributing.md) | Development setup, tests, docs rules, pull requests |
 | [Testing](../TESTING.md) | Unit, integration, fuzz tests, OS mocks, CI matrix |
 | [Releasing](../RELEASING.md) | One-click releases, dry runs, tags, checksums, rollback |

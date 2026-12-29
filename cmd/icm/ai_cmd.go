@@ -91,8 +91,14 @@ Commands:
   queue [--status pending|approved|rejected] [--json]
   approve <proposal-id...> | reject <proposal-id...>
   undo <batch-id>                 Archive records saved by one AI batch
-  capture --client C --transcript FILE
-                                  Add a transcript to the queue and exit (for hooks)
+  capture --client C --transcript FILE [--drain [--limit N]] [--json]
+                                  Add a transcript to the queue and exit (for hooks).
+  list [--json]                   Show capture queue entries.
+  drain [--limit N] [--dry-run] [--json]
+                                  Drain queued transcripts with the AI pipeline.
+  adapters [--json]               Show the harness adapter table.
+  hook install|uninstall|status|print
+                                  Install or remove a managed capture hook.
   run [--dry-run] [--limit N] [--from-git RANGE] [--json]
                                   Process queued sessions, or summarize git commits in a range
   import --client codex [--since 7d]
@@ -214,25 +220,52 @@ Show the active mode with 'icm ai status'. Set ICM_AI=0 to turn AI off for one p
 		fmt.Fprintf(a.stdout, "Archived %d record(s) from batch %s\n", n, args[1])
 		return 0
 	case "capture":
-		return a.cmdAICapture(root, args[1:])
+		if a.getenv("ICM_CAPTURE_WORKER") == "1" && len(args) == 1 && (args[0] == "drain" || args[0] == "capture") {
+			return a.cmdICMCaptureBackground(root)
+		}
+		if len(args) == 1 {
+			fmt.Fprintln(a.stdout, "usage: icm ai capture [--client C --transcript FILE | list | drain]")
+			fmt.Fprintln(a.stdout, "  --drain drains queued entries after queueing. Use --background to spawn a detached worker.")
+			return 0
+		}
+		if len(args) > 1 && args[1] == "list" {
+			return a.cmdCaptureList(root, args[2:])
+		}
+		if len(args) > 1 && args[1] == "drain" {
+			return a.cmdAIDrain(root, args[2:])
+		}
+		if len(args) > 1 && args[1] == "background" {
+			return a.cmdAIDrainBackground(root, args[2:])
+		}
+		return a.cmdICMCapture(root, args[1:])
+	case "list", "capture list":
+		rest := args[1:]
+		if args[0] == "capture list" {
+			rest = args[2:]
+		}
+		return a.cmdCaptureList(root, rest)
+	case "drain", "capture drain":
+		rest := args[1:]
+		if args[0] == "capture drain" {
+			rest = args[2:]
+		}
+		return a.cmdAIDrain(root, rest)
 	case "run":
 		return a.cmdAIRun(root, args[1:])
 	case "import":
 		return a.cmdAIImport(root, args[1:])
+	case "adapters":
+		return a.cmdAICaptureAdapters(hasArg(args[1:], "--json"))
 	case "hook":
-		fmt.Fprintln(a.stdout, "Add this to .claude/settings.json (opt-in). The hook only queues the transcript; it returns at once:")
+		if len(args) > 1 && (args[1] == "install" || args[1] == "uninstall" || args[1] == "status" || args[1] == "print") {
+			return a.cmdAIHook(root, args[1:])
+		}
+		fmt.Fprintln(a.stdout, "Print a Claude Code SessionEnd snippet (opt-in). It only queues the transcript and returns at once:")
 		fmt.Fprintln(a.stdout)
-		fmt.Fprintln(a.stdout, `{
-  "hooks": {
-    "SessionEnd": [
-      {
-        "hooks": [
-          { "type": "command", "command": "icm ai capture --client claude --transcript \"$TRANSCRIPT\"" }
-        ]
-      }
-    ]
-  }
-}`)
+		fmt.Fprintln(a.stdout, string(captureHookJSON("claude")))
+		fmt.Fprintln(a.stdout)
+		fmt.Fprintln(a.stdout, "Install it with: icm ai hook install --client claude")
+		fmt.Fprintln(a.stdout, "Queue one transcript with: icm ai capture --client claude --transcript FILE")
 		return 0
 	default:
 		fmt.Fprintf(a.stderr, "error: unknown ai command: %s\n", args[0])
@@ -550,7 +583,20 @@ func (a *app) cmdAIRun(root string, args []string) int {
 				pending = append(pending, it)
 			}
 		}
-		fmt.Fprintf(a.stdout, "Dry run: %d queued transcript(s), mode %s. No provider call was made.\n", len(pending), cfg.Mode)
+		// The capture queue is a second entry point. A dry run reports both so the
+		// total is honest, and a real run drains it after the old queue.
+		capPending := 0
+		if capQ, err := a.readCaptureQueue(root); err == nil {
+			for _, it := range capQ.Items {
+				if it.Status == captureStatePending {
+					capPending++
+				}
+			}
+		}
+		fmt.Fprintf(a.stdout, "Dry run: %d queued transcript(s), mode %s. No provider call was made.\n", len(pending)+capPending, cfg.Mode)
+		if capPending > 0 {
+			fmt.Fprintf(a.stdout, "capture: %d queued transcript(s)\n", capPending)
+		}
 		return 0
 	}
 	// One worker at a time. The lock is the existing lock helper.
@@ -590,6 +636,32 @@ func (a *app) cmdAIRun(root string, args []string) int {
 		return 1
 	}
 	fmt.Fprintf(a.stdout, "Processed %d queued transcript(s).\n", processed)
+	// Drain the capture queue as well so a transcript queued by a hook is not
+	// left pending. The capture drainer takes its own lock, so the two workers
+	// can run side by side without blocking each other.
+	if capQ, err := a.readCaptureQueue(root); err == nil {
+		pending := 0
+		for _, it := range capQ.Items {
+			if it.Status == captureStatePending {
+				pending++
+			}
+		}
+		if pending > 0 {
+			capRes, capErr := a.drainCaptureQueue(root, limit, false)
+			if capErr != nil {
+				fmt.Fprintln(a.stderr, "error:", capErr)
+				return 1
+			}
+			fmt.Fprintf(a.stdout, "Processed %d capture transcript(s).\n", capRes.Drained)
+			if capRes.Failed > 0 {
+				lastErr = fmt.Errorf("%d capture item(s) failed", capRes.Failed)
+			}
+		}
+	}
+	if lastErr != nil {
+		fmt.Fprintln(a.stderr, "error:", lastErr)
+		return 1
+	}
 	return 0
 }
 

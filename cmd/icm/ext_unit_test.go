@@ -389,7 +389,7 @@ func TestAIExtraCLIAndUIEdges(t *testing.T) {
 
 	// Capture errors.
 	te.clearOutput()
-	assert.Equal(t, 1, te.run("ai", "capture", "--client", "claude"))
+	assert.Equal(t, 2, te.run("ai", "capture", "--client", "claude"))
 	te.clearOutput()
 	assert.Equal(t, 1, te.run("ai", "capture", "--client", "claude", "--transcript", te.path("graphify-out/missing.jsonl")))
 	te.clearOutput()

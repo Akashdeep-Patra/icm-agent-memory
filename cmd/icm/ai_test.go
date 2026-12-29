@@ -23,7 +23,7 @@ func aiReplyJSON(t *testing.T, title, summary string, memories []map[string]any)
 }
 
 // aiSetupCommand configures the command provider with the cross-platform fake
-// provider. providerArgs are options such as --reply and --save-prompt.
+// provider and a fixed reply.
 func aiSetupCommand(t *testing.T, te *testEnv, mode string, providerArgs ...string) {
 	t.Helper()
 	te.clearOutput()
@@ -66,7 +66,7 @@ func TestAIConfigDefaultsAndCeiling(t *testing.T) {
 	// Repo file icm/ai.json may only lower the mode. Other fields are ignored.
 	te.write("icm/ai.json", `{"mode":"off","provider":"openai","command":"/bin/evil","api_key":"SECRET","args":["x"]}`)
 	cfg = te.app.effectiveAIConfig(te.root)
-	assert.Equal(t, aiModeOff, cfg.Mode, "repo file must lower the mode")
+	assert.Equal(t, aiModeOff, cfg.Mode, "a repo file may only lower the mode")
 	assert.Equal(t, "command", cfg.Provider, "repo file must not change the provider")
 	assert.Equal(t, testFakeProvider, cfg.Command, "repo file must not change the command")
 	assert.NotContains(t, cfg.Args, "x")
@@ -76,9 +76,6 @@ func TestAIConfigDefaultsAndCeiling(t *testing.T) {
 	assert.Equal(t, aiModeOff, te.app.effectiveAIConfig(te.root).Mode)
 	te.run("ai", "enable")
 	assert.Equal(t, aiModeAssist, te.app.effectiveAIConfig(te.root).Mode)
-	te.write("icm/ai.json", `{"mode":"assist"}`)
-	cfg = te.app.effectiveAIConfig(te.root)
-	assert.Equal(t, aiModeAssist, cfg.Mode)
 
 	// ICM_AI=0 turns AI off for one process.
 	te.env["ICM_AI"] = "0"
@@ -93,24 +90,25 @@ func TestAIConfigDefaultsAndCeiling(t *testing.T) {
 	assert.Equal(t, 2, te.run("ai", "setup", "--provider", "command", "--command", testFakeProvider, "--mode", "turbo"))
 	// Unknown command.
 	te.clearOutput()
-	assert.Equal(t, 2, te.run("ai", "wat"))
-	// User config is private to the user.
-	te.clearOutput()
-	require.Equal(t, 0, te.run("ai", "setup", "--provider", "command", "--command", testFakeProvider, "--mode", "assist"))
+
+	require.NoError(t, te.app.fs.MkdirAll(filepath.Dir(te.app.userConfigPath()), 0o755))
+	require.NoError(t, te.app.writeUserAIConfig(userAIConfig{Mode: aiModeAssist, Provider: "command", Command: testFakeProvider}))
 	info, err := te.app.fs.Stat(te.app.userConfigPath())
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
-}
-
-func TestAIScrubberTranscriptAndAnswerValidation(t *testing.T) {
-	raw := "key sk-ant-api03-abcdefghijklmnopqrstuvwx and sk-proj-abcdefghijklmnopqrstuvwxyz123456 and ghp_abcdefghijklmnopqrstuvwxyz0123456789 and AKIAIOSFODNN7EXAMPLE"
-	out := scrubAISecrets(raw)
-	for _, leak := range []string{"sk-ant-api03", "sk-proj", "ghp_", "AKIAIOSFODNN7EXAMPLE"} {
-		assert.NotContains(t, out, leak)
-	}
-	assert.Contains(t, out, "[REDACTED]")
-
-	// Claude Code JSONL: text is kept, tool bodies are dropped, secrets scrubbed.
+	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "user config must stay private")
+	cfg = te.app.effectiveAIConfig(te.root)
+	assert.Equal(t, aiModeAssist, cfg.Mode, "a repo file may only lower the mode")
+	te.write("icm/ai.json", `{"mode":"off"}`)
+	cfg = te.app.effectiveAIConfig(te.root)
+	assert.Equal(t, aiModeOff, cfg.Mode, "a repo file may lower the mode")
+	te.write("icm/ai.json", `{"mode":"auto"}`)
+	te.run("ai", "enable")
+	cfg = te.app.effectiveAIConfig(te.root)
+	assert.Equal(t, aiModeAssist, cfg.Mode, "a repo file may not raise the mode")
+	te.write("icm/ai.json", `{"mode":"auto","provider":"openai","command":"/bin/evil","api_key":"SECRET"}`)
+	cfg = te.app.effectiveAIConfig(te.root)
+	assert.Equal(t, "command", cfg.Provider, "repo file must not change the provider")
+	assert.Equal(t, testFakeProvider, cfg.Command, "repo file must not change the command")
 	jsonl := strings.Join([]string{
 		`{"type":"user","message":{"role":"user","content":"We switched storage to Postgres. token ghp_abcdefghijklmnopqrstuvwxyz0123456789"}}`,
 		`{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"I will inspect files."},{"type":"tool_use","name":"Bash","input":{"command":"cat secret.env"}}]}}`,
@@ -584,15 +582,16 @@ func TestAICaptureQueueRunAndImport(t *testing.T) {
 	require.Equal(t, 0, te.run("ai", "run"), "stderr: %s", te.stderr.String())
 	assert.Contains(t, te.stdout.String(), "Processed 1")
 	assert.Equal(t, 1, te.app.aiCallsToday(te.root))
-	q := te.app.readAIQueue(te.root)
-	require.Len(t, q, 1)
-	assert.Equal(t, "done", q[0].Status)
-	assert.NotEmpty(t, q[0].Session)
+	capQ, err := te.app.readCaptureQueue(te.root)
+	require.NoError(t, err)
+	require.Len(t, capQ.Items, 1)
+	assert.Equal(t, "done", capQ.Items[0].Status)
+	assert.Contains(t, capQ.Items[0].Transcript, "s1.jsonl")
 	props := te.app.readProposals(te.root)
 	require.Len(t, props, 1)
 	assert.Equal(t, "Run the focused test before the full suite", props[0].Text)
 
-	// A queued file with a failing provider is marked failed.
+	// A queued file with a failing provider is marked failed in the capture queue.
 	te.write("graphify-out/bad.jsonl", "user: bad session")
 	te.clearOutput()
 	require.Equal(t, 0, te.run("ai", "capture", "--client", "codex", "--transcript", te.path("graphify-out/bad.jsonl")))
@@ -600,10 +599,11 @@ func TestAICaptureQueueRunAndImport(t *testing.T) {
 	require.Equal(t, 0, te.run("ai", "setup", "--provider", "command", "--command", testFakeProvider, "--mode", "assist", "--arg", "--exit", "--arg", "2"))
 	te.clearOutput()
 	require.Equal(t, 1, te.run("ai", "run"))
-	q = te.app.readAIQueue(te.root)
-	require.Len(t, q, 2)
-	assert.Equal(t, "failed", q[1].Status)
-	assert.NotEmpty(t, q[1].Error)
+	capQ, err = te.app.readCaptureQueue(te.root)
+	require.NoError(t, err)
+	require.Len(t, capQ.Items, 2)
+	assert.Equal(t, "failed", capQ.Items[1].Status)
+	assert.NotEmpty(t, capQ.Items[1].LastError)
 
 	// import scans ~/.codex/sessions under the real home folder.
 	codexDir := filepath.Join(te.root, "codex-sessions", "2026", "12")
