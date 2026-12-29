@@ -598,7 +598,12 @@ func TestCaptureDrainJSONHasStableKeys(t *testing.T) {
 
 func TestCaptureReadsHookPayloadFromStdin(t *testing.T) {
 	te := captureTestFixture(t)
-	payload := `{"session_id":"cc-1","transcript_path":"` + te.path("graphify-out/tx1.jsonl") + `","cwd":"` + te.root + `","hook_event_name":"SessionEnd","reason":"exit"}`
+	data, err := json.Marshal(map[string]any{
+		"session_id": "cc-1", "transcript_path": te.path("graphify-out/tx1.jsonl"),
+		"cwd": te.root, "hook_event_name": "SessionEnd", "reason": "exit",
+	})
+	require.NoError(t, err)
+	payload := string(data)
 	te.app.stdin = strings.NewReader(payload)
 	require.Equal(t, 0, te.run("capture", "--client", "claude"))
 	require.Len(t, queueItems(t, te), 1)

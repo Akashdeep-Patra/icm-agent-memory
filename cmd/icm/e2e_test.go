@@ -822,8 +822,12 @@ func TestE2ECaptureHookAndQueueBinaryFlow(t *testing.T) {
 	// like Claude Code does: the payload arrives as JSON on stdin.
 	argv := strings.Fields(command)
 	require.Equal(t, []string{"icm", "capture", "--client", "claude"}, argv)
-	payload := `{"session_id":"s-hook","transcript_path":"` + filepath.Join(c.repo, "tx2.jsonl") + `","cwd":"` + c.repo + `","hook_event_name":"SessionEnd","reason":"exit"}`
-	res = c.runInput(c.repo, env, payload, argv[1:]...)
+	payloadJSON, err := json.Marshal(map[string]any{
+		"session_id": "s-hook", "transcript_path": filepath.Join(c.repo, "tx2.jsonl"),
+		"cwd": c.repo, "hook_event_name": "SessionEnd", "reason": "exit",
+	})
+	require.NoError(t, err)
+	res = c.runInput(c.repo, env, string(payloadJSON), argv[1:]...)
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	assert.Contains(t, res.stdout, "Queued")
 
