@@ -134,7 +134,7 @@ Limits: at most 12 memories, each one line and at most 240 characters. Unknown k
 | `icm ai approve <proposal-id...>` / `icm ai reject <proposal-id...>` | Apply or drop proposals |
 | `icm ai undo <batch-id>` | Archive records saved by one AI batch and append history |
 | `icm ai import --client codex [--since 7d]` | Find recent Codex session files and queue them |
-| `icm ai capture --client C --transcript FILE [--session-id ID] [--source S] [--drain [--limit N]] [--json]` | Validate one transcript and add it to the capture queue. Top-level `icm capture` is the same command |
+| `icm ai capture --client C [--transcript FILE] [--session-id ID] [--source S] [--drain [--limit N]] [--json]` | Validate one transcript and add it to the capture queue. Without `--transcript`, reads a hook JSON payload from stdin or a trailing JSON argument. Top-level `icm capture` is the same command |
 | `icm ai capture list [--json]` / `icm ai list [--json]` | Show capture queue entries and their status |
 | `icm ai drain [--limit N] [--dry-run] [--json]` | Process queued transcripts with the AI pipeline |
 | `icm ai capture background [--json]` | Start a detached drainer and exit at once. Nothing starts while the capture lock is held |
@@ -143,11 +143,23 @@ Limits: at most 12 memories, each one line and at most 240 characters. Unknown k
 
 ### Capture and hooks
 
-- `icm ai hook` with no subcommand prints an opt-in Claude Code `SessionEnd` snippet. `icm ai hook print --client C` prints the block for another client. Both edit no files.
-- `icm ai hook install --client C [--settings PATH] [--dry-run] [--force]` adds one managed capture hook block and keeps all other settings. The block is marked with the `icmAgentMemoryCapture` key. A settings file that is not valid JSON is refused with exit `1`; `--force` does not override this.
-- `icm ai hook status [--settings PATH] [--json]` lists each client and shows whether its managed block is present. `icm ai hook uninstall --client C [--settings PATH] [--dry-run]` removes only the managed block.
-- A relative `--settings PATH` is resolved under the repository root. Default paths are `.claude/settings.json` for Claude Code and other JSON harnesses.
-- The capture hook runs `icm capture --client C --session-id ... --transcript ...`. It validates the path and writes a queue entry under `graphify-out/ai/capture-queue.json`; it makes no provider call. A repeated capture with the same client, session id, and file content is not queued again; changed content queues a new entry.
+- `icm ai hook` with no subcommand prints the usage text. `icm ai hook print --client C` prints the hook block for one client without writing.
+- `icm ai hook install --client C [--settings PATH] [--dry-run] [--force]` adds one managed capture hook and keeps all other settings and hooks. A settings file that is not valid JSON is refused with exit `1`; `--force` does not override this.
+- `icm ai hook status [--settings PATH] [--json]` lists each client and shows whether its managed hook is present. `icm ai hook uninstall --client C [--settings PATH] [--dry-run]` removes only the managed hook.
+- A relative `--settings PATH` is resolved under the repository root.
+- The capture hook runs `icm capture --client C`. The hook reads the JSON payload the harness sends. Claude Code, Gemini CLI, and Cursor send it on standard input; Codex `notify` sends it as the last argument. Explicit `--transcript` and `--session-id` flags still work and win over the payload. The command writes a queue entry under `graphify-out/ai/capture-queue.json` and makes no provider call. A repeated capture with the same client, session id, and file content is not queued again; changed content queues a new entry. A hook that has no transcript path exits `0` and queues nothing, so it never blocks the agent.
+
+### Capture hooks per harness
+
+| Client | File and format | What the hook gets |
+|--------|-----------------|--------------------|
+| `claude` | `.claude/settings.json`, `hooks.SessionEnd` entry | JSON on stdin with `session_id` and `transcript_path` |
+| `gemini` | `.gemini/settings.json`, `hooks.SessionEnd` entry | JSON on stdin with `session_id` and `transcript_path` when the harness provides them |
+| `cursor` | `.cursor/hooks.json` (`version: 1`, flat `sessionEnd` list) | JSON on stdin. Captures when it carries `transcript_path`; otherwise it skips |
+| `codex` | `.codex/config.toml`, managed `notify = ["icm", "capture", "--client", "codex"]` block | JSON argument with `thread-id` and the turn text. Looks for the rollout file under `~/.codex/sessions` by thread id; when none exists, saves the turn text to `graphify-out/ai/inbox/`. Refuses to replace an existing `notify` setting |
+| `vscode`, `agents`, `generic` | No hook | The extension or the agent calls `icm capture --client C --transcript FILE` directly, or uses the MCP `session_save` tool |
+
+`icm ai hook install` refuses clients that have no harness hook and exits `2` with a message. Cursor files are matched by command text, not by an extra key, so the file stays valid for the Cursor schema. Claude Code and Gemini settings carry the `icmAgentMemoryCapture` marker key. Installing again replaces the old managed entry and keeps every other hook entry.
 - `icm ai drain` processes queued entries one at a time under `graphify-out/ai/capture.lock` with a 60 second timeout. A provider failure marks the entry `failed` and stores the last error. `icm ai run` also drains the capture queue after older queued sessions.
 - `icm ai capture background` starts one detached drainer and returns at once; it does not spawn a second worker while the lock is held.
 - Exit codes: `0` on success (including a duplicate capture), `1` on read, queue, or provider errors, and `2` on usage errors such as a missing `--transcript` or an unknown flag.

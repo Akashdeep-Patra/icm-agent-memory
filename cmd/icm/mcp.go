@@ -133,7 +133,7 @@ func (a *app) cmdMCP(root string, args []string) int {
 			fmt.Fprintln(a.stdout)
 			fmt.Fprintln(a.stdout, "Run a local MCP server on stdin/stdout (newline-delimited JSON-RPC 2.0).")
 			fmt.Fprintln(a.stdout, "--root pins the workspace path instead of using the current folder.")
-			fmt.Fprintln(a.stdout, "Tools: recall_lessons (optional query), remember_lesson, graph_query. No network calls.")
+			fmt.Fprintln(a.stdout, "Tools: local memory, handoff, stage, graph, status, and AI proposal tools. No network calls.")
 			return 0
 		case arg == "--root":
 			if i+1 >= len(args) {

@@ -13,6 +13,7 @@ This repo keeps memory in plain files and runs through the single `icm` Go binar
 | Codex | `AGENTS.md` | `icm connect codex` | Paste `AGENTS.md` into custom instructions |
 | Gemini CLI | `GEMINI.md` | `icm connect gemini` | Add `GEMINI.md` as a context file |
 | VS Code | `.github/copilot-instructions.md`, `AGENTS.md` | `icm connect vscode` | Add `AGENTS.md` to Copilot instructions |
+| Desktop agent app with AGENTS.md and MCP | `AGENTS.md`, MCP server `icm` | add `icm mcp --root <repo>` to `~/.agents/mcp.json` | Paste `AGENTS.md` into project instructions |
 | Any other harness | `AGENTS.md` (if it reads it) | `icm connect agents` | Give the agent the prompt below |
 
 ## Start a new repository
@@ -80,6 +81,42 @@ During `icm init`, the skill is copied only if `~/.claude` already exists. Run `
 
 VS Code forks can set the same terminal variables. If your fork is detected as `vscode`, run `icm connect` with the right harness name.
 
+## Agent apps with AGENTS.md and MCP
+
+Some desktop agent apps read `AGENTS.md` and support local MCP servers, but have no lifecycle hook. Steps:
+
+1. The app reads `AGENTS.md` from the project root. This repo already has it; other repos get it from `icm init`.
+2. Add the local MCP server to the shared config file `~/.agents/mcp.json`, with `--root` pinned to the repo:
+
+```json
+{
+  "mcpServers": {
+    "icm": {
+      "command": "/absolute/path/to/icm",
+      "args": ["mcp", "--root", "/absolute/path/to/repo"]
+    }
+  }
+}
+```
+
+3. Restart the app or start a new chat, so it loads the `icm` tools and asks to approve them once.
+4. The agent uses `recall_lessons`, `memory_search`, `memory_save`, `session_save`, `handoff_*`, and `graph_query`. It runs `icm session`, `icm remember`, and `icm clean` in the terminal when it follows `AGENTS.md`.
+5. There is no lifecycle hook for these apps, so there is no automatic session-end capture. Memory is written when the agent calls a tool or a command.
+
+## Optional AI capture hooks
+
+`icm ai hook install --client C` adds a hook that queues the session transcript. It makes no provider call; `icm ai drain` or `icm ai run` processes the queue.
+
+| Client | File | Format | Hook input |
+|--------|------|--------|------------|
+| Claude Code | `.claude/settings.json` | `hooks.SessionEnd` with nested `hooks` array | JSON on stdin: `session_id`, `transcript_path` |
+| Gemini CLI | `.gemini/settings.json` | `hooks.SessionEnd` with nested `hooks` array | JSON on stdin: `session_id`, `transcript_path` |
+| Cursor | `.cursor/hooks.json` | `version: 1`, flat `sessionEnd` list | JSON on stdin; captures when `transcript_path` is present |
+| Codex | `.codex/config.toml` | managed `notify = ["icm", "capture", "--client", "codex"]` line | JSON argument: `thread-id`, turn text; rollout file matched by thread id |
+| VS Code, desktop agent apps, other agents | none | agent calls `icm capture --client C --transcript FILE` or MCP `session_save` | explicit path |
+
+`icm ai hook install --client vscode`, `--client agents`, and `--client generic` exit `2` with a message because those harnesses have no hook file. `icm ai hook status` shows the state for each client. `icm ai hook uninstall --client C` removes only the managed hook.
+
 ## Any other harness
 
 If the harness reads `AGENTS.md`, no extra step is needed. If it reads no rule files, give the agent this instruction:
@@ -114,7 +151,7 @@ icm graph update .                               # build the local code/doc grap
 icm graph query "question"                       # search the graph
 icm graph export html                            # write the interactive visualization
 icm hook install                                 # optional git post-commit cleanup
-icm ai hook install --client claude --dry-run    # optional capture hook preview
+icm ai hook install --client claude --dry-run    # optional capture hook preview (claude, gemini, cursor, codex)
 icm ui --port 8765                               # local workspace UI
 icm mcp                                          # optional local stdio MCP server
 ```

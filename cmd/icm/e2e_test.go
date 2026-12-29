@@ -818,12 +818,16 @@ func TestE2ECaptureHookAndQueueBinaryFlow(t *testing.T) {
 	command := entries[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string)
 	assert.Contains(t, command, "icm capture --client claude")
 
-	// Run the hook command from the settings file with the compiled binary.
-	hookCmd := strings.ReplaceAll(command, `"$ICM_SESSION_ID"`, "s-hook")
-	hookCmd = strings.ReplaceAll(hookCmd, `"$ICM_TRANSCRIPT"`, filepath.Join(c.repo, "tx2.jsonl"))
-	argv := splitHookCommand(hookCmd)
-	require.Equal(t, "icm", argv[0])
-	res = c.run(c.repo, env, argv[1:]...)
+	// Run the hook command from the settings file with the compiled binary,
+	// like Claude Code does: the payload arrives as JSON on stdin.
+	argv := strings.Fields(command)
+	require.Equal(t, []string{"icm", "capture", "--client", "claude"}, argv)
+	payloadJSON, err := json.Marshal(map[string]any{
+		"session_id": "s-hook", "transcript_path": filepath.Join(c.repo, "tx2.jsonl"),
+		"cwd": c.repo, "hook_event_name": "SessionEnd", "reason": "exit",
+	})
+	require.NoError(t, err)
+	res = c.runInput(c.repo, env, string(payloadJSON), argv[1:]...)
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	assert.Contains(t, res.stdout, "Queued")
 
@@ -868,8 +872,8 @@ func TestE2ECaptureHookAndQueueBinaryFlow(t *testing.T) {
 	for _, it := range listed.Items {
 		assert.Equal(t, "done", it.Status, "item %s must be done", it.ID)
 	}
-	_, err := os.Stat(filepath.Join(c.repo, "graphify-out", "ai", "capture.lock"))
-	assert.True(t, os.IsNotExist(err), "lock file must be removed after drain")
+	_, statErr := os.Stat(filepath.Join(c.repo, "graphify-out", "ai", "capture.lock"))
+	assert.True(t, os.IsNotExist(statErr), "lock file must be removed after drain")
 
 	// Assist mode queues proposals instead of saving them.
 	res = c.run(c.repo, env, "ai", "queue", "--json")
