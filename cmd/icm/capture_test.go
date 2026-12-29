@@ -324,7 +324,7 @@ func TestCaptureCorruptQueueIsBackedUp(t *testing.T) {
 
 func TestCaptureHookInstallKeepsOtherSettings(t *testing.T) {
 	te := captureTestFixture(t)
-	te.write(".claude/settings.json", `{"customThing":{"a":1},"hooks":{"PreToolUse":[{"type":"command","command":"echo keep"}]}}`)
+	te.write(".claude/settings.json", `{"customThing":{"a":1},"hooks":{"PreToolUse":[{"type":"command","command":"echo keep"}],"SessionEnd":[{"hooks":[{"type":"command","command":"echo other-end"}]}]}}`)
 
 	te.clearOutput()
 	require.Equal(t, 0, te.run("ai", "hook", "install", "--client", "claude", "--settings", ".claude/settings.json"))
@@ -341,28 +341,28 @@ func TestCaptureHookInstallKeepsOtherSettings(t *testing.T) {
 	assert.Contains(t, pre[0].(map[string]any)["command"].(string), "echo keep")
 	end, ok := hooks["SessionEnd"].([]any)
 	require.True(t, ok, "SessionEnd must exist")
-	require.NotEmpty(t, end)
-	cmdText := end[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string)
-	t.Logf("settings=%s", settings)
-	assert.Contains(t, cmdText, "icm capture --client claude")
-	assert.Contains(t, cmdText, "--session-id")
-	assert.Contains(t, cmdText, "--transcript")
-	assert.Contains(t, settings, "icmAgentMemoryCapture")
+	require.Len(t, end, 2, "an existing SessionEnd hook must be kept next to ours")
+	assert.Contains(t, settings, "echo other-end")
+	cmdText := end[1].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string)
+	assert.Equal(t, "icm capture --client claude", cmdText, "the hook reads the harness payload on stdin")
+	assert.NotContains(t, cmdText, "$ICM_")
 
 	// Installing twice is stable: one managed block, no duplicate keys.
 	te.clearOutput()
 	require.Equal(t, 0, te.run("ai", "hook", "install", "--client", "claude"))
 	settings2 := te.read(".claude/settings.json")
-	assert.Equal(t, settings2, strings.ReplaceAll(settings2, "icmAgentMemoryCapture", "\u0000")[:0]+settings2, "marker stays one key")
 	assert.Equal(t, 1, strings.Count(settings2, "icmAgentMemoryCapture"))
+	assert.Equal(t, 1, strings.Count(settings2, "icm capture --client claude"))
 	assert.Contains(t, settings2, "echo keep")
 
-	// Uninstall removes only the managed key and keeps everything else.
+	// Uninstall removes only the managed hook and keeps everything else.
 	te.clearOutput()
 	require.Equal(t, 0, te.run("ai", "hook", "uninstall", "--client", "claude"))
 	after := te.read(".claude/settings.json")
 	assert.NotContains(t, after, "icmAgentMemoryCapture")
+	assert.NotContains(t, after, "icm capture")
 	assert.Contains(t, after, "echo keep")
+	assert.Contains(t, after, "echo other-end")
 	assert.Contains(t, after, "customThing")
 	te.clearOutput()
 	require.Equal(t, 0, te.run("ai", "hook", "status"))
@@ -398,7 +398,7 @@ func TestCaptureHookRefusesNonJSON(t *testing.T) {
 
 func TestCaptureHookPrintIsValidJSON(t *testing.T) {
 	te := captureTestFixture(t)
-	for _, client := range []string{"claude", "codex", "gemini", "cursor"} {
+	for _, client := range []string{"claude", "gemini"} {
 		te.clearOutput()
 		require.Equal(t, 0, te.run("ai", "hook", "print", "--client", client))
 		var block map[string]any
@@ -409,10 +409,26 @@ func TestCaptureHookPrintIsValidJSON(t *testing.T) {
 		require.True(t, ok, client)
 		require.NotEmpty(t, entries, client)
 		command := entries[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string)
-		assert.Contains(t, command, "icm capture --client "+client, client)
-		assert.Contains(t, command, "--transcript", client)
-		assert.Contains(t, command, "--session-id", client)
+		assert.Equal(t, "icm capture --client "+client, command, client)
 	}
+	// Cursor uses .cursor/hooks.json with a flat camelCase event list.
+	te.clearOutput()
+	require.Equal(t, 0, te.run("ai", "hook", "print", "--client", "cursor"))
+	var cur map[string]any
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(te.stdout.String())), &cur))
+	assert.Equal(t, float64(1), cur["version"])
+	list, ok := cur["hooks"].(map[string]any)["sessionEnd"].([]any)
+	require.True(t, ok)
+	require.Len(t, list, 1)
+	assert.Equal(t, "icm capture --client cursor", list[0].(map[string]any)["command"].(string))
+	// Codex prints a TOML notify block.
+	te.clearOutput()
+	require.Equal(t, 0, te.run("ai", "hook", "print", "--client", "codex"))
+	assert.Contains(t, te.stdout.String(), `notify = ["icm", "capture", "--client", "codex"]`)
+	// Harnesses without a hook are refused with a clear message.
+	te.clearOutput()
+	require.Equal(t, 2, te.run("ai", "hook", "print", "--client", "vscode"))
+	assert.Contains(t, te.stderr.String(), "no capture hook")
 }
 
 func TestCaptureHookStatusJSON(t *testing.T) {
@@ -474,16 +490,11 @@ func TestCaptureAdapterCommandsResolvePlaceholders(t *testing.T) {
 	seen := map[string]bool{}
 	for _, ad := range out.Adapters {
 		seen[ad.Client] = true
-		assert.Contains(t, ad.Command, "icm capture", ad.Client)
-		assert.Contains(t, ad.Command, "--transcript", ad.Client)
-		// Every adapter names a session id, or the client is transcript-only.
-		if ad.Client == "claude" || ad.Client == "generic" {
-			assert.NotContains(t, ad.Command, "--session-id", ad.Client+" need not pass a session id")
-		} else {
-			assert.Contains(t, ad.Command, "--session-id", ad.Client)
+		assert.Contains(t, ad.Command, "icm capture --client "+ad.Client, ad.Client)
+		// Hook clients read the harness payload; no shell variables are needed.
+		if ad.Client != "vscode" && ad.Client != "agents" && ad.Client != "generic" {
+			assert.NotContains(t, ad.Command, "$", ad.Client+" hook command must not need shell vars")
 		}
-		// The command is for a harness hook, so it uses shell variables.
-		assert.Contains(t, ad.Command, "$", ad.Client+" adapter is for a harness hook with shell vars")
 	}
 	for _, want := range []string{"claude", "codex", "gemini", "cursor", "vscode", "agents", "generic"} {
 		assert.True(t, seen[want], "missing adapter %s", want)
@@ -493,8 +504,6 @@ func TestCaptureAdapterCommandsResolvePlaceholders(t *testing.T) {
 	require.Equal(t, 0, te.run("ai", "hook", "print", "--client", "claude"))
 	block := strings.TrimSpace(te.stdout.String())
 	require.Contains(t, block, "icm capture --client claude")
-	require.Contains(t, block, "--session-id")
-	require.Contains(t, block, "--transcript")
 }
 
 func TestCaptureRootHelp(t *testing.T) {
@@ -585,6 +594,139 @@ func TestCaptureDrainJSONHasStableKeys(t *testing.T) {
 	assert.Empty(t, res.Items)
 	assert.Equal(t, 0, res.Failed)
 	assert.Equal(t, 0, res.Queued)
+}
+
+func TestCaptureReadsHookPayloadFromStdin(t *testing.T) {
+	te := captureTestFixture(t)
+	payload := `{"session_id":"cc-1","transcript_path":"` + te.path("graphify-out/tx1.jsonl") + `","cwd":"` + te.root + `","hook_event_name":"SessionEnd","reason":"exit"}`
+	te.app.stdin = strings.NewReader(payload)
+	require.Equal(t, 0, te.run("capture", "--client", "claude"))
+	require.Len(t, queueItems(t, te), 1)
+	assert.Equal(t, "cc-1", queueItems(t, te)[0].SessionID)
+	assert.Equal(t, "claude", queueItems(t, te)[0].Client)
+
+	// Explicit flags win over the payload.
+	te.clearOutput()
+	te.app.stdin = strings.NewReader(payload)
+	require.Equal(t, 0, te.run("capture", "--client", "claude", "--transcript", te.path("graphify-out/tx2.jsonl"), "--session-id", "flag-1"))
+	items := queueItems(t, te)
+	require.Len(t, items, 2)
+	assert.Equal(t, "flag-1", items[1].SessionID)
+
+	// A payload with no transcript path is a skip, not an error: a hook must
+	// never block the agent.
+	te.clearOutput()
+	te.app.stdin = strings.NewReader(`{"conversation_id":"cu-1","hook_event_name":"sessionEnd"}`)
+	require.Equal(t, 0, te.run("capture", "--client", "cursor"))
+	assert.Contains(t, te.stdout.String(), "Skipped")
+	require.Len(t, queueItems(t, te), 2)
+
+	// Invalid JSON on stdin falls back to the normal usage error.
+	te.clearOutput()
+	te.app.stdin = strings.NewReader("not json")
+	require.Equal(t, 2, te.run("capture", "--client", "claude"))
+	assert.Contains(t, te.stderr.String(), "--transcript is required")
+}
+
+func TestCaptureCodexNotifyArgument(t *testing.T) {
+	te := captureTestFixture(t)
+	// No rollout file: the turn text becomes a small transcript in the repo.
+	notify := `{"type":"agent-turn-complete","turn-id":"t1","thread-id":"th-123","input-messages":["Fix the build"],"last-assistant-message":"Fixed the build and ran tests."}`
+	require.Equal(t, 0, te.run("capture", "--client", "codex", notify))
+	items := queueItems(t, te)
+	require.Len(t, items, 1)
+	assert.Equal(t, "th-123", items[0].SessionID)
+	assert.Equal(t, "codex", items[0].Client)
+	assert.Contains(t, items[0].Transcript, filepath.Join("graphify-out", "ai", "inbox"))
+	body := te.read("graphify-out/ai/inbox/codex-th-123.txt")
+	assert.Contains(t, body, "User: Fix the build")
+	assert.Contains(t, body, "Assistant: Fixed the build and ran tests.")
+
+	// A rollout file for the thread wins over the turn text.
+	rollout := filepath.Join(te.home, ".codex", "sessions", "2026", "12", "30", "rollout-2026-12-30T10-00-00-th-456.jsonl")
+	require.NoError(t, te.app.fs.MkdirAll(filepath.Dir(rollout), 0o755))
+	require.NoError(t, te.app.fs.WriteFile(rollout, []byte(`{"type":"user","message":{"role":"user","content":"Use the rollout"}}`+"\n"), 0o644))
+	notify2 := `{"type":"agent-turn-complete","thread-id":"th-456","input-messages":["fallback text"],"last-assistant-message":"done"}`
+	te.clearOutput()
+	require.Equal(t, 0, te.run("capture", "--client", "codex", notify2))
+	items = queueItems(t, te)
+	require.Len(t, items, 2)
+	assert.Contains(t, items[1].Transcript, "rollout-2026-12-30T10-00-00-th-456.jsonl")
+}
+
+func TestCaptureHookInstallCodexToml(t *testing.T) {
+	te := captureTestFixture(t)
+	te.write(".codex/config.toml", "model = \"gpt-5\"\n")
+	require.Equal(t, 0, te.run("ai", "hook", "install", "--client", "codex"), "stderr: %s", te.stderr.String())
+	text := te.read(".codex/config.toml")
+	assert.Contains(t, text, "model = \"gpt-5\"", "other TOML settings must be kept")
+	assert.Contains(t, text, `notify = ["icm", "capture", "--client", "codex"]`)
+	assert.NotContains(t, text, "{", "Codex config must stay TOML")
+	// Installing twice keeps one notify line.
+	te.clearOutput()
+	require.Equal(t, 0, te.run("ai", "hook", "install", "--client", "codex"))
+	assert.Equal(t, 1, strings.Count(te.read(".codex/config.toml"), "notify ="))
+	// Status sees it, uninstall removes only the managed block.
+	te.clearOutput()
+	status := te.app.cmdAIHookStatus(te.root, []string{"--json"})
+	require.Equal(t, 0, status)
+	assert.Contains(t, te.stdout.String(), `"client": "codex"`)
+	assert.Contains(t, te.stdout.String(), `"installed": true`)
+	te.clearOutput()
+	require.Equal(t, 0, te.run("ai", "hook", "uninstall", "--client", "codex"))
+	after := te.read(".codex/config.toml")
+	assert.NotContains(t, after, "notify")
+	assert.Contains(t, after, "model = \"gpt-5\"")
+
+	// A foreign notify setting is refused and left alone.
+	te.write(".codex/config.toml", "model = \"gpt-5\"\nnotify = [\"/usr/bin/other\"]\n")
+	te.clearOutput()
+	require.Equal(t, 1, te.run("ai", "hook", "install", "--client", "codex"))
+	assert.Contains(t, te.stderr.String(), "already has a notify setting")
+	assert.Contains(t, te.read(".codex/config.toml"), "/usr/bin/other")
+}
+
+func TestCaptureHookInstallCursorHooksJSON(t *testing.T) {
+	te := captureTestFixture(t)
+	te.write(".cursor/hooks.json", `{"version":1,"hooks":{"afterFileEdit":[{"command":"echo keep"}],"sessionEnd":[{"command":"echo other-end"}]}}`)
+	require.Equal(t, 0, te.run("ai", "hook", "install", "--client", "cursor"), "stderr: %s", te.stderr.String())
+	text := te.read(".cursor/hooks.json")
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal([]byte(text), &doc))
+	assert.Equal(t, float64(1), doc["version"])
+	hooks := doc["hooks"].(map[string]any)
+	assert.Contains(t, text, "echo keep")
+	assert.Contains(t, text, "echo other-end")
+	end := hooks["sessionEnd"].([]any)
+	require.Len(t, end, 2)
+	assert.Equal(t, "icm capture --client cursor", end[1].(map[string]any)["command"].(string))
+	// No extra top-level key: Cursor validates its hooks file schema.
+	assert.NotContains(t, doc, managedCaptureMarker)
+	// Idempotent.
+	te.clearOutput()
+	require.Equal(t, 0, te.run("ai", "hook", "install", "--client", "cursor"))
+	assert.Equal(t, 1, strings.Count(te.read(".cursor/hooks.json"), "icm capture --client cursor"))
+	// Uninstall keeps other hooks and the version.
+	te.clearOutput()
+	require.Equal(t, 0, te.run("ai", "hook", "uninstall", "--client", "cursor"))
+	after := te.read(".cursor/hooks.json")
+	assert.NotContains(t, after, "icm capture")
+	assert.Contains(t, after, "echo keep")
+	assert.Contains(t, after, "echo other-end")
+	assert.Contains(t, after, `"version": 1`)
+}
+
+func TestCaptureHookInstallRefusesManualClients(t *testing.T) {
+	te := captureTestFixture(t)
+	for _, client := range []string{"vscode", "agents", "generic"} {
+		te.clearOutput()
+		assert.Equal(t, 2, te.run("ai", "hook", "install", "--client", client), client)
+		assert.Contains(t, te.stderr.String(), "no capture hook", client)
+	}
+	assert.False(t, te.exists(".claude/settings.json"), "manual clients must not write Claude settings")
+	te.clearOutput()
+	require.Equal(t, 0, te.run("ai", "hook", "uninstall", "--client", "vscode"))
+	assert.Contains(t, te.stdout.String(), "not installed")
 }
 
 func TestCaptureAdaptersTableIncludesNeedsHook(t *testing.T) {

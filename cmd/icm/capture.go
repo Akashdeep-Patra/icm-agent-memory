@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -433,15 +434,144 @@ func (a *app) drainCaptureQueue(root string, limit int, dryRun bool) (captureDra
 	return res, nil
 }
 
+// hookPayload is the JSON a harness sends to a capture hook. Claude Code and
+// Gemini CLI send it on standard input. Codex notify passes it as the last
+// argument. Cursor and other harnesses are accepted when they carry a
+// transcript path.
+type hookPayload struct {
+	SessionID            string
+	TranscriptPath       string
+	LastAssistantMessage string
+	InputMessages        []string
+}
+
+// parseHookPayload accepts snake_case and camelCase keys because harnesses
+// differ. Unknown fields are ignored.
+func parseHookPayload(raw string) (hookPayload, bool) {
+	var m map[string]any
+	if err := json.Unmarshal([]byte(raw), &m); err != nil {
+		return hookPayload{}, false
+	}
+	str := func(keys ...string) string {
+		for _, k := range keys {
+			if v, ok := m[k].(string); ok && strings.TrimSpace(v) != "" {
+				return strings.TrimSpace(v)
+			}
+		}
+		return ""
+	}
+	p := hookPayload{
+		SessionID:            str("session_id", "sessionId", "conversation_id", "conversationId", "thread-id", "thread_id", "threadId"),
+		TranscriptPath:       str("transcript_path", "transcriptPath"),
+		LastAssistantMessage: str("last-assistant-message", "last_assistant_message", "lastAssistantMessage"),
+	}
+	for _, key := range []string{"input-messages", "input_messages", "inputMessages"} {
+		if list, ok := m[key].([]any); ok {
+			for _, it := range list {
+				if s, ok := it.(string); ok && strings.TrimSpace(s) != "" {
+					p.InputMessages = append(p.InputMessages, strings.TrimSpace(s))
+				}
+			}
+		}
+	}
+	if len(p.InputMessages) == 0 {
+		if s := str("prompt", "text"); s != "" {
+			p.InputMessages = []string{s}
+		}
+	}
+	return p, true
+}
+
+// readHookInput reads the hook payload on standard input. A terminal or nil
+// reader returns empty, so a human running the command is never blocked.
+func (a *app) readHookInput() string {
+	if a.stdin == nil {
+		return ""
+	}
+	if f, ok := a.stdin.(*os.File); ok {
+		if info, err := f.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
+			return ""
+		}
+	}
+	data, err := io.ReadAll(io.LimitReader(a.stdin, 1<<20))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
+}
+
+// findCodexTranscript locates the Codex rollout file for a thread id under
+// the user's Codex sessions folder. Codex notify carries no transcript path.
+func (a *app) findCodexTranscript(threadID string) string {
+	threadID = strings.TrimSpace(threadID)
+	if threadID == "" {
+		return ""
+	}
+	home, err := a.homeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	base := filepath.Join(home, ".codex", "sessions")
+	found := ""
+	_ = a.fs.WalkDir(base, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d == nil || d.IsDir() {
+			return nil
+		}
+		if found == "" && strings.HasSuffix(d.Name(), ".jsonl") && strings.Contains(d.Name(), threadID) {
+			found = path
+		}
+		return nil
+	})
+	return found
+}
+
+// writeSyntheticTranscript saves the turn text from a notify payload as a
+// small transcript, so a harness with no transcript file still captures.
+func (a *app) writeSyntheticTranscript(root, client, sessionID string, p hookPayload) string {
+	lines := []string{}
+	for _, m := range p.InputMessages {
+		lines = append(lines, "User: "+m)
+	}
+	if p.LastAssistantMessage != "" {
+		lines = append(lines, "Assistant: "+p.LastAssistantMessage)
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	id := sessionID
+	if id == "" {
+		id = "notify"
+	}
+	safe := strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			return r
+		}
+		return '-'
+	}, id)
+	if len(safe) > 60 {
+		safe = safe[:60]
+	}
+	path := filepath.Join(root, "graphify-out", "ai", "inbox", normalizeClient(client)+"-"+safe+".txt")
+	if err := a.writeFileAtomic(path, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		return ""
+	}
+	return path
+}
+
 // cmdAICapture implements the hook entry point. Default is queue only.
 // --drain drains pending items after queueing. --json prints the result.
 func (a *app) cmdICMCapture(root string, args []string) int {
 
-	var client, transcript, sessionID, source string
+	var client, transcript, sessionID, source, positional string
 	drain := false
 	limit := 0
 	asJSON := false
 	for i := 0; i < len(args); i++ {
+		if strings.HasPrefix(strings.TrimSpace(args[i]), "{") && positional == "" {
+			// Codex notify appends its JSON payload as the last argument.
+			positional = args[i]
+			continue
+		}
 		switch {
 		case strings.HasPrefix(args[i], "--client"):
 			v, ni, ok, err := flagValue(args, i, "client")
@@ -488,7 +618,8 @@ func (a *app) cmdICMCapture(root string, args []string) int {
 		case args[i] == "--json":
 			asJSON = true
 		case args[i] == "--help" || args[i] == "-h":
-			fmt.Fprintln(a.stdout, "usage: icm capture --client C --transcript FILE [--session-id ID] [--source S] [--drain [--limit N]] [--json]")
+			fmt.Fprintln(a.stdout, "usage: icm capture --client C [--transcript FILE] [--session-id ID] [--source S] [--drain [--limit N]] [--json]")
+			fmt.Fprintln(a.stdout, "Without --transcript, icm reads a hook JSON payload from stdin, or a trailing JSON argument (Codex notify).")
 			return 0
 		default:
 			fmt.Fprintf(a.stderr, "error: unknown argument: %s\n", args[i])
@@ -499,7 +630,40 @@ func (a *app) cmdICMCapture(root string, args []string) int {
 		client = "unknown"
 	}
 
+	// Hook payloads replace missing flags. Explicit flags still win.
+	payloadRaw := strings.TrimSpace(positional)
+	if payloadRaw == "" {
+		payloadRaw = a.readHookInput()
+	}
+	sawPayload := false
+	if payloadRaw != "" {
+		if p, ok := parseHookPayload(payloadRaw); ok {
+			sawPayload = true
+			if transcript == "" {
+				transcript = p.TranscriptPath
+			}
+			if sessionID == "" {
+				sessionID = p.SessionID
+			}
+			if transcript == "" && normalizeClient(client) == "codex" {
+				transcript = a.findCodexTranscript(p.SessionID)
+			}
+			if transcript == "" {
+				transcript = a.writeSyntheticTranscript(root, client, sessionID, p)
+			}
+		}
+	}
+
 	if transcript == "" {
+		if sawPayload {
+			// A hook must never block the agent. Nothing to capture is a skip.
+			if asJSON {
+				fmt.Fprintln(a.stdout, memJSON(map[string]any{"queued": false, "skipped": true, "reason": "no transcript path in hook payload"}))
+			} else {
+				fmt.Fprintln(a.stdout, "Skipped: no transcript path in hook payload")
+			}
+			return 0
+		}
 		fmt.Fprintln(a.stderr, "error: --transcript is required")
 		return 2
 	}
@@ -736,51 +900,52 @@ func captureAdapters() []captureAdapter {
 			Client: "claude", Label: "Claude Code",
 			Events:    []string{"SessionEnd", "Stop"},
 			NeedsHook: true,
-			Command:   "icm capture --client claude --transcript \"$TRANSCRIPT\"",
+			Command:   "icm capture --client claude",
+			Note:      "SessionEnd hook: reads the hook JSON on stdin (session_id, transcript_path).",
 		},
 		{
 			Client: "codex", Label: "Codex",
-			Events:    []string{"turn_end", "session_end"},
+			Events:    []string{"agent-turn-complete"},
 			NeedsHook: true,
-			Command:   "icm capture --client codex --session-id \"$CODEX_SESSION_ID\" --transcript \"$CODEX_TRANSCRIPT\"",
-			Note:      "Uses the session/rollout file path when the harness exposes one; otherwise manual capture.",
+			Command:   "icm capture --client codex",
+			Note:      "notify program: reads the JSON argument and the rollout file for the thread-id, or saves the turn text.",
 		},
 		{
 			Client: "gemini", Label: "Gemini CLI",
-			Events:    []string{"session_end"},
+			Events:    []string{"SessionEnd"},
 			NeedsHook: true,
-			Command:   "icm capture --client gemini --session-id \"$GEMINI_SESSION_ID\" --transcript \"$GEMINI_TRANSCRIPT\"",
-			Note:      "Passes the exported transcript path; the core never reads the session store.",
+			Command:   "icm capture --client gemini",
+			Note:      "SessionEnd hook: reads the hook JSON on stdin (session_id, transcript_path).",
 		},
 		{
 			Client: "cursor", Label: "Cursor",
-			Events:    []string{"agent_stop", "session_end"},
+			Events:    []string{"sessionEnd", "stop"},
 			NeedsHook: true,
-			Command:   "icm capture --client cursor --session-id \"$CURSOR_SESSION_ID\" --transcript \"$CURSOR_TRANSCRIPT\"",
-			Note:      "Falls back to manual capture when the harness exposes no transcript path.",
+			Command:   "icm capture --client cursor",
+			Note:      "sessionEnd hook: reads the hook JSON on stdin when it carries transcript_path; otherwise skip.",
 		},
 		{
 			Client: "vscode", Label: "VS Code extension",
 			Events:    []string{"extension_session_end"},
 			NeedsHook: false,
-			Command:   "icm capture --client vscode --session-id \"$ICM_SESSION_ID\" --transcript \"$ICM_TRANSCRIPT\"",
+			Command:   "icm capture --client vscode --transcript FILE",
 			Note:      "The extension calls this directly or uses session_save with no provider call.",
 		},
 		{
 			Client: "agents", Label: "AGENTS.md / agents",
 			Events:    []string{"manual"},
 			NeedsHook: false,
-			Command:   "icm capture --client agents --session-id \"$ICM_SESSION_ID\" --transcript \"$ICM_TRANSCRIPT\"",
+			Command:   "icm capture --client agents --transcript FILE",
 			Manual:    true,
-			Note:      "Repo convention: explicit capture or a session file in the repo.",
+			Note:      "Repo convention: explicit capture or the MCP session_save tool.",
 		},
 		{
 			Client: "generic", Label: "Generic",
 			Events:    []string{"manual"},
 			NeedsHook: false,
-			Command:   "icm capture --client generic --transcript \"$ICM_TRANSCRIPT\"",
+			Command:   "icm capture --client generic --transcript FILE",
 			Manual:    true,
-			Note:      "Works with any harness that can hand over a transcript path.",
+			Note:      "Works with any harness that can hand over a transcript path or a JSON payload.",
 		},
 	}
 }
@@ -826,29 +991,68 @@ func (a *app) cmdAICaptureAdapters(asJSON bool) int {
 	return 0
 }
 
-// captureHookBlock builds a Claude Code settings hook block for one client.
-func captureHookBlock(client, sessionIDExpr, transcriptExpr string) map[string]any {
-	command := fmt.Sprintf("icm capture --client %s --session-id %s --transcript %s",
-		normalizeClient(client), sessionIDExpr, transcriptExpr)
+// captureHookCommand is the command a harness hook runs. The hook sends its
+// JSON payload on standard input (Claude Code, Gemini CLI, Cursor) or as the
+// last argument (Codex notify), so no environment variables are needed.
+func captureHookCommand(client string) string {
+	return "icm capture --client " + normalizeClient(client)
+}
+
+// captureHookBlock builds the settings block for JSON-based harnesses.
+// Claude Code and Gemini CLI use the nested SessionEnd shape. Cursor uses
+// .cursor/hooks.json with a flat camelCase event list. Codex uses TOML and
+// is handled by installCodexNotify.
+func captureHookBlock(client string) map[string]any {
+	cmd := captureHookCommand(client)
+	if normalizeClient(client) == "cursor" {
+		return map[string]any{
+			"version": 1,
+			"hooks": map[string]any{
+				"sessionEnd": []any{map[string]any{"command": cmd, "timeout": 30}},
+			},
+		}
+	}
 	return map[string]any{
 		"hooks": map[string]any{
 			"SessionEnd": []any{map[string]any{
 				"hooks": []any{map[string]any{
 					"type":    "command",
-					"command": command,
+					"command": cmd,
 				}},
 			}},
 		},
 	}
 }
 
-// managedCaptureMarker delimits the block that icm owns in settings files.
+// managedCaptureMarker marks a settings file that icm owns a hook in. Cursor
+// uses a strict schema, so its file is detected by the command text only.
 const managedCaptureMarker = "icmAgentMemoryCapture"
 
+const (
+	codexBlockBegin = "# >>> icm-agent-memory managed block >>>"
+	codexBlockEnd   = "# <<< icm-agent-memory managed block <<<"
+)
+
+// codexNotifyBlock is the TOML block for Codex. notify is an argv array and
+// Codex appends one JSON argument at run time.
+func codexNotifyBlock() string {
+	return codexBlockBegin + "\n" +
+		`notify = ["icm", "capture", "--client", "codex"]` + "\n" +
+		codexBlockEnd + "\n"
+}
+
 func captureHookJSON(client string) []byte {
-	block := captureHookBlock(client, "\"$ICM_SESSION_ID\"", "\"$ICM_TRANSCRIPT\"")
-	data, _ := json.MarshalIndent(block, "", "  ")
+	if normalizeClient(client) == "codex" {
+		return []byte(codexNotifyBlock())
+	}
+	data, _ := json.MarshalIndent(captureHookBlock(client), "", "  ")
 	return append(data, '\n')
+}
+
+// manualHookMessage explains why a harness has no capture hook and what to
+// use instead.
+func manualHookMessage(client string) string {
+	return fmt.Sprintf("client %s has no capture hook; use MCP session_save or: icm capture --client %s --transcript FILE", client, normalizeClient(client))
 }
 
 // cmdAIHook implements install/status/uninstall/dry-run for hook blocks.
@@ -883,19 +1087,23 @@ func aiHookUsage() string {
 
 Commands:
   install --client C [--settings PATH] [--dry-run] [--force]
-                      Add the managed capture hook block to a settings file.
-                      Existing content outside the managed block is kept.
+                      Add the managed capture hook for the client.
+                      Claude Code, Gemini CLI: JSON settings hook (SessionEnd).
+                      Cursor: .cursor/hooks.json (sessionEnd).
+                      Codex: notify line in .codex/config.toml.
+                      Existing settings and other hooks are kept.
   uninstall --client C [--settings PATH] [--dry-run]
-                      Remove only the managed capture block.
-  status [--settings PATH]
-                      Show whether each client has a managed capture block.
+                      Remove only the managed capture hook.
+  status [--settings PATH] [--json]
+                      Show whether each client has a managed capture hook.
   print --client C     Print the hook block without writing.
 
 Options:
-  --client C      claude, codex, gemini, cursor, vscode, agents, generic
-  --settings P    settings file (default: harness settings path or .claude/settings.json)
+  --client C      claude, codex, gemini, cursor (vscode, agents, generic have no hook)
+  --settings P    settings file (default: .claude/settings.json, .gemini/settings.json,
+                  .cursor/hooks.json, or .codex/config.toml)
   --dry-run       print the change and write nothing
-  --force         allow replacing a block that is not marked as icm-owned
+  --force         kept for compatibility; invalid settings files are still refused
 `
 }
 
@@ -908,9 +1116,9 @@ func defaultSettingsPath(client string) string {
 	case "gemini":
 		return filepath.Join(".gemini", "settings.json")
 	case "cursor":
-		return filepath.Join(".cursor", "settings.json")
+		return filepath.Join(".cursor", "hooks.json")
 	default:
-		return filepath.Join(".claude", "settings.json")
+		return ""
 	}
 }
 
@@ -948,19 +1156,27 @@ func (a *app) cmdAIHookInstall(root string, args []string) int {
 		fmt.Fprintln(a.stderr, "error: --client is required")
 		return 2
 	}
-	if _, ok := captureAdapterByClient(client); !ok {
+	client = normalizeClient(client)
+	if ad, ok := captureAdapterByClient(client); !ok {
 		// The adapter table is a convenience, not a permission list. The core
 		// still accepts a labelled client so a new harness can queue first.
 		if !validCaptureClient(client) {
 			fmt.Fprintf(a.stderr, "error: unknown client %q (use a harness name or generic)\n", client)
 			return 2
 		}
+	} else if !ad.NeedsHook {
+		fmt.Fprintf(a.stderr, "%s\n", manualHookMessage(client))
+		return 2
 	}
 	if settingsPath == "" {
 		settingsPath = defaultSettingsPath(client)
 	}
 	settingsPath = resolveRootPath(root, settingsPath)
+	if client == "codex" {
+		return a.installCodexNotify(settingsPath, dryRun)
+	}
 	block := captureHookJSON(client)
+	needle := captureHookCommand(client)
 
 	existing, err := a.fs.ReadFile(settingsPath)
 	if err != nil && !os.IsNotExist(err) {
@@ -979,24 +1195,29 @@ func (a *app) cmdAIHookInstall(root string, args []string) int {
 			return 1
 		}
 	}
-	// Merge the capture hooks. Re-adding a managed block replaces the older one
-	// so a client keeps exactly one hook.
-	blockDoc := map[string]any{}
-	if err := json.Unmarshal(block, &blockDoc); err != nil {
-		fmt.Fprintf(a.stderr, "error: internal hook block: %v\n", err)
-		return 1
+	hooks, ok := doc["hooks"].(map[string]any)
+	if !ok {
+		hooks = map[string]any{}
+		doc["hooks"] = hooks
 	}
-	if existingHooks, ok := blockDoc["hooks"].(map[string]any); ok {
-		hooks, ok := doc["hooks"].(map[string]any)
-		if !ok {
-			hooks = map[string]any{}
-			doc["hooks"] = hooks
+	if client == "cursor" {
+		if _, ok := doc["version"]; !ok {
+			doc["version"] = 1
 		}
-		for event, entries := range existingHooks {
-			hooks[event] = entries
-		}
+		list, _ := hooks["sessionEnd"].([]any)
+		kept, _ := keepOtherHookEntries(list, needle)
+		kept = append(kept, map[string]any{"command": needle, "timeout": 30})
+		hooks["sessionEnd"] = kept
+	} else {
+		// Keep every other SessionEnd hook. One managed entry per client.
+		list, _ := hooks["SessionEnd"].([]any)
+		kept, _ := keepOtherHookEntries(list, needle)
+		kept = append(kept, map[string]any{
+			"hooks": []any{map[string]any{"type": "command", "command": needle}},
+		})
+		hooks["SessionEnd"] = kept
+		doc[managedCaptureMarker] = true
 	}
-	doc[managedCaptureMarker] = true
 	merged, mErr := json.MarshalIndent(doc, "", "  ")
 	if mErr != nil {
 		fmt.Fprintln(a.stderr, "error:", mErr)
@@ -1006,8 +1227,80 @@ func (a *app) cmdAIHookInstall(root string, args []string) int {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}
-	fmt.Fprintf(a.stdout, "installed capture hook for %s in %s\n", normalizeClient(client), settingsPath)
+	fmt.Fprintf(a.stdout, "installed capture hook for %s in %s\n", client, settingsPath)
 	return 0
+}
+
+// keepOtherHookEntries returns the hook entries that are not ours, and
+// whether one of ours was already in the list.
+func keepOtherHookEntries(list []any, needle string) ([]any, bool) {
+	kept := make([]any, 0, len(list))
+	present := false
+	for _, e := range list {
+		if hookEntryHasCommand(e, needle) {
+			present = true
+			continue
+		}
+		kept = append(kept, e)
+	}
+	return kept, present
+}
+
+// installCodexNotify adds a managed notify block to config.toml. It keeps all
+// other lines and refuses to replace a notify setting that icm does not own.
+func (a *app) installCodexNotify(settingsPath string, dryRun bool) int {
+	existing, err := a.fs.ReadFile(settingsPath)
+	if err != nil && !os.IsNotExist(err) {
+		fmt.Fprintln(a.stderr, "error:", err)
+		return 1
+	}
+	text := string(existing)
+	block := codexNotifyBlock()
+	if strings.Contains(text, codexBlockBegin) {
+		start := strings.Index(text, codexBlockBegin)
+		if endRel := strings.Index(text[start:], codexBlockEnd); endRel >= 0 {
+			end := start + endRel + len(codexBlockEnd)
+			if end < len(text) && text[end] == '\n' {
+				end++
+			}
+			text = text[:start] + block + text[end:]
+		} else {
+			text = strings.TrimRight(text, "\n") + "\n" + block
+		}
+	} else {
+		if hasNotifyKey(text) {
+			fmt.Fprintf(a.stderr, "error: %s already has a notify setting; not changed\n", settingsPath)
+			return 1
+		}
+		if strings.TrimSpace(text) == "" {
+			text = block
+		} else {
+			text = strings.TrimRight(text, "\n") + "\n\n" + block
+		}
+	}
+	if dryRun {
+		fmt.Fprintf(a.stdout, "would update %s\n%s\n", settingsPath, block)
+		return 0
+	}
+	if err := a.writeFileAtomic(settingsPath, []byte(text), 0o644); err != nil {
+		fmt.Fprintln(a.stderr, "error:", err)
+		return 1
+	}
+	fmt.Fprintf(a.stdout, "installed capture notify for codex in %s\n", settingsPath)
+	return 0
+}
+
+func hasNotifyKey(text string) bool {
+	for _, line := range strings.Split(text, "\n") {
+		t := strings.TrimSpace(line)
+		if strings.HasPrefix(t, "#") {
+			continue
+		}
+		if strings.HasPrefix(t, "notify") && strings.Contains(t, "=") {
+			return true
+		}
+	}
+	return false
 }
 
 // resolveRootPath makes a relative settings path absolute under root. An
@@ -1133,10 +1426,22 @@ func (a *app) cmdAIHookUninstall(root string, args []string) int {
 		fmt.Fprintln(a.stderr, "error: --client is required")
 		return 2
 	}
+	client = normalizeClient(client)
+	if ad, ok := captureAdapterByClient(client); ok && !ad.NeedsHook {
+		fmt.Fprintln(a.stdout, "not installed: client has no capture hook")
+		return 0
+	}
 	if settingsPath == "" {
 		settingsPath = defaultSettingsPath(client)
 	}
+	if settingsPath == "" {
+		fmt.Fprintln(a.stdout, "not installed: client has no capture hook")
+		return 0
+	}
 	settingsPath = resolveRootPath(root, settingsPath)
+	if client == "codex" {
+		return a.uninstallCodexNotify(settingsPath, dryRun)
+	}
 	data, err := a.fs.ReadFile(settingsPath)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -1147,17 +1452,33 @@ func (a *app) cmdAIHookUninstall(root string, args []string) int {
 		return 1
 	}
 	text := string(data)
-	if !strings.Contains(text, managedCaptureMarker) {
+	needle := captureHookCommand(client)
+	if !strings.Contains(text, managedCaptureMarker) && !strings.Contains(text, needle) {
 		fmt.Fprintf(a.stdout, "not installed: %s\n", settingsPath)
 		return 0
 	}
-	// The marker is a JSON key. Remove it and its value, remove the hook entry
-	// that install added, then re-marshal so the file stays valid and other
-	// settings are kept.
+	// Remove the marker key and only the hook entries that call our command.
+	// Everything else in the file stays as it was.
 	updated := ""
 	if strings.TrimSpace(text) != "" {
 		if doc := docWithKeyRemoved(text, managedCaptureMarker); doc != nil {
-			removeManagedHookEntries(doc, client)
+			if hooks, ok := doc["hooks"].(map[string]any); ok {
+				for event, raw := range hooks {
+					list, ok := raw.([]any)
+					if !ok {
+						continue
+					}
+					kept, _ := keepOtherHookEntries(list, needle)
+					if len(kept) == 0 {
+						delete(hooks, event)
+					} else {
+						hooks[event] = kept
+					}
+				}
+				if len(hooks) == 0 {
+					delete(doc, "hooks")
+				}
+			}
 			if data, mErr := json.MarshalIndent(doc, "", "  "); mErr == nil {
 				updated = string(data) + "\n"
 			}
@@ -1174,7 +1495,48 @@ func (a *app) cmdAIHookUninstall(root string, args []string) int {
 		fmt.Fprintln(a.stderr, "error:", err)
 		return 1
 	}
-	fmt.Fprintf(a.stdout, "uninstalled capture hook for %s from %s\n", normalizeClient(client), settingsPath)
+	fmt.Fprintf(a.stdout, "uninstalled capture hook for %s from %s\n", client, settingsPath)
+	return 0
+}
+
+// uninstallCodexNotify removes only the managed notify block from config.toml.
+func (a *app) uninstallCodexNotify(settingsPath string, dryRun bool) int {
+	data, err := a.fs.ReadFile(settingsPath)
+	if err != nil {
+		if os.IsNotExist(err) {
+			fmt.Fprintf(a.stdout, "not installed: %s\n", settingsPath)
+			return 0
+		}
+		fmt.Fprintln(a.stderr, "error:", err)
+		return 1
+	}
+	text := string(data)
+	if !strings.Contains(text, codexBlockBegin) {
+		fmt.Fprintf(a.stdout, "not installed: %s\n", settingsPath)
+		return 0
+	}
+	start := strings.Index(text, codexBlockBegin)
+	if endRel := strings.Index(text[start:], codexBlockEnd); endRel >= 0 {
+		end := start + endRel + len(codexBlockEnd)
+		if end < len(text) && text[end] == '\n' {
+			end++
+		}
+		text = strings.TrimRight(text[:start]+text[end:], "\n")
+	} else {
+		text = strings.TrimRight(text[:start], "\n")
+	}
+	if text != "" {
+		text += "\n"
+	}
+	if dryRun {
+		fmt.Fprintf(a.stdout, "would update %s (remove managed block)\n", settingsPath)
+		return 0
+	}
+	if err := a.writeFileAtomic(settingsPath, []byte(text), 0o644); err != nil {
+		fmt.Fprintln(a.stderr, "error:", err)
+		return 1
+	}
+	fmt.Fprintf(a.stdout, "uninstalled capture notify for codex from %s\n", settingsPath)
 	return 0
 }
 
@@ -1205,9 +1567,18 @@ func (a *app) cmdAIHookStatus(root string, args []string) int {
 		if path == "" {
 			path = defaultSettingsPath(client)
 		}
-		path = resolveRootPath(root, path)
-		data, err := a.fs.ReadFile(path)
-		installed := err == nil && strings.Contains(string(data), managedCaptureMarker)
+		installed := false
+		if path != "" {
+			path = resolveRootPath(root, path)
+			if data, err := a.fs.ReadFile(path); err == nil {
+				text := string(data)
+				if client == "codex" {
+					installed = strings.Contains(text, codexBlockBegin)
+				} else {
+					installed = strings.Contains(text, captureHookCommand(client))
+				}
+			}
+		}
 		out = append(out, map[string]any{
 			"client":    client,
 			"settings":  path,
@@ -1251,11 +1622,15 @@ func (a *app) cmdAIHookPrint(root string, args []string) int {
 		fmt.Fprintln(a.stderr, "error: --client is required")
 		return 2
 	}
+	client = normalizeClient(client)
 	if _, ok := captureAdapterByClient(client); !ok {
 		if !validCaptureClient(client) {
 			fmt.Fprintf(a.stderr, "error: unknown client %q (use a harness name or generic)\n", client)
 			return 2
 		}
+	} else if ad, _ := captureAdapterByClient(client); !ad.NeedsHook {
+		fmt.Fprintln(a.stderr, manualHookMessage(client))
+		return 2
 	}
 	fmt.Fprint(a.stdout, string(captureHookJSON(client)))
 	return 0

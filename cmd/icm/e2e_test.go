@@ -818,12 +818,12 @@ func TestE2ECaptureHookAndQueueBinaryFlow(t *testing.T) {
 	command := entries[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string)
 	assert.Contains(t, command, "icm capture --client claude")
 
-	// Run the hook command from the settings file with the compiled binary.
-	hookCmd := strings.ReplaceAll(command, `"$ICM_SESSION_ID"`, "s-hook")
-	hookCmd = strings.ReplaceAll(hookCmd, `"$ICM_TRANSCRIPT"`, filepath.Join(c.repo, "tx2.jsonl"))
-	argv := splitHookCommand(hookCmd)
-	require.Equal(t, "icm", argv[0])
-	res = c.run(c.repo, env, argv[1:]...)
+	// Run the hook command from the settings file with the compiled binary,
+	// like Claude Code does: the payload arrives as JSON on stdin.
+	argv := strings.Fields(command)
+	require.Equal(t, []string{"icm", "capture", "--client", "claude"}, argv)
+	payload := `{"session_id":"s-hook","transcript_path":"` + filepath.Join(c.repo, "tx2.jsonl") + `","cwd":"` + c.repo + `","hook_event_name":"SessionEnd","reason":"exit"}`
+	res = c.runInput(c.repo, env, payload, argv[1:]...)
 	require.Equal(t, 0, res.exitCode, res.stderr)
 	assert.Contains(t, res.stdout, "Queued")
 
