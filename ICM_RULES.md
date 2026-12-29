@@ -44,6 +44,7 @@ icm graph path <from> <to>                          # shortest graph path
 icm graph explain <symbol>                          # inspect one symbol and its edges
 icm graph export html                               # interactive visualization
 icm hook install                                    # optional git post-commit cleanup
+icm ai hook install --client claude                 # optional AI capture hook (opt-in, edits .claude/settings.json)
 ```
 
 ## Guardrails

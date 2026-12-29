@@ -58,6 +58,8 @@ Commands:
   skills <command>            Read-only skill inventory, diff, and explicit copy (no argument shows help)
   knowledge                   Show memory grouped by topic
   ai <command>                Opt-in AI summaries and memory proposals (no argument shows help)
+  capture --client C --transcript FILE
+                              Queue one transcript for the AI pipeline and exit (used by hooks)
   summarize <file>            Summarize a transcript with the chosen AI provider
   ui [--port 8765] [--no-open] Workspace UI on 127.0.0.1 (memory, graph, handoffs, stages, skills, sessions)
   mcp                         Run an optional local MCP server on stdin/stdout (no network)
@@ -130,6 +132,8 @@ func (a *app) run(args []string) int {
 		return a.cmdKnowledge(root, rest)
 	case "ai":
 		return a.cmdAI(root, rest)
+	case "capture":
+		return a.cmdICMCapture(root, rest)
 	case "summarize":
 		return a.cmdSummarize(root, rest)
 	case "ui", "serve":

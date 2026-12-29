@@ -48,7 +48,25 @@ func (a aferoFS) CreateExclusive(name string, data []byte, perm os.FileMode) err
 func (a aferoFS) Remove(name string) error    { return a.fs.Remove(name) }
 func (a aferoFS) RemoveAll(path string) error { return a.fs.RemoveAll(path) }
 func (a aferoFS) Rename(oldpath, newpath string) error {
-	return a.fs.Rename(oldpath, newpath)
+	// Rename on afero needs both paths in the same in-memory filesystem. Copy
+	// the bytes first so a rename never silently leaves the old file behind.
+	// Keep the source mode, as a real rename does.
+	data, err := afero.ReadFile(a.fs, oldpath)
+	if err != nil {
+		return err
+	}
+	mode := os.FileMode(0o644)
+	if info, statErr := a.fs.Stat(oldpath); statErr == nil {
+		mode = info.Mode().Perm()
+	}
+	if err := a.fs.MkdirAll(filepath.Dir(newpath), 0o755); err != nil {
+		return err
+	}
+	if err := afero.WriteFile(a.fs, newpath, data, mode); err != nil {
+		return err
+	}
+	_ = a.fs.Remove(oldpath)
+	return nil
 }
 func (a aferoFS) ReadDir(name string) ([]fs.DirEntry, error) {
 	infos, err := afero.ReadDir(a.fs, name)
@@ -84,6 +102,24 @@ type testEnv struct {
 	home     string
 	env      map[string]string
 	commands []recordedCommand
+}
+
+// aiSetupCommandWith configures the command provider and adds fixed provider
+// arguments such as a reply and a prompt file.
+func aiSetupCommandWith(t *testing.T, te *testEnv, mode string, providerArgs []string) {
+	t.Helper()
+	te.clearOutput()
+	argv := []string{"ai", "setup", "--provider", "command", "--command", testFakeProvider, "--mode", mode}
+	argv = append(argv, providerArgs...)
+	require.Equal(t, 0, te.run(argv...), "setup failed: %s", te.stderr.String())
+}
+
+// aiSetupReply configures the command provider with a fixed reply.
+func aiSetupReply(t *testing.T, te *testEnv, mode, reply string) {
+	t.Helper()
+	// The CLI forwards provider flags through --arg, so the fake provider sees
+	// --reply and the reply text in that order.
+	aiSetupCommandWith(t, te, mode, []string{"--arg", "--reply", "--arg", reply})
 }
 
 type testEnvOption func(*testEnv)

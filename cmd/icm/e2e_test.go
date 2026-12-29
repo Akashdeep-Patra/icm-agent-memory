@@ -703,3 +703,176 @@ func TestE2EAISummaryBinaryFlow(t *testing.T) {
 	}
 	assert.True(t, foundSession, "session file for MCP direct must exist on disk")
 }
+
+// splitHookCommand splits a hook command line, keeping double-quoted parts together.
+func splitHookCommand(s string) []string {
+	var out []string
+	var b strings.Builder
+	inQuote := false
+	has := false
+	for _, r := range s {
+		switch {
+		case r == '"':
+			inQuote = !inQuote
+			has = true
+		case r == ' ' && !inQuote:
+			if has {
+				out = append(out, b.String())
+				b.Reset()
+				has = false
+			}
+		default:
+			b.WriteRune(r)
+			has = true
+		}
+	}
+	if has {
+		out = append(out, b.String())
+	}
+	return out
+}
+
+func TestE2ECaptureHookAndQueueBinaryFlow(t *testing.T) {
+	c := newCLIRunner(t)
+	env := map[string]string{"ICM_NOW": "2026-12-28T10:00:00Z", "TZ": "UTC"}
+	require.Equal(t, 0, c.run(c.repo, env, "init", "--harness", "agents").exitCode)
+	c.write("tx.jsonl", `{"type":"user","message":{"role":"user","content":"Use a small capture queue"}}`+"\n")
+	c.write("tx2.jsonl", `{"type":"user","message":{"role":"user","content":"Drain after the hook"}}`+"\n")
+
+	// The top-level capture command is the hook entry point.
+	res := c.run(c.repo, env, "capture", "--help")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "usage: icm capture")
+	res = c.run(c.repo, env, "capture", "--client", "claude", "--session-id", "s1", "--transcript", "tx.jsonl")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Queued")
+	// Same ids and content: no duplicate entry.
+	res = c.run(c.repo, env, "capture", "--client", "claude", "--session-id", "s1", "--transcript", "tx.jsonl")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Already queued")
+	// Bad input fails before it touches the queue.
+	assert.Equal(t, 2, c.run(c.repo, env, "capture", "--client", "claude").exitCode)
+	assert.Equal(t, 2, c.run(c.repo, env, "capture", "--client", "claude", "--transcript", "tx.jsonl", "--wat").exitCode)
+	assert.Equal(t, 1, c.run(c.repo, env, "capture", "--client", "nope", "--transcript", "tx.jsonl").exitCode)
+	assert.Equal(t, 1, c.run(c.repo, env, "capture", "--client", "claude", "--transcript", "missing.jsonl").exitCode)
+
+	res = c.run(c.repo, env, "ai", "capture", "list", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	var listed struct {
+		Version int           `json:"version"`
+		Count   int           `json:"count"`
+		Items   []captureItem `json:"items"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(res.stdout)), &listed))
+	require.Equal(t, 1, listed.Count)
+	assert.Equal(t, "pending", listed.Items[0].Status)
+
+	// AI off leaves the queue untouched.
+	res = c.run(c.repo, env, "ai", "drain", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	var off captureDrainResult
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(res.stdout)), &off))
+	assert.Equal(t, 0, off.Drained)
+	assert.Equal(t, 1, off.Skipped)
+	assert.Contains(t, strings.Join(off.Warnings, " "), "AI mode is off")
+
+	// Hook install merges into an existing settings file and keeps other hooks.
+	c.write(".claude/settings.json", `{"customThing":{"a":1},"hooks":{"PreToolUse":[{"type":"command","command":"echo keep"}]}}`)
+	res = c.run(c.repo, env, "ai", "hook", "install", "--client", "claude", "--settings", ".claude/settings.json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "installed capture hook")
+	settingsText := c.read(".claude/settings.json")
+	var doc map[string]any
+	require.NoError(t, json.Unmarshal([]byte(settingsText), &doc))
+	assert.Equal(t, true, doc["icmAgentMemoryCapture"])
+	assert.Contains(t, settingsText, "echo keep")
+	assert.Contains(t, settingsText, "icm capture --client claude")
+	// Installing twice keeps one managed block.
+	require.Equal(t, 0, c.run(c.repo, env, "ai", "hook", "install", "--client", "claude", "--settings", ".claude/settings.json").exitCode)
+	assert.Equal(t, 1, strings.Count(c.read(".claude/settings.json"), "icmAgentMemoryCapture"))
+
+	// Status reports the requested client only, and print emits valid JSON.
+	res = c.run(c.repo, env, "ai", "hook", "status", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	var statusOut struct {
+		Hooks []struct {
+			Client    string `json:"client"`
+			Installed bool   `json:"installed"`
+		} `json:"hooks"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(res.stdout)), &statusOut))
+	byClient := map[string]bool{}
+	for _, h := range statusOut.Hooks {
+		byClient[h.Client] = h.Installed
+	}
+	assert.True(t, byClient["claude"])
+	assert.False(t, byClient["codex"])
+
+	res = c.run(c.repo, env, "ai", "hook", "print", "--client", "claude")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	var block map[string]any
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(res.stdout)), &block))
+	entries, ok := block["hooks"].(map[string]any)["SessionEnd"].([]any)
+	require.True(t, ok)
+	require.NotEmpty(t, entries)
+	command := entries[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)["command"].(string)
+	assert.Contains(t, command, "icm capture --client claude")
+
+	// Run the hook command from the settings file with the compiled binary.
+	hookCmd := strings.ReplaceAll(command, `"$ICM_SESSION_ID"`, "s-hook")
+	hookCmd = strings.ReplaceAll(hookCmd, `"$ICM_TRANSCRIPT"`, filepath.Join(c.repo, "tx2.jsonl"))
+	argv := splitHookCommand(hookCmd)
+	require.Equal(t, "icm", argv[0])
+	res = c.run(c.repo, env, argv[1:]...)
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Queued")
+
+	// A settings file that is not JSON is refused, even with --force.
+	c.write("bad-settings.json", "not json at all\n")
+	res = c.run(c.repo, env, "ai", "hook", "install", "--client", "claude", "--settings", "bad-settings.json")
+	assert.Equal(t, 1, res.exitCode)
+	assert.Equal(t, "not json at all\n", c.read("bad-settings.json"))
+	res = c.run(c.repo, env, "ai", "hook", "install", "--client", "claude", "--settings", "bad-settings.json", "--force")
+	assert.Equal(t, 1, res.exitCode)
+	assert.Equal(t, "not json at all\n", c.read("bad-settings.json"))
+
+	// Uninstall removes only the managed hook block.
+	res = c.run(c.repo, env, "ai", "hook", "uninstall", "--client", "claude", "--settings", ".claude/settings.json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	after := c.read(".claude/settings.json")
+	assert.NotContains(t, after, "icmAgentMemoryCapture")
+	assert.NotContains(t, after, "icm capture")
+	assert.Contains(t, after, "echo keep")
+	assert.Contains(t, after, "customThing")
+
+	// Drain both queued captures through the fake provider.
+	reply := aiReplyJSON(t, "Hook session", "Captured from a hook.", []map[string]any{
+		{"text": "Queue hook transcripts before summarizing", "kind": "lesson", "scope": "project"},
+	})
+	res = c.run(c.repo, env, "ai", "setup", "--provider", "command", "--command", testFakeProvider, "--mode", "assist",
+		"--arg", "--reply", "--arg", reply)
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	res = c.run(c.repo, env, "ai", "drain", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	var drained captureDrainResult
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(res.stdout)), &drained))
+	assert.Equal(t, 2, drained.Drained)
+	assert.Equal(t, 0, drained.Failed, "stderr: %s", res.stderr)
+	assert.Equal(t, 0, drained.Changed)
+
+	// Queue entries persist as done and the lock file is removed.
+	res = c.run(c.repo, env, "ai", "capture", "list", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(res.stdout)), &listed))
+	require.Equal(t, 2, listed.Count)
+	for _, it := range listed.Items {
+		assert.Equal(t, "done", it.Status, "item %s must be done", it.ID)
+	}
+	_, err := os.Stat(filepath.Join(c.repo, "graphify-out", "ai", "capture.lock"))
+	assert.True(t, os.IsNotExist(err), "lock file must be removed after drain")
+
+	// Assist mode queues proposals instead of saving them.
+	res = c.run(c.repo, env, "ai", "queue", "--json")
+	require.Equal(t, 0, res.exitCode, res.stderr)
+	assert.Contains(t, res.stdout, "Queue hook transcripts before summarizing")
+}

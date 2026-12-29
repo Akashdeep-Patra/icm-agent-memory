@@ -144,13 +144,7 @@ icm recall "release checks" --limit 3
 
 Run an optional local MCP server on stdin/stdout. Messages are newline-delimited JSON-RPC 2.0. It makes no network calls and needs no API key. `--root` pins the workspace path instead of using the current folder; `initialize` returns that path as `workspaceRoot` in the result. When an agent saves a lesson through MCP, the server appends an audit line with the client name and version to `graphify-out/mcp/audit.log`.
 
-Tools:
-
-| Tool | Arguments | Result |
-|------|-----------|--------|
-| `recall_lessons` | optional `query`, `limit`, `budget` | Full `graphify-out/memory/LESSONS.md` text, or ranked matches for `query` inside `budget` tokens |
-| `remember_lesson` | `text` (required), `stage`, `pin` | Saves a lesson the same way as `icm remember` |
-| `graph_query` | `query` (required), `budget` | Runs the same lookup as `icm graph query` |
+It exposes memory, graph, handoff, stage, session, and AI tools. See [MCP Tools](mcp-tools.md) for the full list, arguments, resources, and safety rules.
 
 Example client config (stdio):
 
@@ -173,14 +167,7 @@ icm mcp --help
 
 ### `icm guide`
 
-Run the built-in guided workflow. It requires an initialized repository; an uninitialized folder exits `1` and creates no files.
-
-1. List existing `icm/0*/CONTEXT.md` files.
-2. Save a lesson for stage `01-problem`.
-3. Save a lesson for stage `02-planning`.
-4. Run cleanup using the configured cleanup rules, unless `cleanup.enabled` is false.
-
-The two guide lessons use text deduplication, so repeated runs do not append them again.
+Run the built-in guided workflow. It requires an initialized repository; an uninitialized folder exits `1` and creates no files. It lists existing stage files, saves one lesson for `01-problem` and one for `02-planning` (repeated runs do not append them again), and runs cleanup unless `cleanup.enabled` is false.
 
 ```bash
 icm guide
@@ -319,20 +306,16 @@ icm auto enable
 icm auto disable
 ```
 
-`run` reads the commit message from `.git/COMMIT_EDITMSG` (or `.git/MERGE_MSG` then `.git/COMMIT_EDITMSG` for `post-merge`). It tests each line against `memory.patterns` in order (default: `Lesson: <text>`); the first matching pattern wins, using its first capture group or the full match when no group exists. It maps each lesson to a stage by case-insensitive substring match in `stage_map` (longest key wins, lexical order breaks ties) and otherwise uses `default_stage`.
+`run` reads the commit message from `.git/COMMIT_EDITMSG` (or `.git/MERGE_MSG` then `.git/COMMIT_EDITMSG` for `post-merge`). It tests each line against `memory.patterns` in order (default: `Lesson: <text>`) and maps matches to a stage through `stage_map` or `default_stage`. Empty text is ignored, duplicates within one message are ignored, and text already in `LESSONS.md` is skipped with reason `duplicate`. New lessons use the `memory.max_lines` cap and local rule score. When `cleanup.enabled` is true, it cleans artifacts with the same rules as `icm clean`. A non-dry run refreshes `graph.json` once when `memory.refresh_graph` is true, holds `graphify-out/auto.lock`, and appends one audit line capped at 256 KiB. Errors are recorded and exit `1`.
 
-Empty lesson text is ignored, duplicate text within one commit message is ignored silently, and text already present in `graphify-out/memory/LESSONS.md` is skipped with reason `duplicate` regardless of timestamp or stage. New lessons are appended to `LESSONS.md` with the configured `memory.max_lines` cap. Retention uses a deterministic local rule score, not a semantic model: `[pinned]` adds 1000, each distinct important phrase adds 10, and equal scores keep newer lessons. Selected lessons stay in original order.
-
-All lesson writers take `graphify-out/memory/LESSONS.lock` around the read, trim, and write; a dead or 10-minute-old lock is reclaimed automatically. When `cleanup.enabled` is true, `icm auto run` cleans artifacts using the configured patterns, minimum age, exclusions, tracked-file protection, and empty-directory rule from the same config path as `icm clean`; when it is false, it removes nothing. A non-dry run creates `graphify-out/auto.lock` atomically with PID, start time, and token; a dead or 10-minute-old lock is reclaimed automatically. When `memory.refresh_graph` is true and new lessons exist, it refreshes only `graph.json` once unless `ICM_SKIP_GRAPH=1`. A non-dry run that gets past config and lock adds one JSON line to the audit log, rotating existing content at 256 KiB with up to three backups. Entries over 256 KiB are compacted with truncated strings and `"truncated":true` so each line fits the cap. Cleanup failures, graph refresh failures, missing git-tracked-file protection inside a repo, and other errors are recorded in the result and audit entry and exit `1`.
-
-- `--dry-run` predicts saved lessons and removals without changing files, the audit log, or the lock.
+- `--dry-run` predicts changes without writing files, the audit log, or the lock.
 - `--json` prints one machine-readable object; errors also go to stderr.
 - A disabled config or environment override exits `0` and changes nothing.
-- Exit `0` on success, `1` on config, lock, cleanup, git-protection, graph-refresh, audit, guardrail, or write errors, and `2` on usage errors.
+- Exit codes: `0` on success, `1` on runtime errors, and `2` on usage errors.
 
-`status` prints enabled state, config path, memory and cleanup settings, hook state, lesson count, and audit log path. `enable` and `disable` update only the `enabled` field in `icm/auto.json`.
+`status` prints enabled state, config path, settings, hook state, lesson count, and audit log path. `enable` and `disable` update only the `enabled` field in `icm/auto.json`.
 
-See [Automatic Memory and Cleanup](auto.md) for the config format, defaults, rules, and audit log.
+See [Automatic Memory and Cleanup](auto.md) for the config format, defaults, locks, and audit log.
 
 ### `icm hook install|uninstall`
 
@@ -368,7 +351,7 @@ icm hook uninstall
 
 ### `icm graph update [path] [--no-cluster] [--no-viz] [--out DIR]`
 
-Scan a repository and write `graphify-out/graph.json`, `GRAPH_REPORT.md`, and `graph.html`. `--no-cluster` skips communities, `--no-viz` skips the HTML view, and `--out DIR` changes the output directory. Every update scans and writes outputs. Extraction skips paths matched by root and nested `.gitignore` files and common build folders such as `dist`, `build`, and `out`. Unknown flags exit `2`.
+Scan a repository and write `graphify-out/graph.json`, `GRAPH_REPORT.md`, and `graph.html`. `--no-cluster` skips communities, `--no-viz` skips the HTML view, and `--out DIR` changes the output folder. Extraction skips `.gitignore` matches and common build folders. Unknown flags exit `2`.
 
 ### `icm graph extract [path] [--code-only] [--deep] [--out DIR]`
 
@@ -378,9 +361,11 @@ Extraction-focused entry point. `--code-only` skips all non-code files, includin
 
 Rebuild the graph when files change. `--once` runs one update and exits.
 
-### `icm graph serve [path] [--port 8765] [--interval 2s] [--watch=false]`
+### `icm graph serve [path] [--port 8765] [--interval 2s] [--watch=false] [--allow-host HOST]`
 
-Start a local live dashboard at `http://127.0.0.1:8765`. The server builds the graph if it is missing, serves the dashboard at `/`, serves graph JSON at `/api/graph` with ETag support, and rebuilds the graph when files change. Use `--watch=false` to serve a fixed snapshot. The server binds to localhost only.
+Start a local live dashboard at `http://127.0.0.1:8765`. It builds the graph if missing, serves the dashboard at `/`, serves graph JSON at `/api/graph` with ETag support, and rebuilds when files change. `--watch=false` serves a fixed snapshot.
+
+The server listens on `127.0.0.1` only. Requests with a `Host` header other than `127.0.0.1`, `localhost`, or `[::1]` get `403 Forbidden` (this blocks DNS rebinding). Repeat `--allow-host` to accept a forwarded host name. Responses set `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and a strict Content-Security-Policy.
 
 ### `icm graph cluster-only [path] [--no-label] [--no-viz] [--graph PATH]`
 
@@ -448,10 +433,6 @@ Exit codes: `0` when the check ran (also when an update is available), `1` when 
 
 `icm graph check-update [--json]` is an alias. `icm graph provider` prints the local built-in extractor.
 
-### `icm graph serve [path] [--port 8765] [--interval 2s] [--watch=false] [--allow-host HOST]`
-
-The dashboard listens on `127.0.0.1` only. Requests with a `Host` header other than `127.0.0.1`, `localhost`, or `[::1]` get `403 Forbidden` (this blocks DNS rebinding). Repeat `--allow-host` to accept a forwarded host name, for example a tunnel or port-forwarding domain. Responses set `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and the page sets a strict Content-Security-Policy.
-
 ### `icm graph clone <url> [dest] [--no-graph]`
 
 Clone a repository with git, then build its graph unless `--no-graph` is set. Pass `--` before a URL or destination that starts with a dash. Together with `check-update`, this is the only command that uses the network, and only when you run it.
@@ -468,6 +449,7 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 |----------|---------|--------|
 | `ICM_SKIP_GRAPH` | `remember`, `guide`, `auto` | Set to `1` to skip the automatic graph refresh |
 | `ICM_NO_METRICS` | `metrics` writers | Set to `1` to skip writes to `graphify-out/metrics.json` |
+| `ICM_AI` | `ai`, `capture`, `summarize` | Set to `0` to turn AI off for one process |
 | `ICM_UPDATE_API_URL` | `check-update` | Release list endpoint used by the update check (default: GitHub Releases API). Use it for a mirror or a local test server |
 | `ICM_AUTO` | `auto`, `init`, `hook` | Set to `0`, `false`, `off`, `no`, or `disabled` to disable automatic mode for one process |
 | `ICM_AUTO_DISABLE` | `auto`, `init`, `hook` | Set to `1` (or `true`, `yes`, `on`) to disable automatic mode for one process |
@@ -484,6 +466,9 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | `graphify-out/memory/LESSONS.md` | `init` (if missing), `remember`, `guide`, `auto run` |
 | `graphify-out/memory/LESSONS.lock` | `init` (placeholder creation), `remember`, `guide`, `auto run` (held during a lesson write, removed after) |
 | `graphify-out/auto/audit.log` | `auto run` (non-dry, enabled, after config and lock) |
+| `graphify-out/ai/capture-queue.json`, `graphify-out/ai/capture.lock` | `capture` (adds one entry), `ai drain` / `ai run` (holds the lock while draining) |
+| `graphify-out/ai/audit.log`, `graphify-out/ai/proposals.json`, `graphify-out/ai/queue.json`, `graphify-out/ai/batches.json` | `summarize`, `ai run`, `ai drain`, `ai approve`, `ai undo` |
+| `graphify-out/sessions/<id>.md`, `~/.icm/sessions/<id>.md`, `~/.icm/config.json` | `summarize`, `ai run`, `ai setup` (no secrets) |
 | `graphify-out/auto.lock` | `auto run` (held during a non-dry run, removed after) |
 | `graphify-out/.icm.lock` | `remember`, `guide`, `auto run`, `init`, `connect`, `graph update`, MCP audit append, and extension rule/config writes (held during a mutation, removed after; includes PID, time, token) |
 | `graphify-out/mcp/audit.log` | MCP `remember_lesson` (client name, version, stage, text preview; bounded) |
@@ -521,7 +506,7 @@ These commands use the extended Markdown store described in [Memory, Scopes, and
 | `skills list [--json] [--source S]` / `skills show <name> [--source S]` | Read-only skill inventory |
 | `skills diff <name> --from S --to S` / `skills sync <name> --from S --to S [--write]` | Compare and copy skills (`--write` keeps a `.bak`) |
 | `ui [--port 8765] [--root PATH] [--read-only] [--no-open] [--token TOKEN]` | Local workspace UI on `127.0.0.1` (alias `serve`) |
-| `ai status \| setup \| enable \| disable \| test \| queue \| approve \| reject \| undo \| run \| capture \| import \| hook` | Optional AI summaries and proposals; off by default; `icm ai help` lists flags |
+| `ai status \| setup \| enable \| disable \| test \| queue \| approve \| reject \| undo \| run \| capture \| list \| drain \| adapters \| import \| hook` | Optional AI summaries, proposals, and session capture; off by default; `icm ai help` lists flags. Top-level `icm capture` is the same as `icm ai capture` |
 | `summarize <file> [--client C] [--dry-run] [--keep-transcript] [--json]` | Summarize one transcript file with the chosen provider and save or queue records |
 
 New files written: `LINKS.md`, `HISTORY.md`, `ARCHIVE.md` beside `LESSONS.md`; `icm/handoffs/<id>.md`; global files under `$ICM_HOME` (default `~/.icm`). AI files: `graphify-out/ai/` (`audit.log`, `proposals.json`, `queue.json`, `batches.json`), `graphify-out/sessions/`, and user settings in `$ICM_HOME/config.json`. See [Local Workspace UI](workspace.md) for the HTTP API.

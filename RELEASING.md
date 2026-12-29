@@ -11,7 +11,7 @@ The repository ships two products with separate versions and tags:
 | `icm` CLI | `vX.Y.Z` | `release.yml` | 6 binaries + `SHA256SUMS` | [Installation](docs/installation.md) |
 | VS Code extension | `extension-vX.Y.Z` | `extension-publish.yml` | 7 VSIX files | [Extension README](editors/vscode/README.md#install) |
 
-Current versions: CLI `v1.9.0`, extension `0.9.0` (tested with CLI `v1.9.0`; any CLI `1.3.3` or newer is supported). Extension and CLI release independently. A CLI release does not need an extension release: the extension can update a bundled, `PATH`, or common CLI into its managed folder, and that copy takes priority over the bundled fallback. MCP control in the extension needs CLI `1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. Update the compatibility table in [Project Management](docs/project-management.md#compatibility) when either product changes.
+Current versions: CLI `v1.10.0`, extension `0.9.0` (tested with CLI `v1.9.0`; any CLI `1.3.3` or newer is supported). Extension and CLI release independently. A CLI release does not need an extension release: the extension can update a bundled, `PATH`, or common CLI into its managed folder, and that copy takes priority over the bundled fallback. MCP control in the extension needs CLI `1.3.3` or newer. Connection Test and Repair with a pinned workspace need CLI `v1.6.0` or newer. Update the compatibility table in [Project Management](docs/project-management.md#compatibility) when either product changes.
 
 **Important:** GitHub `/releases/latest` points to the newest release by date. Because extension releases use the same repository, `/releases/latest` can point to an extension release that has no CLI binaries. Never use `releases/latest` for CLI downloads, install scripts, or the CLI badge. Use a `vX.Y.Z` tag, the filtered shields badge (`filter=v*`), or let `install.sh` and the extension resolve the newest stable CLI tag from the releases list.
 
@@ -136,20 +136,13 @@ OVSX_PAT=<token> npm run publish:openvsx
 - Listing metadata lives in `editors/vscode/package.json` and `editors/vscode/README.md`. The icon is `editors/vscode/media/icon.png`. Screenshots live in `docs/assets/extension-*.png` and are linked with absolute raw GitHub URLs in the extension README so both registries show them.
 - CLI release checklists and the extension release checklist are in [Project Management](docs/project-management.md#release-checklists).
 
-## Why not GitHub Pages?
-
-GitHub Pages only serves static files. It cannot run tests, build binaries, create git tags, or upload GitHub Release assets. GitHub Actions gives you the **Run workflow** button and runs the full release pipeline. No Node.js setup is needed in this repo; the workflow uses GitHub's hosted actions, which now run on Node.js 24.
-
 ## Dry run
 
-Use **dry_run** in the release workflow to verify:
-- version resolution and checks
-- tests and vet
-- all 6 cross-compiled binaries
-- checksum creation and verification
-- upload of the packaged `release-assets` artifact
+Use **dry_run** in the release workflow to verify version resolution, tests and vet, all 6 binaries, checksum creation and verification, and the `release-assets` artifact without creating a tag or GitHub Release.
 
-A dry run does not create a tag or GitHub Release. The `publish release` job is skipped.
+## Why not GitHub Pages?
+
+GitHub Pages serves static files only. It cannot run tests, build binaries, create tags, or upload release assets. GitHub Actions gives you the **Run workflow** button and runs the full pipeline.
 
 ## Versioning
 
