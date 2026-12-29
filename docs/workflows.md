@@ -123,7 +123,7 @@ Lessons are visible inside the job. Commit or upload `graphify-out/memory/LESSON
 
 ## Git hooks and automatic mode
 
-`icm init` installs the managed `post-commit` hook when `.git` exists. Install or reinstall later with `icm hook install`; remove with `icm hook uninstall`.
+`icm init` does not install hooks. After you review the hook, run `icm hook install` to add the managed `post-commit` hook. Remove it with `icm hook uninstall`.
 
 The hook runs `icm auto run --trigger post-commit` when `icm` is on PATH. It captures `Lesson:` lines from the commit message, removes stale artifacts, writes `graphify-out/auto/audit.log`, and never fails the commit. Enable more events in `icm/auto.json`, for example `"post_merge": true` or `"pre_push": true` under `hooks`.
 

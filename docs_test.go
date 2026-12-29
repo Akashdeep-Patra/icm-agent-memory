@@ -542,7 +542,7 @@ func TestDocsVersionsMatchPackage(t *testing.T) {
 		},
 		"docs/project-management.md": {
 			fmt.Sprintf("| `%s` | `%s` (tested; `1.3.3`+ supported) |", pkg.Version, pkg.Icm.CliVersion),
-			fmt.Sprintf("The extension is `%s` and the CLI is `v%s`.", pkg.Version, pkg.Icm.CliVersion),
+			fmt.Sprintf("Extension `%s` is tested with CLI `v%s`.", pkg.Version, pkg.Icm.CliVersion),
 		},
 		"docs/distribution.md": {
 			fmt.Sprintf("icm-agent-memory@%s", pkg.Version),

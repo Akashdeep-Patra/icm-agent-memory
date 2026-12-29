@@ -54,7 +54,7 @@ AGENTS.md, ICM_RULES.md, CLAUDE.md, GEMINI.md, SKILL.md, HARNESSES.md
 
 If the current folder or any parent already has ICM stage files or `ICM_RULES.md`, `init` prints the existing root and exits without changes. Run `init` from that root, or use `icm connect` there. `--force` reruns setup in an initialized repo to add missing files; it still never overwrites existing files.
 
-In a git repository, `init` also installs the managed `post-commit` hook. It does not rewrite a hook that already has the same content. A foreign hook is reported and left untouched.
+`init` never installs git hooks. In a git repository it prints a reminder to run `icm hook install`. That command adds the managed `post-commit` hook and leaves any foreign hook untouched.
 
 ## 3. Build the knowledge graph
 

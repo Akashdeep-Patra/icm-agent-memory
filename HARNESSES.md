@@ -114,6 +114,9 @@ icm graph update .                               # build the local code/doc grap
 icm graph query "question"                       # search the graph
 icm graph export html                            # write the interactive visualization
 icm hook install                                 # optional git post-commit cleanup
+icm ai hook install --client claude --dry-run    # optional capture hook preview
+icm ui --port 8765                               # local workspace UI
+icm mcp                                          # optional local stdio MCP server
 ```
 
 ## Guardrails that make this portable

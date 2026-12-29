@@ -36,7 +36,7 @@ icm doctor
 icm session
 ```
 
-`icm init` creates the five `icm/` stage folders, `graphify-out/memory/LESSONS.md`, and rule files for Claude Code, Cursor, Codex, and Gemini CLI. It never overwrites existing files.
+`icm init` creates the five `icm/` stage folders, `graphify-out/memory/LESSONS.md`, and rule files for Claude Code, Cursor, Codex, Gemini CLI, VS Code, and generic agents. It never overwrites existing files. It never installs git hooks.
 
 ## Save and recall lessons
 
@@ -55,7 +55,7 @@ icm graph query "where is authentication handled"
 
 ## Use the optional MCP server
 
-`icm mcp` is a local stdio server. It exposes `recall_lessons`, `remember_lesson`, and `graph_query`. Start it from the repository root.
+`icm mcp` is a local stdio server. It exposes 41 tools, including the classic `recall_lessons`, `remember_lesson`, and `graph_query`. Start it from the repository root. See [MCP Tools](https://github.com/Akashdeep-Patra/icm-agent-memory/blob/main/docs/mcp-tools.md) for the full list.
 
 Claude Desktop or Claude Code style config:
 
