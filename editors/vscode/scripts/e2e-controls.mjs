@@ -1331,7 +1331,14 @@ async function bundledUpdateFlow({ executablePath, tmp, env }) {
         return 0;
       };
       const cardCount = await sidebar.locator('.version-card').count();
-      if (cmp(latestCli, testedCli) >= 0) {
+      if (cmp(latestCli, testedCli) > 0) {
+        // The newest stable CLI is newer than the tested CLI. The card stays
+        // visible and says the newer CLI is still supported. It is never a
+        // reason to update the extension.
+        const text = cardCount > 0 ? (await sidebar.locator('.version-card').innerText()).replace(/\s+/g, ' ') : '';
+        check('version card explains a newer CLI after the independent CLI update', cardCount === 1 && text.includes('Newer CLI') && text.includes(`Selected CLI: v${latestCli}`) && text.includes('It is still supported.'), text);
+        check('newer CLI card does not ask for an extension update', !text.includes('Update the extension'), text);
+      } else if (cmp(latestCli, testedCli) === 0) {
         check('version card clears after the independent CLI update', cardCount === 0);
       } else {
         // Before the matching CLI release exists, the newest stable CLI is older

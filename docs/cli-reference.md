@@ -65,7 +65,7 @@ What it creates if missing:
 - `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`
 - `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md`
 
-Existing files are never overwritten. If a file exists, it is left as-is. `init` also does not rewrite an unchanged managed hook and never writes global agent config or `~/.claude` files.
+Existing files are never overwritten. If a file exists, it is left as-is. `init` does not install git hooks and never writes global agent config or `~/.claude` files.
 
 ```bash
 cd my-project
@@ -337,7 +337,6 @@ Behavior:
 - `install` updates only the marked block and keeps lines outside it.
 - `install` refuses to overwrite an existing foreign hook with no managed marker.
 - `uninstall` removes only the managed block. A foreign hook is left in place and exits `0`.
-- `icm init` installs enabled hooks when `.git` exists, never overwrites a foreign hook, and reports skipped hooks.
 - Missing or unknown subcommand exits `2` with usage.
 
 ```bash
@@ -478,7 +477,7 @@ See [Built-in Graph Engine](graphify.md) for outputs, extraction details, and vi
 | Graph exports (SVG, GraphML, Cypher, wiki, Obsidian, callflow, JSON) | `graph export` |
 | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `ICM_RULES.md`, `SKILL.md`, `HARNESSES.md`, `.cursor/rules/icm-agent-memory.mdc`, `.github/copilot-instructions.md` | `init`/`connect` (only if missing) |
 | `~/.claude/skills/icm-guide/SKILL.md` | `connect claude --with-global` or extension plan opt-in only |
-| `.git/hooks/post-commit`, `post-merge`, `pre-push` | `hook install`, `init` (managed block only) |
+| `.git/hooks/post-commit`, `post-merge`, `pre-push` | `hook install` (managed block only) |
 
 ## Memory, handoff, skills, and workspace commands
 

@@ -178,7 +178,7 @@ your-project/
 └── .github/copilot-instructions.md
 ```
 
-Existing files are never overwritten. If the folder or a parent already has ICM stage files or `ICM_RULES.md`, `init` prints the existing root and creates nothing; use `--force` to add missing files. In a git repository, `init` also installs the managed `post-commit` hook and leaves any foreign hook untouched.
+Existing files are never overwritten. If the folder or a parent already has ICM stage files or `ICM_RULES.md`, `init` prints the existing root and creates nothing; use `--force` to add missing files. `init` never installs git hooks. In a git repository it prints a reminder to run `icm hook install` after review.
 
 ## How it works
 

@@ -1,15 +1,15 @@
 # Reflection
 
 ## What worked
-- ICM folders provided clear sequencing
-- Plain-file lessons persisted context across sessions and agents
-- The built-in Go graph engine added code and doc exploration without extra runtimes
+- ICM folders gave clear sequencing across sessions and agents
+- Plain-file lessons and memory persisted context with no database
+- The built-in Go graph engine added code and doc exploration with no extra runtime
+- Compiled-binary E2E tests caught OS-specific path bugs early
 
 ## Improvements
-- Add project-specific details to each `CONTEXT.md`
-- Keep lessons short, specific, and reusable
-- Review the 100-line `LESSONS.md` window and remove stale or sensitive notes
+- Keep docs short and match them to real command behavior
 - Rebuild the graph after large changes and review `GRAPH_REPORT.md`
+- Check release state and local installs after every release
 
 ## Lessons learned
 Save one lesson per stage with `icm remember "lesson" <stage>`, then run `icm clean`.

@@ -8,7 +8,7 @@
 
 ```bash
 cd your-project
-icm init                 # creates icm/auto.json and installs managed hooks if .git exists
+icm init                 # creates icm/auto.json and reminds you to run icm hook install
 icm auto status          # show effective state
 icm auto run --dry-run   # preview lesson capture and cleanup
 icm auto disable         # turn automatic mode off
@@ -105,7 +105,7 @@ Cleanup also refuses `/`, the Windows volume root, the home directory, missing p
 
 ### Hooks
 
-`icm hook install` installs managed hooks for enabled events. `icm init` does the same when `.git` exists and automatic mode is enabled. Each hook has one marked block:
+`icm hook install` installs managed hooks for enabled events. `icm init` does not install hooks; in a git repository it prints a reminder to run `icm hook install`. Each hook has one marked block:
 
 ```sh
 #!/bin/sh
@@ -118,7 +118,6 @@ Cleanup also refuses `/`, the Windows volume root, the home directory, missing p
 - Install updates only the marked block and keeps other lines.
 - Install refuses an existing hook with no managed marker.
 - Uninstall removes only the managed block.
-- During `icm init`, a foreign hook is reported and left untouched; init still succeeds.
 
 ## Commands
 
