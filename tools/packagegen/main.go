@@ -154,11 +154,18 @@ func scoopManifest(version string, sums checksums) string {
 }
 
 func wingetVersion(version string) string {
-	return fmt.Sprintf("PackageIdentifier: AkashdeepPatra.IcmAgentMemory\nPackageVersion: %s\nDefaultLocale: en-US\nManifestType: version\nManifestVersion: 1.6.0\n", version)
+	return fmt.Sprintf(`# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.28.0.schema.json
+PackageIdentifier: AkashdeepPatra.IcmAgentMemory
+PackageVersion: %s
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.28.0
+`, version)
 }
 
 func wingetInstaller(version string, sums checksums) string {
-	return fmt.Sprintf(`PackageIdentifier: AkashdeepPatra.IcmAgentMemory
+	return fmt.Sprintf(`# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+PackageIdentifier: AkashdeepPatra.IcmAgentMemory
 PackageVersion: %s
 InstallerType: portable
 Commands:
@@ -171,17 +178,19 @@ Installers:
     InstallerUrl: %s
     InstallerSha256: %s
 ManifestType: installer
-ManifestVersion: 1.6.0
+ManifestVersion: 1.28.0
 `, version, releaseURL(version, "icm-windows-amd64.exe"), sums["icm-windows-amd64.exe"],
 		releaseURL(version, "icm-windows-arm64.exe"), sums["icm-windows-arm64.exe"])
 }
 
 func wingetLocale(version string) string {
-	return fmt.Sprintf(`PackageIdentifier: AkashdeepPatra.IcmAgentMemory
+	return fmt.Sprintf(`# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.28.0.schema.json
+PackageIdentifier: AkashdeepPatra.IcmAgentMemory
 PackageVersion: %s
 PackageLocale: en-US
 Publisher: Akashdeep Patra
 PublisherUrl: https://github.com/Akashdeep-Patra
+PrivacyUrl: https://github.com/%s/blob/main/PRIVACY.md
 PackageName: icm-agent-memory
 PackageUrl: https://github.com/%s
 License: MIT
@@ -189,6 +198,6 @@ LicenseUrl: https://github.com/%s/blob/main/LICENSE
 ShortDescription: Portable memory, local knowledge graph, and safe cleanup for coding agents
 Description: Portable memory, a local knowledge graph, and safe cleanup for coding agents. Keeps lessons in plain files inside your repository and shares them across sessions, agents, and operating systems.
 ManifestType: defaultLocale
-ManifestVersion: 1.6.0
-`, version, repo, repo)
+ManifestVersion: 1.28.0
+`, version, repo, repo, repo)
 }
