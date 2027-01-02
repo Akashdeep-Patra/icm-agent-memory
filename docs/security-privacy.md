@@ -1,5 +1,7 @@
 # Security and Privacy
 
+See also the public [Privacy Policy](../PRIVACY.md).
+
 ## Local-first by design
 
 `icm-agent-memory` stores memory and graph data as plain files in your repository. It has no server, account, cloud storage, telemetry, API keys, database, or external graph service.
