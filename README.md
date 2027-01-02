@@ -282,4 +282,4 @@ CI runs on Ubuntu, macOS, and Windows with a separate race job and cross-compile
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). See [PRIVACY.md](PRIVACY.md) for the privacy policy.
