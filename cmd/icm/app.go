@@ -95,11 +95,26 @@ func (a *app) writeFileAtomic(path string, data []byte, perm os.FileMode) error 
 	if err := a.fs.WriteFile(tmp, data, perm); err != nil {
 		return err
 	}
-	if err := a.fs.Rename(tmp, path); err != nil {
+	if err := a.renameIntoPlace(tmp, path); err != nil {
 		_ = a.fs.Remove(tmp)
 		return err
 	}
 	return nil
+}
+
+// renameIntoPlace replaces path with tmp. On Windows, replacing a file that
+// another process is reading fails with access denied or sharing violation, so
+// retry briefly while the reader closes its handle.
+func (a *app) renameIntoPlace(tmp, path string) error {
+	err := a.fs.Rename(tmp, path)
+	if err == nil || a.goos != "windows" {
+		return err
+	}
+	for delay := 20 * time.Millisecond; delay <= 320*time.Millisecond && err != nil; delay *= 2 {
+		time.Sleep(delay)
+		err = a.fs.Rename(tmp, path)
+	}
+	return err
 }
 
 // appNow is the default clock. ICM_NOW (RFC 3339) pins the time for
