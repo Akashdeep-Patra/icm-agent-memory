@@ -32,7 +32,7 @@ Rules:
 | `0.4.0` | `1.5.0` | Adds **Check for CLI Updates** in the extension and `icm check-update` in the CLI. MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 | `0.3.0` | `1.4.0` | MCP tab, in-editor MCP provider, and project MCP configs need CLI `1.3.3` or newer (`icm mcp`). |
 
-Update this table when either product ships a change that affects the other. Extension `0.9.0` is tested with CLI `v1.9.0`. The current CLI release is `v1.10.0`; newer CLIs stay compatible. See the [CLI releases](https://github.com/Akashdeep-Patra/icm-agent-memory/releases) for the latest `vX.Y.Z` tag.
+Update this table when either product ships a change that affects the other. Extension `0.9.0` is tested with CLI `v1.9.0`. Newer CLIs stay compatible. See the [CLI releases](https://github.com/Akashdeep-Patra/icm-agent-memory/releases) for the latest `vX.Y.Z` tag.
 
 ## Documentation ownership
 

@@ -12,7 +12,7 @@ If you install the **ICM Agent Memory** VS Code extension on a machine without `
 | Scoop | Windows | `scoop bucket add icm https://github.com/Akashdeep-Patra/scoop-bucket && scoop install icm` | `scoop update icm` | `scoop uninstall icm` |
 | winget | Windows | `winget install --id AkashdeepPatra.IcmAgentMemory` | `winget upgrade AkashdeepPatra.IcmAgentMemory` | `winget uninstall AkashdeepPatra.IcmAgentMemory` |
 
-The winget package waits for acceptance of [winget-pkgs PR #510049](https://github.com/microsoft/winget-pkgs/pull/510049). The command works after the PR is merged.
+The winget package waits for acceptance of [winget-pkgs PR #510049](https://github.com/microsoft/winget-pkgs/pull/510049). The command works after the PR is merged. The package uses winget manifest schema `1.28.0` and lists the [privacy policy](../PRIVACY.md).
 
 ## Curl installer
 
